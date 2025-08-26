@@ -320,6 +320,7 @@ export default ({
         '/v1/notifications',
         routeV1Notifications({
             verifyUser: middlewares.verifyUser,
+            verifyAdmin: middlewares.verifyAdmin,
             notificationController: notificationController,
             verifyPremiumUser: verifyPremiumUser,
         }),

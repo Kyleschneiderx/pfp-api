@@ -39,9 +39,13 @@ export default class NotificationService {
                         where: { ...(notification.user_id && { user_id: notification.user_id }) },
                     });
 
-                    const notificationDescription = await this.database.models.NotificationDescriptions.findOne({
-                        where: { id: notification.description_id },
-                    });
+                    const notificationDescription = notification.description_id
+                        ? await this.database.models.NotificationDescriptions.findOne({
+                              where: { id: notification.description_id },
+                          })
+                        : { description: notification.description, title: notification.title };
+
+                    console.log(notificationDescription);
 
                     if (notification.reference) {
                         notification.reference = JSON.parse(notification.reference);
@@ -49,7 +53,7 @@ export default class NotificationService {
                         notificationDescription.description = this.helper.replacer(notificationDescription.description, notification.reference);
                     }
 
-                    if (userDeviceTokens.length) {
+                    if (userDeviceTokens.length && notificationDescription) {
                         const pushNotificationResult = await Promise.allSettled(
                             userDeviceTokens.map(async (deviceToken) =>
                                 this.pushNotification.send({
