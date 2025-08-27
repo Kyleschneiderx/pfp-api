@@ -35,4 +35,15 @@ export default class NotificationController {
     async handleGetNotificationSettingsRoute(req, res) {
         return res.json(await this.notificationService.getUserNotificationSettings(req.auth.user_id));
     }
+
+    async handleSendPushNotificationRoute(req, res) {
+        await this.notificationService.sendPushNotification([
+            {
+                title: req.body.title,
+                description: req.body.description,
+            },
+        ]);
+
+        return res.json({ msg: 'Notification successfully sent thru push notification.' });
+    }
 }
