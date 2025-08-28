@@ -122,6 +122,41 @@ To reset database tables and data
 npm run db:reset
 ```
 
+## Encryption
+
+This system secures sensitive data (PHI/PII) using envelope encryption with AES-256-GCM and a master key injected as an environment variable.
+
+### Components
+
+1. Master Key
+
+    - Injected as an environment variable (MASTER_KEY) during deployment.
+    - Never stored in code or DB.
+
+2. Data Keys
+
+    - Generated per record using Node.js crypto.
+    - Each data key is encrypted with the MASTER_KEY before storage.
+
+3. Database Tables
+
+    - encryption_keys → Stores encrypted data keys with key_id.
+    - Application tables (e.g., messages, patients, records) → Store:
+        - ciphertext (encrypted data)
+        - iv (initialization vector)
+        - tag (auth tag)
+        - key_id (FK to encryption_keys)
+
+### Generating the Master Key
+
+Generate a 32-byte (256-bit) key using openssl
+
+```
+openssl rand -base64 32
+```
+
+Store the generated key securely as an environment variable
+
 ## Reference Links
 
 [Sequelize](https://sequelize.org/docs/v6/)
