@@ -276,6 +276,7 @@ export default class ChatAiService {
                     name: user.user_profile.name,
                     message: userEncryptedMessage.ciphertext,
                     encrypt_meta: {
+                        kid: activeKey.keyId,
                         iv: userEncryptedMessage.iv,
                         tag: userEncryptedMessage.tag,
                     },
@@ -309,6 +310,7 @@ export default class ChatAiService {
                 name: AI_CHAT.COACH_NAME,
                 message: aiEncryptedMessage.ciphertext,
                 encrypt_meta: {
+                    kid: activeKey.keyId,
                     iv: aiEncryptedMessage.iv,
                     tag: aiEncryptedMessage.tag,
                 },

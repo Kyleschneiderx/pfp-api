@@ -19,10 +19,10 @@ export default class ChatAiController extends BaseController {
                 if (change.type === 'added') {
                     const message = { id: change.doc.id, ...change.doc.data() };
 
-                    if (message.encrypt_meta) {
-                        const activeKey = this.keyManager.getActiveKey();
+                    if (message?.encrypt_meta?.kid) {
+                        const encryptKey = this.keyManager.getKeyById(message?.encrypt_meta?.kid);
 
-                        message.message = this.keyManager.decrypt(activeKey.key, message.message, message.encrypt_meta.iv, message.encrypt_meta.tag);
+                        message.message = this.keyManager.decrypt(encryptKey.key, message.message, message.encrypt_meta.iv, message.encrypt_meta.tag);
                         delete message.encrypt_meta;
                     }
 
