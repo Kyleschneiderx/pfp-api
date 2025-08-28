@@ -12,3 +12,4 @@ export { default as NotificationController } from './notification-controller.js'
 export { default as ChatAiController } from './chat-ai-controller.js';
 export { default as SettingsController } from './settings-controller.js';
 export { default as StatsController } from './stats-controller.js';
+export * as socket from './socket/index.js';

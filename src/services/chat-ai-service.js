@@ -3,12 +3,13 @@ import { AI_CHAT, AI_CHAT_FREE_LIMIT, AI_ROLES, FIRESTORE_COLLECTIONS, PREMIUM_U
 import * as exceptions from '../exceptions/index.js';
 
 export default class ChatAiService {
-    constructor({ logger, database, openAiChat, fireStore, helper }) {
+    constructor({ logger, database, openAiChat, fireStore, helper, keyManager }) {
         this.database = database;
         this.logger = logger;
         this.openAiChat = openAiChat;
         this.fireStore = fireStore;
         this.helper = helper;
+        this.keyManager = keyManager;
     }
 
     _estimateToken(data) {
@@ -188,6 +189,8 @@ export default class ChatAiService {
     async postMessageToAiCoach(data) {
         const timestamp = Date.now();
 
+        const activeKey = this.keyManager.getActiveKey();
+
         try {
             const [aiSettings, user, userSurvey] = await Promise.all([
                 this.database.models.AiChatSettings.findAll({}),
@@ -262,18 +265,27 @@ export default class ChatAiService {
                 throw new exceptions.BadRequest('You have reached the free limit of chat with AI coach. Please upgrade your account to continue.');
             }
 
-            this.fireStore.collection(FIRESTORE_COLLECTIONS.ROOMS_AI).doc(roomId).collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES).add({
-                collection: FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES,
-                parentCollection: FIRESTORE_COLLECTIONS.ROOMS_AI,
-                name: user.user_profile.name,
-                message: data.message,
-                senderId: data.userId,
-                role: AI_ROLES.USER,
-                tokenCount: newMessageToken,
-                files: [],
-                createdAt: timestamp,
-                updatedAt: timestamp,
-            });
+            const userEncryptedMessage = this.keyManager.encrypt(activeKey.key, data.message);
+            this.fireStore
+                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
+                .doc(roomId)
+                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
+                .add({
+                    collection: FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES,
+                    parentCollection: FIRESTORE_COLLECTIONS.ROOMS_AI,
+                    name: user.user_profile.name,
+                    message: userEncryptedMessage.ciphertext,
+                    encrypt_meta: {
+                        iv: userEncryptedMessage.iv,
+                        tag: userEncryptedMessage.tag,
+                    },
+                    senderId: data.userId,
+                    role: AI_ROLES.USER,
+                    tokenCount: newMessageToken,
+                    files: [],
+                    createdAt: timestamp,
+                    updatedAt: timestamp,
+                });
 
             const conversation = [promptMessage, pfdiPromptMessage, ...(messages.docs ? history.reverse() : [])];
 
@@ -290,11 +302,16 @@ export default class ChatAiService {
                 },
             );
 
+            const aiEncryptedMessage = this.keyManager.encrypt(activeKey.key, activeKey.keyId, response.choices[0]?.message?.content);
             const aiResponse = {
                 collection: FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES,
                 parentCollection: FIRESTORE_COLLECTIONS.ROOMS_AI,
                 name: AI_CHAT.COACH_NAME,
-                message: response.choices[0]?.message?.content,
+                message: aiEncryptedMessage.ciphertext,
+                encrypt_meta: {
+                    iv: aiEncryptedMessage.iv,
+                    tag: aiEncryptedMessage.tag,
+                },
                 senderId: null,
                 role: AI_ROLES.ASSISTANT,
                 tokenCount: response.usage.completion_tokens,
@@ -303,15 +320,68 @@ export default class ChatAiService {
                 updatedAt: Date.now(),
             };
 
-            this.fireStore.collection(FIRESTORE_COLLECTIONS.ROOMS_AI).doc(roomId).collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES).add(aiResponse);
+            const message = await this.fireStore
+                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
+                .doc(roomId)
+                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
+                .add(aiResponse);
 
-            return aiResponse;
+            return { id: message.id, ...aiResponse };
         } catch (error) {
             this.logger.error('Failed to post message.', error);
 
             if (error instanceof exceptions.BadRequest) throw error;
 
             throw new exceptions.InternalServerError('Failed to post message.', error);
+        }
+    }
+
+    /**
+     * Get chat AI coach messages
+     * @param {*} data
+     * @returns
+     */
+    async getAiCoachMessages(data) {
+        try {
+            let query = this.fireStore
+                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
+                .doc(String(data.userId))
+                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
+                .orderBy('updatedAt', 'desc')
+                .orderBy('__name__', 'desc')
+                .limit(data.pageItems + 1);
+
+            if (data.nextPageId) {
+                const startDoc = await this.fireStore
+                    .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
+                    .doc(String(data.userId))
+                    .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
+                    .doc(data.nextPageId)
+                    .get();
+
+                if (startDoc.exists) {
+                    query = query.startAfter(startDoc);
+                }
+            }
+
+            const list = await query.get();
+
+            const slicedList = list.docs?.slice(0, data.pageItems);
+
+            if (!slicedList.length) throw new exceptions.NotFound('No records found.');
+
+            return {
+                data: slicedList.map((doc) => ({ id: doc.id, ...doc.data() })),
+                next_page_id: slicedList[slicedList.length - 1].id,
+                page_items: data.pageItems,
+                has_next_page: list.docs.length > data.pageItems,
+            };
+        } catch (error) {
+            if (error instanceof exceptions.NotFound) throw error;
+
+            this.logger.error('Failed to get messages.', error);
+
+            throw new exceptions.InternalServerError('Failed to get messages.', error);
         }
     }
 
