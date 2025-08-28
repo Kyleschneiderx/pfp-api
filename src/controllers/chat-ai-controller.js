@@ -1,3 +1,5 @@
+import { REPORT_DEFAULT_ITEMS } from '../constants/index.js';
+
 export default class ChatAiController {
     constructor({ chatAiService, loggerService }) {
         this.chatAiService = chatAiService;
@@ -13,6 +15,16 @@ export default class ChatAiController {
         return res.status(201).json({
             data: response,
         });
+    }
+
+    async handleGetMessages(req, res) {
+        const response = await this.chatAiService.getAiCoachMessages({
+            userId: req.auth.user_id,
+            nextPageId: req.query.next_page_id,
+            pageItems: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),
+        });
+
+        return res.json(response);
     }
 
     async handleDeleteConversation(req, res) {
