@@ -6,3 +6,4 @@ export { default as Storage } from './storage.js';
 export { default as Helper } from './helper.js';
 export { default as Scheduler } from './scheduler.js';
 export { default as InAppPurchase } from './in-app-purchase.js';
+export { default as KeyManager } from './key-manager.js';

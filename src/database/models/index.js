@@ -46,3 +46,4 @@ export { default as ImageOptimizationLogs } from './image-optimization-logs.js';
 export { default as UserRecommendedPfPlans } from './user-recommended-pf-plans.js';
 export { default as AiChatSettings } from './ai-chat-settings.js';
 export { default as Waitlist } from './waitlist.js';
+export { default as EncryptKeys } from './encrypt-keys.js';
