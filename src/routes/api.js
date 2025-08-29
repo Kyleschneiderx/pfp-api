@@ -57,6 +57,7 @@ export default ({
     chatAiService,
     settingsController,
     statsController,
+    keyManager,
     emailService,
 }) => {
     const router = express.Router();
@@ -296,7 +297,7 @@ export default ({
 
     router.use(verifyAuth);
 
-    router.use('/scripts', routeScripts({ verifyAdmin: middlewares.verifyAdmin, database, helper, fireStore, chatAiService }));
+    router.use('/scripts', routeScripts({ verifyAdmin: middlewares.verifyAdmin, database, helper, fireStore, chatAiService, keyManager }));
 
     router.use(
         '/v1/chat/ai',
