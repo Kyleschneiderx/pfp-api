@@ -373,7 +373,13 @@ export default class ChatAiService {
             if (!slicedList.length) throw new exceptions.NotFound('No records found.');
 
             return {
-                data: slicedList.map((doc) => ({ id: doc.id, ...doc.data() })),
+                data: slicedList.map((doc) => {
+                    const docData = doc.data();
+
+                    delete docData.encrypt_meta;
+
+                    return { id: doc.id, ...docData };
+                }),
                 next_page_id: slicedList[slicedList.length - 1].id,
                 page_items: data.pageItems,
                 has_next_page: list.docs.length > data.pageItems,
