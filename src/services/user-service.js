@@ -1022,7 +1022,7 @@ export default class UserService {
      */
     async getUserRecommendedPfPlan(userId) {
         try {
-            return await this.database.models.UserRecommendedPfPlans.findOne({ where: { user_id: userId }, order: [['id', 'DESC']] });
+            return await this.database.models.UserPfPlans.findOne({ where: { user_id: userId }, order: [['id', 'DESC']] });
         } catch (error) {
             this.logger.error(error.message, error);
 
