@@ -83,7 +83,8 @@ class KeyManager {
     }
 
     getActiveKey() {
-        const activeKey = this.keys.entries().find((entry) => {
+        console.log('key entries here', this.keys.entries());
+        const activeKey = this.keys.entries()?.find((entry) => {
             const meta = entry[1];
 
             return meta.isActive;
