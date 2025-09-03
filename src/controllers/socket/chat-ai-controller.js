@@ -23,7 +23,12 @@ export default class ChatAiController extends BaseController {
                     if (message?.encryptMeta?.kid) {
                         const encryptKey = this.keyManager.getKeyById(message?.encryptMeta?.kid);
 
-                        message.message = this.keyManager.decrypt(encryptKey.key, message.message, message.encryptMeta.iv, message.encryptMeta.tag);
+                        message.message = this.keyManager.decrypt(
+                            encryptKey?.key,
+                            message.message,
+                            message.encryptMeta?.iv,
+                            message.encryptMeta?.tag,
+                        );
                         delete message.encryptMeta;
                     }
 
