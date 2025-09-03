@@ -16,6 +16,8 @@ import routeV1Educations from './v1/educations.js';
 import routeV1Miscellaneous from './v1/miscellaneous.js';
 import routeV1Notifications from './v1/notifications.js';
 import routeV1ChatAi from './v1/chat-ai.js';
+import routeV1ChatProvider from './v1/chat-providers.js';
+import routeV1ChatGroup from './v1/chat-groups.js';
 import routeV1Settings from './v1/settings.js';
 import routeV1Stats from './v1/stats.js';
 import routeAsset from './assets.js';
@@ -58,6 +60,9 @@ export default ({
     settingsController,
     statsController,
     keyManager,
+    chatProviderController,
+    chatGroupController,
+    repositories,
     emailService,
 }) => {
     const router = express.Router();
@@ -297,12 +302,29 @@ export default ({
 
     router.use(verifyAuth);
 
-    router.use('/scripts', routeScripts({ verifyAdmin: middlewares.verifyAdmin, database, helper, fireStore, chatAiService, keyManager }));
+    router.use(
+        '/scripts',
+        routeScripts({ verifyAdmin: middlewares.verifyAdmin, database, helper, fireStore, chatAiService, keyManager, repositories }),
+    );
 
     router.use(
-        '/v1/chat/ai',
+        '/v1/chats/ai',
         routeV1ChatAi({
             chatAiController: chatAiController,
+        }),
+    );
+
+    router.use(
+        '/v1/chats/providers',
+        routeV1ChatProvider({
+            chatProviderController: chatProviderController,
+        }),
+    );
+
+    router.use(
+        '/v1/chats/groups',
+        routeV1ChatGroup({
+            chatGroupController: chatGroupController,
         }),
     );
 

@@ -10,13 +10,17 @@ import { openAiChat } from '../common/open-router/index.js';
 import * as controllers from '../controllers/index.js';
 import * as services from '../services/index.js';
 import * as utils from '../utils/index.js';
+import repositories from '../database/repositories/index.js';
 import configSmtp from '../configs/smtp.js';
 
 export default async () => {
     const logger = createLogger();
 
+    const fireStore = firebase.firestore();
+
     const serviceContainer = {
         database: sequelize,
+        repositories: repositories(fireStore),
         logger: logger,
         apiLogger: createLogger({ type: 'api', console: false }),
         jwt: utils.Jwt,
@@ -24,7 +28,7 @@ export default async () => {
         file: utils.File,
         ssoAuthentication: firebase.auth(),
         pushNotification: firebase.messaging(),
-        fireStore: firebase.firestore(),
+        fireStore: fireStore,
         inAppPurchase: new utils.InAppPurchase({
             logger: logger,
             apple: {
@@ -75,6 +79,14 @@ export default async () => {
             database: serviceContainer.database,
             fireStore: serviceContainer.fireStore,
             openAiChat: serviceContainer.openAiChat,
+            helper: serviceContainer.helper,
+            repositories: serviceContainer.repositories,
+            keyManager: serviceContainer.keyManager,
+        }),
+        chatService: new services.ChatService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            repositories: serviceContainer.repositories,
             helper: serviceContainer.helper,
             keyManager: serviceContainer.keyManager,
         }),
@@ -181,6 +193,7 @@ export default async () => {
             loggerService: serviceContainer.loggerService,
             fireStore: serviceContainer.fireStore,
             chatAiService: serviceContainer.chatAiService,
+            chatService: serviceContainer.chatService,
         }),
         selectionController: new controllers.SelectionController({
             logger: serviceContainer.logger,
@@ -251,7 +264,23 @@ export default async () => {
             chatAiService: serviceContainer.chatAiService,
             userService: serviceContainer.userService,
             fireStore: serviceContainer.fireStore,
+            repositories: serviceContainer.repositories,
             keyManager: serviceContainer.keyManager,
+        }),
+        chatProviderController: new controllers.ChatProviderController({
+            logger: serviceContainer.logger,
+            chatService: serviceContainer.chatService,
+        }),
+        socketChatProviderController: new controllers.socket.ChatProviderController({
+            logger: serviceContainer.logger,
+            chatService: serviceContainer.chatService,
+            userService: serviceContainer.userService,
+            repositories: serviceContainer.repositories,
+            keyManager: serviceContainer.keyManager,
+        }),
+        chatGroupController: new controllers.ChatGroupController({
+            logger: serviceContainer.logger,
+            chatService: serviceContainer.chatService,
         }),
     });
 
