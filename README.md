@@ -103,7 +103,7 @@ src/
 
 ### Models
 
-All database table models resides in the <span style="color: #ff6961">src/database/models</span>
+All sql database table models resides in the <span style="color: #ff6961">src/database/models</span>
 
 ```
 src/
@@ -120,6 +120,19 @@ To reset database tables and data
 
 ```
 npm run db:reset
+```
+
+### Repository
+
+A lightweight repository layer for managing Firestore collections. It provides a clean interface to perform CRUD operations, query documents, and abstract Firestore-specific logic for better maintainability and scalability.
+
+```
+src/
+├─ database/
+│  ├─ repositories/
+│  │  ├─ repository1.js
+│  │  ├─ repository2.js
+│  │  ├─ repository3.js
 ```
 
 ## Encryption
