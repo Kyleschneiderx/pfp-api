@@ -245,6 +245,7 @@ export const FIRESTORE_COLLECTIONS = {
 
 export const FIRESTORE_ROOM_MESSAGES = {
     WELCOME: "Hi there! If you ever need help or have a question, just send us a message — we're here for you!",
+    GROUP_INITIAL_MESSAGE: `"{groupName}" is live! Use this chat to get support, ask questions, or keep everyone updated`,
 };
 
 export const AI_CHAT = {
