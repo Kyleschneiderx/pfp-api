@@ -12,7 +12,10 @@ export default class ChatAiController {
             message: req.body.message,
         });
 
-        return res.status(201).json(response);
+        return res.status(201).json({
+            data: response,
+            ...response,
+        });
     }
 
     async handleGetMessages(req, res) {
