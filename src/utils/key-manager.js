@@ -55,7 +55,7 @@ class KeyManager {
             const pt = Buffer.concat([decipher.update(ct), decipher.final()]);
             return pt?.toString();
         } catch (error) {
-            return null;
+            return ciphertextB64;
         }
     }
 
