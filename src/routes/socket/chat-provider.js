@@ -12,6 +12,8 @@ export default ({ socket, logger, socketChatProviderController }) => {
 
         nsocket.on('join', async (data, ack) => socketChatProviderController.handleOnJoin(nsocket, data, ack));
 
+        nsocket.on('leave', async (data, ack) => socketChatProviderController.handleOnLeave(nsocket, data, ack));
+
         nsocket.on('disconnect', (reason) => socketChatProviderController.handleOnDisconnect(nsocket, reason));
 
         nsocket.on('connect_error', (error) => socketChatProviderController.handleOnConnectError(nsocket, error));

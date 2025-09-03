@@ -165,6 +165,8 @@ export default class ChatProviderController extends BaseController {
     }
 
     async handleOnDisconnect(socket) {
+        super.handleOnDisconnect(socket);
+
         try {
             const { auth } = socket;
 
@@ -173,7 +175,10 @@ export default class ChatProviderController extends BaseController {
             }
 
             if (socket.nsp.sockets.size === 0) {
-                if (this.roomsUnsubscribe) this.roomsUnsubscribe();
+                if (this.roomsUnsubscribe) {
+                    this.roomsUnsubscribe();
+                    this.roomsUnsubscribe = null;
+                }
             }
         } catch (error) {
             this.logger.error('Failed on socket disconnection.', error);

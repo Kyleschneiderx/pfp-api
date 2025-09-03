@@ -49,6 +49,12 @@ export default class ChatGroupController {
     }
 
     async handleKickGroupParticipantRoute(req, res) {
+        const room = await this.chatService.getConversation(req.params.conversationId);
+
+        if (room.isGroup && Object.keys(room.participants).length <= 1) {
+            throw new exceptions.Conflict('You cannot kick the last participant.');
+        }
+
         await this.chatService.kickGroupParticipant(req.params.conversationId, req.params.participantId);
 
         return res.status(204).json();
@@ -65,6 +71,16 @@ export default class ChatGroupController {
     }
 
     async handleGetMessagesRoute(req, res) {
+        const room = await this.chatService.getConversation(req.params.conversationId);
+
+        if (
+            req.auth.account_type_id !== ADMIN_ACCOUNT_TYPE_ID &&
+            room.isGroup &&
+            !Object.keys(room.participants).includes(String(req.auth.user_id))
+        ) {
+            throw new exceptions.Forbidden('You cannot access this content.');
+        }
+
         const response = await this.chatService.getMessages({
             conversationId: req.params.conversationId,
             nextPageId: req.query.next_page_id,

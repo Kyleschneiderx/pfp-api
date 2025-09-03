@@ -118,6 +118,10 @@ export default class ChatService {
                         senderId: String(user.id),
                         message: encryptedData.ciphertext,
                     },
+                    ...(user.account_type_id === ADMIN_ACCOUNT_TYPE_ID &&
+                        room.isGroup && {
+                            participants: firebaseAdmin.firestore.FieldValue.arrayUnion(String(data.userId)),
+                        }),
                     encryptMeta: {
                         kid: activeKey.keyId,
                         iv: encryptedData.iv,
@@ -395,6 +399,7 @@ export default class ChatService {
         try {
             return await roomsRepository.update(conversationId, {
                 participants: firebaseAdmin.firestore.FieldValue.arrayRemove(String(userId)),
+                updatedAt: Date.now(),
             });
         } catch (error) {
             this.logger.error('Failed to remove participant.', error);
@@ -416,6 +421,7 @@ export default class ChatService {
         try {
             return await roomsRepository.update(conversationId, {
                 participants: firebaseAdmin.firestore.FieldValue.arrayUnion(String(userId)),
+                updatedAt: Date.now(),
             });
         } catch (error) {
             this.logger.error('Failed to join group.', error);
