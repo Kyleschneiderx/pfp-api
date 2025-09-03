@@ -438,7 +438,7 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
                 messages.forEach((doc) => {
                     const { encryptMeta } = doc;
                     const encryptKey = keyManager.getKeyById(encryptMeta.kid);
-                    doc.message = keyManager.decrypt(encryptKey.key, doc.message, encryptMeta.iv, encryptMeta.tag);
+                    doc.message = keyManager.decrypt(encryptKey?.key, doc.message, encryptMeta?.iv, encryptMeta?.tag);
                 });
 
                 messageList = [...messageList, ...messages];
