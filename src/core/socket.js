@@ -1,6 +1,7 @@
 import { Server } from 'socket.io';
 import chatAi from '../routes/socket/chat-ai.js';
 import chatProvider from '../routes/socket/chat-provider.js';
+import chatGroup from '../routes/socket/chat-group.js';
 import * as middlewares from '../middlewares/index.js';
 
 export default ({ server, container }) => {
@@ -24,6 +25,11 @@ export default ({ server, container }) => {
     });
 
     chatProvider({
+        socket: io,
+        ...container,
+    });
+
+    chatGroup({
         socket: io,
         ...container,
     });

@@ -281,6 +281,13 @@ export default async () => {
             logger: serviceContainer.logger,
             chatService: serviceContainer.chatService,
         }),
+        socketChatGroupController: new controllers.socket.ChatGroupController({
+            logger: serviceContainer.logger,
+            chatService: serviceContainer.chatService,
+            userService: serviceContainer.userService,
+            repositories: serviceContainer.repositories,
+            keyManager: serviceContainer.keyManager,
+        }),
     });
 
     return serviceContainer;
