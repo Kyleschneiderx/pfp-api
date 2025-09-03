@@ -309,10 +309,10 @@ export default class ChatService {
             });
 
             group.lastMessage.message = this.keyManager.decrypt(
-                activeKey.key,
+                activeKey?.key,
                 group.lastMessage.message,
-                group.encryptMeta.iv,
-                group.encryptMeta.tag,
+                group.encryptMeta?.iv,
+                group.encryptMeta?.tag,
             );
 
             delete group.encryptMeta;
@@ -449,10 +449,10 @@ export default class ChatService {
             const encryptKey = this.keyManager.getKeyById(encryptMeta.kid);
 
             conversation.lastMessage.message = this.keyManager.decrypt(
-                encryptKey.key,
+                encryptKey?.key,
                 conversation.lastMessage.message,
-                encryptMeta.iv,
-                encryptMeta.tag,
+                encryptMeta?.iv,
+                encryptMeta?.tag,
             );
         }
 
@@ -488,7 +488,7 @@ export default class ChatService {
         if (encryptMeta?.kid) {
             const encryptKey = this.keyManager.getKeyById(encryptMeta.kid);
 
-            message.message = this.keyManager.decrypt(encryptKey.key, message.message, encryptMeta.iv, encryptMeta.tag);
+            message.message = this.keyManager.decrypt(encryptKey?.key, message.message, encryptMeta?.iv, encryptMeta?.tag);
         }
 
         delete message.encryptMeta;
