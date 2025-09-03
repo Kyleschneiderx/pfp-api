@@ -2,7 +2,7 @@ import { FIRESTORE_COLLECTIONS } from '../../constants/index.js';
 import BaseController from './base-controller.js';
 
 export default class ChatAiController extends BaseController {
-    constructor({ chatAiService, logger, userService, fireStore, keyManager }) {
+    constructor({ chatAiService, logger, userService, fireStore, keyManager, repositories }) {
         super({ logger, userService });
         this.logger = logger;
         this.namespace = 'chat-ai';
@@ -10,23 +10,25 @@ export default class ChatAiController extends BaseController {
         this.userService = userService;
         this.fireStore = fireStore;
         this.keyManager = keyManager;
+        this.repositories = repositories;
         this.snapshots = new Map();
     }
 
-    handleOnSnapshop({ user }) {
+    handleOnSnapshot({ user }) {
         return (snapshot) => {
             snapshot.docChanges().forEach((change) => {
                 if (change.type === 'added') {
                     const message = { id: change.doc.id, ...change.doc.data() };
 
-                    if (message?.encrypt_meta?.kid) {
-                        const encryptKey = this.keyManager.getKeyById(message?.encrypt_meta?.kid);
+                    if (message?.encryptMeta?.kid) {
+                        const encryptKey = this.keyManager.getKeyById(message?.encryptMeta?.kid);
 
-                        message.message = this.keyManager.decrypt(encryptKey.key, message.message, message.encrypt_meta.iv, message.encrypt_meta.tag);
-                        delete message.encrypt_meta;
+                        message.message = this.keyManager.decrypt(encryptKey.key, message.message, message.encryptMeta.iv, message.encryptMeta.tag);
+                        delete message.encryptMeta;
                     }
 
                     const userClients = this.clients.get(user.user_id);
+
                     userClients.forEach((clientSocket, clientSocketId) => {
                         if (clientSocketId !== 'account') {
                             clientSocket.emit('reply', message);
@@ -44,13 +46,18 @@ export default class ChatAiController extends BaseController {
             const user = socket.auth;
 
             if (!this.snapshots.has(user.user_id)) {
-                const unsubscribe = this.fireStore
-                    .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
-                    .doc(String(user.user_id))
-                    .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
-                    .where('updatedAt', '>=', Date.now())
-                    .orderBy('updatedAt', 'asc')
-                    .onSnapshot(this.handleOnSnapshop({ user }));
+                const aiRoomMessagesRepository = this.repositories.AiRoomMessagesRepository({ roomId: String(user.user_id) });
+
+                const unsubscribe = aiRoomMessagesRepository.listen(this.handleOnSnapshot({ user }), {
+                    where: {
+                        updatedAt: {
+                            '>=': Date.now(),
+                        },
+                    },
+                    order: {
+                        updatedAt: 'asc',
+                    },
+                });
 
                 this.snapshots.set(user.user_id, unsubscribe);
             }
