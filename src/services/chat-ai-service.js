@@ -1,15 +1,15 @@
 import { get_encoding } from '@dqbd/tiktoken';
-import { AI_CHAT, AI_CHAT_FREE_LIMIT, AI_ROLES, FIRESTORE_COLLECTIONS, PREMIUM_USER_TYPE_ID } from '../constants/index.js';
+import { AI_CHAT, AI_CHAT_FREE_LIMIT, AI_ROLES, PREMIUM_USER_TYPE_ID } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 
 export default class ChatAiService {
-    constructor({ logger, database, openAiChat, fireStore, helper, keyManager }) {
+    constructor({ logger, database, openAiChat, helper, keyManager, repositories }) {
         this.database = database;
         this.logger = logger;
         this.openAiChat = openAiChat;
-        this.fireStore = fireStore;
         this.helper = helper;
         this.keyManager = keyManager;
+        this.repositories = repositories;
     }
 
     _estimateToken(data) {
@@ -108,20 +108,21 @@ export default class ChatAiService {
                 aiSettingMap[setting.key] = setting.value;
             });
 
-            const messages = await this.fireStore
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
-                .doc(String(userId))
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
-                .get();
+            const aiRoomsRepository = this.repositories.AiRoomsRepository();
 
-            await Promise.all(messages.docs.map((message) => message.ref.delete()));
+            const aiRoomMessagesRepository = this.repositories.AiRoomMessagesRepository({ roomId: String(userId) });
 
-            await this.fireStore.collection(FIRESTORE_COLLECTIONS.ROOMS_AI).doc(String(userId)).set({
-                collection: FIRESTORE_COLLECTIONS.ROOMS_AI,
-                parentCollection: null,
-                createdAt: timestamp,
-                updatedAt: timestamp,
-            });
+            await aiRoomMessagesRepository.deleteAll();
+
+            await aiRoomsRepository.create(
+                {
+                    collection: aiRoomsRepository.collectionName,
+                    parentCollection: null,
+                    createdAt: timestamp,
+                    updatedAt: timestamp,
+                },
+                { id: String(userId) },
+            );
 
             const promptMessage = {
                 role: AI_ROLES.SYSTEM,
@@ -150,11 +151,18 @@ export default class ChatAiService {
                 },
             );
 
+            const activeKey = this.keyManager.getActiveKey();
+            const encryptedData = this.keyManager.encrypt(activeKey.key, response.choices[0]?.message?.content ?? '');
             const aiResponse = {
-                collection: FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES,
-                parentCollection: FIRESTORE_COLLECTIONS.ROOMS_AI,
+                collection: aiRoomMessagesRepository.collectionName,
+                parentCollection: aiRoomsRepository.collectionName,
                 name: AI_CHAT.COACH_NAME,
-                message: response.choices[0]?.message?.content,
+                message: encryptedData.ciphertext,
+                encryptMeta: {
+                    kid: activeKey.keyId,
+                    iv: encryptedData.iv,
+                    tag: encryptedData.tag,
+                },
                 senderId: null,
                 role: AI_ROLES.ASSISTANT,
                 tokenCount: response.usage.completion_tokens,
@@ -163,17 +171,13 @@ export default class ChatAiService {
                 updatedAt: Date.now(),
             };
 
-            this.fireStore
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
-                .doc(String(userId))
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
-                .add(aiResponse);
+            aiRoomMessagesRepository.create(aiResponse);
 
             return aiResponse;
         } catch (error) {
-            this.logger.error('Failed to post message.', error);
+            this.logger.error('Failed to initiate ai coach.', error);
 
-            throw new exceptions.InternalServerError('Failed to post message.', error);
+            throw new exceptions.InternalServerError('Failed to initiate ai coach.', error);
         }
     }
 
@@ -213,14 +217,17 @@ export default class ChatAiService {
 
             const roomId = String(data.userId);
 
-            const messages = await this.fireStore
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
-                .doc(roomId)
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
-                .orderBy('updatedAt', 'desc')
-                .orderBy('__name__', 'desc')
-                .limit(50)
-                .get();
+            const aiRoomsRepository = this.repositories.AiRoomsRepository();
+
+            const aiRoomMessagesRepository = this.repositories.AiRoomMessagesRepository({ roomId: roomId });
+
+            const messages = await aiRoomMessagesRepository.findAll({
+                order: {
+                    updatedAt: 'desc',
+                    __name__: 'desc',
+                },
+                limit: 50,
+            });
 
             let estimatedTokens = 0;
 
@@ -246,9 +253,9 @@ export default class ChatAiService {
 
             const history = [];
             let userChatCount = 0;
-            if (messages.docs.length) {
-                for (let i = 0; i < messages.docs.length; i += 1) {
-                    const message = messages.docs[i].data();
+            if (messages.length) {
+                for (let i = 0; i < messages.length; i += 1) {
+                    const message = messages[i];
 
                     if (estimatedTokens + message.tokenCount >= Number(aiSettings.max_tokens)) break;
 
@@ -266,27 +273,24 @@ export default class ChatAiService {
             }
 
             const userEncryptedMessage = this.keyManager.encrypt(activeKey.key, data.message);
-            this.fireStore
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
-                .doc(roomId)
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
-                .add({
-                    collection: FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES,
-                    parentCollection: FIRESTORE_COLLECTIONS.ROOMS_AI,
-                    name: user.user_profile.name,
-                    message: userEncryptedMessage.ciphertext,
-                    encrypt_meta: {
-                        kid: activeKey.keyId,
-                        iv: userEncryptedMessage.iv,
-                        tag: userEncryptedMessage.tag,
-                    },
-                    senderId: data.userId,
-                    role: AI_ROLES.USER,
-                    tokenCount: newMessageToken,
-                    files: [],
-                    createdAt: timestamp,
-                    updatedAt: timestamp,
-                });
+
+            await aiRoomMessagesRepository.create({
+                collection: aiRoomMessagesRepository.collectionName,
+                parentCollection: aiRoomsRepository.collectionName,
+                name: user.user_profile.name,
+                message: userEncryptedMessage.ciphertext,
+                encryptMeta: {
+                    kid: activeKey.keyId,
+                    iv: userEncryptedMessage.iv,
+                    tag: userEncryptedMessage.tag,
+                },
+                senderId: data.userId,
+                role: AI_ROLES.USER,
+                tokenCount: newMessageToken,
+                files: [],
+                createdAt: timestamp,
+                updatedAt: timestamp,
+            });
 
             const conversation = [promptMessage, pfdiPromptMessage, ...(messages.docs ? history.reverse() : [])];
 
@@ -303,13 +307,13 @@ export default class ChatAiService {
                 },
             );
 
-            const aiEncryptedMessage = this.keyManager.encrypt(activeKey.key, activeKey.keyId, response.choices[0]?.message?.content);
+            const aiEncryptedMessage = this.keyManager.encrypt(activeKey.key, response.choices[0]?.message?.content);
             const aiResponse = {
-                collection: FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES,
-                parentCollection: FIRESTORE_COLLECTIONS.ROOMS_AI,
+                collection: aiRoomMessagesRepository.collectionName,
+                parentCollection: aiRoomsRepository.collectionName,
                 name: AI_CHAT.COACH_NAME,
                 message: aiEncryptedMessage.ciphertext,
-                encrypt_meta: {
+                encryptMeta: {
                     kid: activeKey.keyId,
                     iv: aiEncryptedMessage.iv,
                     tag: aiEncryptedMessage.tag,
@@ -322,11 +326,11 @@ export default class ChatAiService {
                 updatedAt: Date.now(),
             };
 
-            const message = await this.fireStore
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
-                .doc(roomId)
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
-                .add(aiResponse);
+            const message = await aiRoomMessagesRepository.create(aiResponse);
+
+            delete aiResponse.encryptMeta;
+
+            aiResponse.message = response.choices[0]?.message?.content;
 
             return { id: message.id, ...aiResponse };
         } catch (error) {
@@ -345,44 +349,43 @@ export default class ChatAiService {
      */
     async getAiCoachMessages(data) {
         try {
-            let query = this.fireStore
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
-                .doc(String(data.userId))
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
-                .orderBy('updatedAt', 'desc')
-                .orderBy('__name__', 'desc')
-                .limit(data.pageItems + 1);
+            const aiRoomMessagesRepository = this.repositories.AiRoomMessagesRepository({ roomId: String(data.userId) });
+
+            const options = {
+                limit: data.pageItems + 1,
+                order: {
+                    updatedAt: 'desc',
+                    __name__: 'desc',
+                },
+            };
 
             if (data.nextPageId) {
-                const startDoc = await this.fireStore
-                    .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
-                    .doc(String(data.userId))
-                    .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
-                    .doc(data.nextPageId)
-                    .get();
-
-                if (startDoc.exists) {
-                    query = query.startAfter(startDoc);
-                }
+                options.startAfter = data.nextPageId;
             }
 
-            const list = await query.get();
+            const list = await aiRoomMessagesRepository.findAll(options);
 
-            const slicedList = list.docs?.slice(0, data.pageItems);
+            const slicedList = list.slice(0, data.pageItems);
 
             if (!slicedList.length) throw new exceptions.NotFound('No records found.');
 
+            slicedList.forEach((l) => {
+                const { encryptMeta } = l;
+
+                if (encryptMeta?.kid) {
+                    const encryptKey = this.keyManager.getKeyById(encryptMeta?.kid);
+
+                    l.message = this.keyManager.decrypt(encryptKey.key, l.message, encryptMeta?.iv, encryptMeta.tag);
+                }
+
+                delete l.encryptMeta;
+            });
+
             return {
-                data: slicedList.map((doc) => {
-                    const docData = doc.data();
-
-                    delete docData.encrypt_meta;
-
-                    return { id: doc.id, ...docData };
-                }),
+                data: slicedList,
                 next_page_id: slicedList[slicedList.length - 1].id,
                 page_items: data.pageItems,
-                has_next_page: list.docs.length > data.pageItems,
+                has_next_page: list.length > data.pageItems,
             };
         } catch (error) {
             if (error instanceof exceptions.NotFound) throw error;
@@ -395,17 +398,13 @@ export default class ChatAiService {
 
     async deleteAiCoachConversation(userId) {
         try {
-            const messages = await this.fireStore
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
-                .doc(String(userId))
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
-                .get();
+            const aiRoomsRepository = this.repositories.AiRoomsRepository();
 
-            messages.docs.forEach((message) => {
-                message.ref.delete();
-            });
+            const aiRoomMessagesRepository = this.repositories.AiRoomMessagesRepository({ roomId: String(userId) });
 
-            await this.fireStore.collection(FIRESTORE_COLLECTIONS.ROOMS_AI).doc(String(userId)).delete();
+            await aiRoomMessagesRepository.deleteAll();
+
+            await aiRoomsRepository.delete(String(userId));
 
             this.initiateAiCoach(userId);
         } catch (error) {

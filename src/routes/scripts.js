@@ -9,7 +9,7 @@ import {
     USER_ACCOUNT_TYPE_ID,
 } from '../constants/index.js';
 
-export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyManager }) => {
+export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyManager, repositories }) => {
     const router = express.Router();
 
     router.use(verifyAdmin);
@@ -299,21 +299,31 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
         return res.json({ msg: 'Done' });
     });
 
-    router.post('/seed-legacy-message', failedMiddleware, async (req, res) => {
+    router.post('/seed-legacy-message', async (req, res) => {
+        const aiRoomsRepository = repositories.AiRoomsRepository();
+
         await Promise.all(
             Array.from({ length: 10 }, (_, k) => k).map(async (e, index) => {
                 const userId = String(index + 1);
 
-                fireStore.collection(FIRESTORE_COLLECTIONS.ROOMS_AI).doc(userId).set({
-                    collection: FIRESTORE_COLLECTIONS.ROOMS_AI,
-                    parentCollection: null,
-                    createdAt: Date.now(),
-                    updatedAt: Date.now(),
-                });
-                return Array.from({ length: 10 }, (_, k) => k).map(async (e2) => {
-                    fireStore.collection(FIRESTORE_COLLECTIONS.ROOMS_AI).doc(userId).collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES).add({
-                        collection: FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES,
-                        parentCollection: FIRESTORE_COLLECTIONS.ROOMS_AI,
+                await aiRoomsRepository.create(
+                    {
+                        collection: FIRESTORE_COLLECTIONS.ROOMS_AI,
+                        parentCollection: null,
+                        createdAt: Date.now(),
+                        updatedAt: Date.now(),
+                    },
+                    { id: userId, isRaw: true },
+                );
+
+                const aiRoomMessagesRepository = repositories.AiRoomMessagesRepository({ roomId: userId });
+
+                const batch = aiRoomMessagesRepository.firestore.batch();
+
+                Array.from({ length: 10 }, (_, k) => k).map(async (e2) => {
+                    batch.set(aiRoomMessagesRepository.collection.doc(), {
+                        collection: aiRoomMessagesRepository.collectionName,
+                        parentCollection: aiRoomsRepository.collectionName,
                         name: 'Premium',
                         message: 'seeded text',
                         senderId: userId,
@@ -324,6 +334,8 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
                         updatedAt: Date.now(),
                     });
                 });
+
+                await batch.commit();
             }),
         );
 
@@ -334,68 +346,54 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
         const activeKey = keyManager.getActiveKey();
         const roomItemsPerPage = 2;
 
-        let roomDocList = await fireStore.collection(FIRESTORE_COLLECTIONS.ROOMS_AI).orderBy('updatedAt', 'asc').limit(roomItemsPerPage).get();
+        const aiRoomsRepository = repositories.AiRoomsRepository();
+
+        let roomDocList = await aiRoomsRepository.findAll({
+            limit: roomItemsPerPage,
+            order: { updatedAt: 'asc' },
+        });
 
         const roomList = [];
-        while (roomDocList.docs.length) {
-            const roomInfo = roomDocList.docs.map((r) => ({ id: r.id, ...r.data() }));
+        while (roomDocList.length) {
+            roomList.push(roomDocList);
 
-            roomList.push(roomInfo);
-
-            const roomLastDoc = roomDocList.docs[roomDocList.docs.length - 1];
+            const roomLastDoc = roomDocList[roomDocList.length - 1];
 
             // eslint-disable-next-line no-await-in-loop
-            roomDocList = await fireStore
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
-                .orderBy('updatedAt', 'asc')
-                .startAfter(roomLastDoc)
-                .limit(roomItemsPerPage)
-                .get();
+            roomDocList = await aiRoomsRepository.findAll({
+                limit: roomItemsPerPage,
+                order: { updatedAt: 'asc' },
+                startAfter: roomLastDoc.id,
+            });
         }
 
-        roomList.forEach((batch) => {
-            batch.forEach(async (room) => {
-                const messages = await fireStore
-                    .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
-                    .doc(String(room.id))
-                    .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
-                    .orderBy('updatedAt', 'asc')
-                    .get();
+        roomList.forEach((roomBatch) => {
+            roomBatch.forEach(async (room) => {
+                const aiRoomMessagesRepository = repositories.AiRoomMessagesRepository({ roomId: String(room.id) });
 
-                const messageList = [];
-                messages.docs.forEach((doc) => {
-                    const docData = doc.data();
-                    const docId = doc.id;
-
-                    if (!docData.encrypt_meta) {
-                        messageList.push({
-                            id: docId,
-                            ...docData,
-                        });
-                    }
+                const messages = await aiRoomMessagesRepository.findAll({
+                    order: { updatedAt: 'desc' },
+                    isRaw: true,
                 });
 
-                if (messageList.length) {
-                    await Promise.all(
-                        messageList.map(async (m) => {
-                            const { id, ...docData } = m;
+                if (messages.docs.length) {
+                    const batch = aiRoomMessagesRepository.firestore.batch();
 
-                            const encryptedMessage = keyManager.encrypt(activeKey.key, docData.message);
-                            docData.message = encryptedMessage.ciphertext;
-                            docData.encrypt_meta = {
-                                kid: activeKey.keyId,
-                                iv: encryptedMessage.iv,
-                                tag: encryptedMessage.tag,
-                            };
+                    messages.docs.forEach((message) => {
+                        const docData = message.data();
 
-                            return fireStore
-                                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
-                                .doc(String(room.id))
-                                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
-                                .doc(String(m.id))
-                                .set(docData);
-                        }),
-                    );
+                        const encryptedMessage = keyManager.encrypt(activeKey.key, docData.message);
+                        docData.message = encryptedMessage.ciphertext;
+                        docData.encryptMeta = {
+                            kid: activeKey.keyId,
+                            iv: encryptedMessage.iv,
+                            tag: encryptedMessage.tag,
+                        };
+
+                        batch.set(message.ref, docData);
+                    });
+
+                    await batch.commit();
                 }
             });
         });
@@ -403,52 +401,47 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
         return res.json({ msg: 'Done' });
     });
 
-    router.post('/verify-encrypt-chat-ai', failedMiddleware, async (req, res) => {
+    router.post('/verify-encrypt-chat-ai', async (req, res) => {
         const activeKey = keyManager.getActiveKey();
         const roomItemsPerPage = 2;
 
-        let roomDocList = await fireStore.collection(FIRESTORE_COLLECTIONS.ROOMS_AI).orderBy('updatedAt', 'asc').limit(roomItemsPerPage).get();
+        const aiRoomsRepository = repositories.AiRoomsRepository();
+
+        let roomDocList = await aiRoomsRepository.findAll({
+            limit: roomItemsPerPage,
+            order: { updatedAt: 'asc' },
+        });
 
         const roomList = [];
-        while (roomDocList.docs.length) {
-            const roomInfo = roomDocList.docs.map((r) => ({ id: r.id, ...r.data() }));
+        while (roomDocList.length) {
+            roomList.push(roomDocList);
 
-            roomList.push(roomInfo);
-
-            const roomLastDoc = roomDocList.docs[roomDocList.docs.length - 1];
+            const roomLastDoc = roomDocList[roomDocList.length - 1];
 
             // eslint-disable-next-line no-await-in-loop
-            roomDocList = await fireStore
-                .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
-                .orderBy('updatedAt', 'asc')
-                .startAfter(roomLastDoc)
-                .limit(roomItemsPerPage)
-                .get();
+            roomDocList = await aiRoomsRepository.findAll({
+                limit: roomItemsPerPage,
+                order: { updatedAt: 'asc' },
+                startAfter: roomLastDoc.id,
+            });
         }
 
-        const messageList = [];
+        let messageList = [];
         roomList.forEach((batch) => {
             batch.forEach(async (room) => {
-                const messages = await fireStore
-                    .collection(FIRESTORE_COLLECTIONS.ROOMS_AI)
-                    .doc(String(room.id))
-                    .collection(FIRESTORE_COLLECTIONS.ROOMS_AI_MESSAGES)
-                    .orderBy('updatedAt', 'asc')
-                    .get();
+                const aiRoomMessagesRepository = repositories.AiRoomMessagesRepository({ roomId: String(room.id) });
 
-                messages.docs.forEach((doc) => {
-                    const docData = doc.data();
-                    const docId = doc.id;
-                    const { encrypt_meta: encryptMeta } = docData;
+                const messages = await aiRoomMessagesRepository.findAll({ order: { updatedAt: 'asc' } });
+
+                console.log(messages);
+
+                messages.forEach((doc) => {
+                    const { encryptMeta } = doc;
                     const encryptKey = keyManager.getKeyById(encryptMeta.kid);
-                    docData.message = keyManager.decrypt(encryptKey.key, docData.message, encryptMeta.iv, encryptMeta.tag);
-
-                    console.log(docData);
-                    messageList.push({
-                        id: docId,
-                        ...docData,
-                    });
+                    doc.message = keyManager.decrypt(encryptKey.key, doc.message, encryptMeta.iv, encryptMeta.tag);
                 });
+
+                messageList = [...messageList, ...messages];
             });
         });
 
