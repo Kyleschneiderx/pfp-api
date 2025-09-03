@@ -2,18 +2,23 @@ import express from 'express';
 import { Sequelize } from 'sequelize';
 import {
     ADMIN_ACCOUNT_TYPE_ID,
+    AI_ROLES,
     FIRESTORE_COLLECTIONS,
     FIRESTORE_ROOM_MESSAGES,
     PUBLISHED_PF_PLAN_STATUS_ID,
     USER_ACCOUNT_TYPE_ID,
 } from '../constants/index.js';
 
-export default ({ verifyAdmin, database, helper, fireStore, chatAiService }) => {
+export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyManager, repositories }) => {
     const router = express.Router();
 
     router.use(verifyAdmin);
 
-    router.post('/recompute-score', async (req, res) => {
+    const failedMiddleware = (req, res) => {
+        throw new Error('This script is expired');
+    };
+
+    router.post('/recompute-score', failedMiddleware, async (req, res) => {
         const [usersWithSurveys, surveyQuestionGroups, surveyQuestions, surveyQuestionAnswerScores] = await Promise.all([
             database.models.UserSurveyQuestionAnswers.findAll({ group: ['user_id'] }),
             database.models.SurveyQuestionGroups.findAll({
@@ -110,7 +115,7 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService }) => 
         return res.json({ msg: 'Done' });
     });
 
-    router.post('/user-recommended-pf-plan', async (req, res) => {
+    router.post('/user-recommended-pf-plan', failedMiddleware, async (req, res) => {
         const users = await database.models.Users.findAll({ where: { account_type_id: USER_ACCOUNT_TYPE_ID } });
 
         await Promise.all(
@@ -172,7 +177,7 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService }) => 
         return res.json({ msg: 'Done' });
     });
 
-    router.post('/users-migrate-firestore', async (req, res) => {
+    router.post('/users-migrate-firestore', failedMiddleware, async (req, res) => {
         const users = await database.models.Users.findAll({
             include: [
                 {
@@ -233,7 +238,7 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService }) => 
         return res.json({ msg: 'Done' });
     });
 
-    router.post('/users-aichat-initiate', async (req, res) => {
+    router.post('/users-aichat-initiate', failedMiddleware, async (req, res) => {
         const itemsPerPage = 50;
         let page = 1;
         const list = [];
@@ -292,6 +297,155 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService }) => 
         });
 
         return res.json({ msg: 'Done' });
+    });
+
+    router.post('/seed-legacy-message', async (req, res) => {
+        const aiRoomsRepository = repositories.AiRoomsRepository();
+
+        await Promise.all(
+            Array.from({ length: 10 }, (_, k) => k).map(async (e, index) => {
+                const userId = String(index + 1);
+
+                await aiRoomsRepository.create(
+                    {
+                        collection: FIRESTORE_COLLECTIONS.ROOMS_AI,
+                        parentCollection: null,
+                        createdAt: Date.now(),
+                        updatedAt: Date.now(),
+                    },
+                    { id: userId, isRaw: true },
+                );
+
+                const aiRoomMessagesRepository = repositories.AiRoomMessagesRepository({ roomId: userId });
+
+                const batch = aiRoomMessagesRepository.firestore.batch();
+
+                Array.from({ length: 10 }, (_, k) => k).map(async (e2) => {
+                    batch.set(aiRoomMessagesRepository.collection.doc(), {
+                        collection: aiRoomMessagesRepository.collectionName,
+                        parentCollection: aiRoomsRepository.collectionName,
+                        name: 'Premium',
+                        message: 'seeded text',
+                        senderId: userId,
+                        role: AI_ROLES.USER,
+                        tokenCount: 500,
+                        files: [],
+                        createdAt: Date.now(),
+                        updatedAt: Date.now(),
+                    });
+                });
+
+                await batch.commit();
+            }),
+        );
+
+        return res.json({ msg: 'Done' });
+    });
+
+    router.post('/encrypt-chat-ai', async (req, res) => {
+        const activeKey = keyManager.getActiveKey();
+        const roomItemsPerPage = 2;
+
+        const aiRoomsRepository = repositories.AiRoomsRepository();
+
+        let roomDocList = await aiRoomsRepository.findAll({
+            limit: roomItemsPerPage,
+            order: { updatedAt: 'asc' },
+        });
+
+        const roomList = [];
+        while (roomDocList.length) {
+            roomList.push(roomDocList);
+
+            const roomLastDoc = roomDocList[roomDocList.length - 1];
+
+            // eslint-disable-next-line no-await-in-loop
+            roomDocList = await aiRoomsRepository.findAll({
+                limit: roomItemsPerPage,
+                order: { updatedAt: 'asc' },
+                startAfter: roomLastDoc.id,
+            });
+        }
+
+        roomList.forEach((roomBatch) => {
+            roomBatch.forEach(async (room) => {
+                const aiRoomMessagesRepository = repositories.AiRoomMessagesRepository({ roomId: String(room.id) });
+
+                const messages = await aiRoomMessagesRepository.findAll({
+                    order: { updatedAt: 'desc' },
+                    isRaw: true,
+                });
+
+                if (messages.docs.length) {
+                    const batch = aiRoomMessagesRepository.firestore.batch();
+
+                    messages.docs.forEach((message) => {
+                        const docData = message.data();
+
+                        const encryptedMessage = keyManager.encrypt(activeKey.key, docData.message);
+                        docData.message = encryptedMessage.ciphertext;
+                        docData.encryptMeta = {
+                            kid: activeKey.keyId,
+                            iv: encryptedMessage.iv,
+                            tag: encryptedMessage.tag,
+                        };
+
+                        batch.set(message.ref, docData);
+                    });
+
+                    await batch.commit();
+                }
+            });
+        });
+
+        return res.json({ msg: 'Done' });
+    });
+
+    router.post('/verify-encrypt-chat-ai', async (req, res) => {
+        const activeKey = keyManager.getActiveKey();
+        const roomItemsPerPage = 2;
+
+        const aiRoomsRepository = repositories.AiRoomsRepository();
+
+        let roomDocList = await aiRoomsRepository.findAll({
+            limit: roomItemsPerPage,
+            order: { updatedAt: 'asc' },
+        });
+
+        const roomList = [];
+        while (roomDocList.length) {
+            roomList.push(roomDocList);
+
+            const roomLastDoc = roomDocList[roomDocList.length - 1];
+
+            // eslint-disable-next-line no-await-in-loop
+            roomDocList = await aiRoomsRepository.findAll({
+                limit: roomItemsPerPage,
+                order: { updatedAt: 'asc' },
+                startAfter: roomLastDoc.id,
+            });
+        }
+
+        let messageList = [];
+        roomList.forEach((batch) => {
+            batch.forEach(async (room) => {
+                const aiRoomMessagesRepository = repositories.AiRoomMessagesRepository({ roomId: String(room.id) });
+
+                const messages = await aiRoomMessagesRepository.findAll({ order: { updatedAt: 'asc' } });
+
+                console.log(messages);
+
+                messages.forEach((doc) => {
+                    const { encryptMeta } = doc;
+                    const encryptKey = keyManager.getKeyById(encryptMeta.kid);
+                    doc.message = keyManager.decrypt(encryptKey.key, doc.message, encryptMeta.iv, encryptMeta.tag);
+                });
+
+                messageList = [...messageList, ...messages];
+            });
+        });
+
+        return res.json({ data: messageList });
     });
 
     return router;
