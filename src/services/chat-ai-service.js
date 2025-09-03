@@ -375,7 +375,7 @@ export default class ChatAiService {
                 if (encryptMeta?.kid) {
                     const encryptKey = this.keyManager.getKeyById(encryptMeta?.kid);
 
-                    l.message = this.keyManager.decrypt(encryptKey.key, l.message, encryptMeta?.iv, encryptMeta.tag);
+                    l.message = this.keyManager.decrypt(encryptKey?.key, l.message, encryptMeta?.iv, encryptMeta?.tag);
                 }
 
                 delete l.encryptMeta;
