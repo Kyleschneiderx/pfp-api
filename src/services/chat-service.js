@@ -131,7 +131,7 @@ export default class ChatService {
                 }),
             ]);
 
-            return message;
+            return this.hydrateMessage(message);
         } catch (error) {
             this.logger.error('Failed to post message.', error);
 
