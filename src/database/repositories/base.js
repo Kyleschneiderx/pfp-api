@@ -118,7 +118,6 @@ export default class BaseRepository {
 
         const batches = [];
         while (docs.docs.length) {
-            console.log(docs.docs.length);
             const batch = this.firestore.batch();
 
             docs.docs.forEach((doc) => batch.delete(doc.ref));
