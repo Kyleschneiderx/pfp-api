@@ -308,7 +308,7 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
 
                 await aiRoomsRepository.create(
                     {
-                        collection: FIRESTORE_COLLECTIONS.ROOMS_AI,
+                        collection: aiRoomsRepository.collectionName,
                         parentCollection: null,
                         createdAt: Date.now(),
                         updatedAt: Date.now(),
@@ -446,6 +446,71 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
         });
 
         return res.json({ data: messageList });
+    });
+
+    router.post('/seed-general-chat', async (req, res) => {
+        const users = await database.models.Users.findAll({
+            include: [
+                {
+                    model: database.models.UserProfiles,
+                    as: 'user_profile',
+                },
+            ],
+        });
+
+        const roomsRepository = repositories.RoomsRepository();
+
+        const activeKey = keyManager.getActiveKey();
+
+        await Promise.all(
+            users.map(async (user) => {
+                const timestamp = Date.now();
+
+                const isAdmin = user.account_type_id === ADMIN_ACCOUNT_TYPE_ID;
+
+                if (!isAdmin) {
+                    const encryptedData = keyManager.encrypt(activeKey.key, FIRESTORE_ROOM_MESSAGES.WELCOME);
+
+                    const room = await roomsRepository.create({
+                        collection: roomsRepository.collectionName,
+                        parentCollection: null,
+                        isGroup: false,
+                        lastMessage: {
+                            senderId: null,
+                            message: encryptedData.ciphertext,
+                        },
+                        encryptMeta: {
+                            kid: activeKey.keyId,
+                            iv: encryptedData.iv,
+                            tag: encryptedData.tag,
+                        },
+                        name: null,
+                        participants: [String(user.id)],
+                        createdAt: timestamp,
+                        updatedAt: timestamp,
+                    });
+
+                    const roomMessagesRepository = repositories.RoomMessagesRepository({ roomId: room.id });
+
+                    roomMessagesRepository.create({
+                        collection: roomMessagesRepository.collectionName,
+                        parentCollection: roomsRepository.collectionName,
+                        senderId: null,
+                        message: encryptedData.ciphertext,
+                        encryptMeta: {
+                            kid: activeKey.keyId,
+                            iv: encryptedData.iv,
+                            tag: encryptedData.tag,
+                        },
+                        createdAt: timestamp,
+                        updatedAt: timestamp,
+                        files: [],
+                    });
+                }
+            }),
+        );
+
+        return res.json({ msg: 'Done' });
     });
 
     return router;
