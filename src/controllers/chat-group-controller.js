@@ -43,6 +43,16 @@ export default class ChatGroupController {
     }
 
     async handleJoinGroupRoute(req, res) {
+        const room = await this.chatService.getConversation(req.params.conversationId);
+
+        if (!room.isGroup) {
+            throw new exceptions.Forbidden('You cannot access this content.');
+        }
+
+        if (req.auth.user_id !== req.params.participantId) {
+            throw new exceptions.Forbidden('You are not allowed to make this action.');
+        }
+
         await this.chatService.joinGroup(req.params.conversationId, req.params.participantId);
 
         return res.status(204).json();
@@ -51,7 +61,15 @@ export default class ChatGroupController {
     async handleKickGroupParticipantRoute(req, res) {
         const room = await this.chatService.getConversation(req.params.conversationId);
 
-        if (room.isGroup && Object.keys(room.participants).length <= 1) {
+        if (!room.isGroup) {
+            throw new exceptions.Forbidden('You cannot access this content.');
+        }
+
+        if (req.auth.user_id === req.params.participantId) {
+            throw new exceptions.Forbidden('You are not allowed to make this action.');
+        }
+
+        if (Object.keys(room.participants).length <= 1) {
             throw new exceptions.Conflict('You cannot kick the last participant.');
         }
 
