@@ -9,5 +9,7 @@ export default ({ chatProviderController }) => {
 
     router.get('/:conversationId/messages', chatProviderController.handleGetMessagesRoute.bind(chatProviderController));
 
+    router.post('/:conversationId/messages', chatProviderController.handlePostMessageRoute.bind(chatProviderController));
+
     return router;
 };
