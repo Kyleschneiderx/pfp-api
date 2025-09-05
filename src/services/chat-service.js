@@ -154,7 +154,7 @@ export default class ChatService {
             const options = {
                 where: {
                     isGroup: data.isGroup ?? false,
-                    ...(data.userId ? { participants: { array_contains: String(data.userId) } } : {}),
+                    ...(data.userId ? { participants: { 'array-contains': String(data.userId) } } : {}),
                 },
                 order: {
                     updatedAt: 'desc',
