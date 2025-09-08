@@ -222,6 +222,7 @@ export default async () => {
             logger: serviceContainer.logger,
             exerciseService: serviceContainer.exerciseService,
             loggerService: serviceContainer.loggerService,
+            storage: serviceContainer.storage,
         }),
         workoutController: new controllers.WorkoutController({
             logger: serviceContainer.logger,

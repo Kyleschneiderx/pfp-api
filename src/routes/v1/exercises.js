@@ -22,6 +22,12 @@ export default ({ verifyAdmin, exerciseController, exerciseService, selectionSer
         exerciseController.handleGetExerciseRoute.bind(exerciseController),
     );
 
+    router.get(
+        '/:id/videos/download',
+        validateInput([commonValidations.exerciseIdValidation({ exerciseService })]),
+        exerciseController.handleDownloadExerciseVideoRoute.bind(exerciseController),
+    );
+
     router.delete(
         '/:id',
         validateInput(validations.removeExerciseValidation({ exerciseService })),
