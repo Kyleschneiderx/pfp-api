@@ -1,9 +1,10 @@
-import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, SYSTEM_AUDITS } from '../constants/index.js';
+import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, SYSTEM_AUDITS, ASSET_URL } from '../constants/index.js';
 
 export default class ExerciseController {
-    constructor({ exerciseService, loggerService }) {
+    constructor({ exerciseService, loggerService, storage }) {
         this.exerciseService = exerciseService;
         this.loggerService = loggerService;
+        this.storage = storage;
     }
 
     async handleCreateExerciseRoute(req, res) {
@@ -48,6 +49,20 @@ export default class ExerciseController {
             pageItems: req.query.page_items ?? REPORT_DEFAULT_ITEMS,
         });
         return res.json(exercise.data[0]);
+    }
+
+    async handleDownloadExerciseVideoRoute(req, res) {
+        const videoPath = await this.exerciseService.getExerciseVideoPath(req.params.id);
+
+        const s3Object = await this.storage.get(videoPath, {
+            s3: { bucket: process.env.S3_BUCKET_NAME },
+        });
+
+        res.setHeader('Content-Type', s3Object.ContentType || 'application/octet-stream');
+        res.setHeader('Content-Length', s3Object.ContentLength || '');
+        res.setHeader('Content-Disposition', 'inline; filename=exercise.mp4');
+
+        s3Object.Body.pipe(res);
     }
 
     async handleRemoveExerciseRoute(req, res) {

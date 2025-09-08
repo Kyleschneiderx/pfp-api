@@ -400,4 +400,14 @@ export default class ExerciseService {
             throw new exceptions.InternalServerError('Failed to check exercise association with PF plan', error);
         }
     }
+
+    async getExerciseVideoPath(exerciseId) {
+        try {
+            return (await this.database.models.Exercises.findOne({ where: { id: exerciseId } })).video;
+        } catch (error) {
+            this.logger.error('Failed to get exercise video path', error);
+
+            throw new exceptions.InternalServerError('Failed to get exercise video path', error);
+        }
+    }
 }
