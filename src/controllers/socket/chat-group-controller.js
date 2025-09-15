@@ -84,30 +84,30 @@ export default class ChatGroupController extends BaseController {
                 return;
             }
 
+            const onSnapshot = async (snapshot) => {
+                snapshot.docChanges().forEach(async (change) => {
+                    if (change.type === 'added') {
+                        let message = { id: change.doc.id, ...change.doc.data() };
+
+                        message = await this.chatService.hydrateMessage(message);
+
+                        socket.nsp.in(room.id).emit('reply', message);
+                    }
+                });
+
+                if ((await socket.nsp.in(room.id).allSockets()).size === 0) {
+                    const unsubscribe = this.roomSnapshots.get(room.id);
+
+                    if (unsubscribe) unsubscribe();
+
+                    this.roomSnapshots.delete(room.id);
+                }
+            };
+
             socket.join(room.id);
 
             if (!this.roomSnapshots.has(room.id)) {
                 const roomMessagesRepository = this.repositories.RoomMessagesRepository({ roomId: room.id });
-
-                const onSnapshot = async (snapshot) => {
-                    snapshot.docChanges().forEach(async (change) => {
-                        if (change.type === 'added') {
-                            let message = { id: change.doc.id, ...change.doc.data() };
-
-                            message = await this.chatService.hydrateMessage(message);
-
-                            socket.nsp.in(room.id).emit('reply', message);
-                        }
-                    });
-
-                    if ((await socket.nsp.in(room.id).allSockets()).size === 0) {
-                        const unsubscribe = this.roomSnapshots.get(room.id);
-
-                        if (unsubscribe) unsubscribe();
-
-                        this.roomSnapshots.delete(room.id);
-                    }
-                };
 
                 this.roomSnapshots.set(
                     room.id,
