@@ -86,7 +86,9 @@ export default class BaseRepository {
 
         const doc = await this.collection.doc(id).get();
 
-        return doc.exists ? (options.isRaw ? doc : { id: doc.id, ...doc.data() }) : null;
+        if (!doc.exists) return null;
+
+        return options.isRaw ? doc : { id: doc.id, ...doc.data() };
     }
 
     async findAll(options) {

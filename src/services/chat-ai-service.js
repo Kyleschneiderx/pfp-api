@@ -254,9 +254,8 @@ export default class ChatAiService {
             const history = [];
             let userChatCount = 0;
             if (messages.length) {
-                for (let i = 0; i < messages.length; i += 1) {
-                    const message = messages[i];
-
+                // eslint-disable-next-line no-restricted-syntax
+                for (const message of messages) {
                     if (estimatedTokens + message.tokenCount >= Number(aiSettings.max_tokens)) break;
 
                     if (user.type_id !== PREMIUM_USER_TYPE_ID && message.role === AI_ROLES.USER) {
@@ -292,7 +291,9 @@ export default class ChatAiService {
                 updatedAt: timestamp,
             });
 
-            const conversation = [promptMessage, pfdiPromptMessage, ...(messages.docs ? history.reverse() : [])];
+            history.reverse();
+
+            const conversation = [promptMessage, pfdiPromptMessage, ...(messages.docs ? history : [])];
 
             const response = await this.openAiChat(
                 [

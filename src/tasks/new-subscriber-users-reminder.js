@@ -13,6 +13,8 @@ export default ({ logger, userService, notificationService }) => {
                     notificationService.sendPushNotification(
                         newUsers.map((user) => ({
                             user_id: user.user_id,
+                            // Non-security use: random selection of notification descriptions
+                            // sonarjs:S2245 -- safe in this context
                             description_id: notificationDescriptionIds[Math.floor(Math.random() * notificationDescriptionIds.length)],
                         })),
                     );

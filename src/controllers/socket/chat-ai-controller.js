@@ -1,4 +1,3 @@
-import { FIRESTORE_COLLECTIONS } from '../../constants/index.js';
 import BaseController from './base-controller.js';
 
 export default class ChatAiController extends BaseController {
