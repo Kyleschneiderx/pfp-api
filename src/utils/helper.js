@@ -26,7 +26,8 @@ export default class Helper {
         if (!path) return path;
 
         try {
-            const urlObject = new URL(path);
+            // eslint-disable-next-line no-new
+            new URL(path);
 
             return path;
         } catch (error) {
@@ -39,7 +40,8 @@ export default class Helper {
         if (!path) return path;
 
         try {
-            const urlObject = new URL(path);
+            // eslint-disable-next-line no-new
+            new URL(path);
         } catch (error) {
             /** empty */
             path = `${ASSET_URL}/${path}`;

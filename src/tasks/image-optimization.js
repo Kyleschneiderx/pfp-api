@@ -122,7 +122,8 @@ export default ({ logger, database, file, storage }) => {
 
                 const isOptimizable = async (resource) => {
                     try {
-                        const isUrl = new URL(resource.photo);
+                        // eslint-disable-next-line no-new
+                        new URL(resource.photo);
 
                         return true;
                     } catch (error) {

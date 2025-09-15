@@ -2,7 +2,6 @@ import { Sequelize } from 'sequelize';
 import * as dateFns from 'date-fns';
 import * as dateFnsUtc from '@date-fns/utc';
 import {
-    ASSETS_ENDPOINT_EXPIRATION_IN_MINUTES,
     PFPLAN_PHOTO_PATH,
     ASSET_URL,
     S3_OBJECT_URL,

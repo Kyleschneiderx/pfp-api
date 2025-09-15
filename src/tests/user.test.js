@@ -1,4 +1,4 @@
-import app, { database } from '../core/app-test.js';
+import app from '../core/app-test.js';
 import { userFactory } from '../database/factories/index.js';
 
 describe('User Auth Resource', () => {

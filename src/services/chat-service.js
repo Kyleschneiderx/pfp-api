@@ -182,7 +182,7 @@ export default class ChatService {
             });
 
             slicedList.forEach(async (l) => {
-                l = await this.hydrateConversation(l, { users });
+                await this.hydrateConversation(l, { users });
             });
 
             return {
@@ -254,7 +254,7 @@ export default class ChatService {
             if (!slicedList.length) throw new exceptions.NotFound('No records found.');
 
             slicedList.forEach(async (l) => {
-                l = await this.hydrateMessage(l);
+                await this.hydrateMessage(l);
             });
 
             return {
