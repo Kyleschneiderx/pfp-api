@@ -20,7 +20,7 @@ global.__dirname = path.dirname(fileURLToPath(import.meta.url));
         }),
     );
 
-    const io = socket({ server, container });
+    socket({ server, container });
 
     server.listen(process.env.APP_PORT, () => {
         container.scheduler.run(

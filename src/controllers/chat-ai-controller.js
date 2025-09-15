@@ -29,7 +29,7 @@ export default class ChatAiController {
     }
 
     async handleDeleteConversation(req, res) {
-        const response = await this.chatAiService.deleteAiCoachConversation(req.params.id);
+        await this.chatAiService.deleteAiCoachConversation(req.params.id);
 
         return res.status(204).send('');
     }

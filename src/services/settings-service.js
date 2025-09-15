@@ -1,4 +1,3 @@
-import { InternalServerError } from 'openai';
 import * as exceptions from '../exceptions/index.js';
 
 export default class SettingsService {

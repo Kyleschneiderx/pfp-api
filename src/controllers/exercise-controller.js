@@ -1,4 +1,4 @@
-import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, SYSTEM_AUDITS, ASSET_URL } from '../constants/index.js';
+import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, SYSTEM_AUDITS } from '../constants/index.js';
 
 export default class ExerciseController {
     constructor({ exerciseService, loggerService, storage }) {
