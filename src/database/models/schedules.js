@@ -1,5 +1,3 @@
-import { CONTENT_CATEGORIES_TYPE } from '../../constants/index.js';
-
 export default (sequelize, DataTypes) => {
     const model = sequelize.define(
         'Schedules',
