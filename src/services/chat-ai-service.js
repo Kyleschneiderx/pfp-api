@@ -253,20 +253,18 @@ export default class ChatAiService {
 
             const history = [];
             let userChatCount = 0;
-            if (messages.length) {
-                // eslint-disable-next-line no-restricted-syntax
-                for (const message of messages) {
-                    if (estimatedTokens + message.tokenCount >= Number(aiSettings.max_tokens)) break;
+            messages?.forEach((message) => {
+                if (estimatedTokens + message.tokenCount >= Number(aiSettings.max_tokens)) return;
 
-                    if (user.type_id !== PREMIUM_USER_TYPE_ID && message.role === AI_ROLES.USER) {
-                        userChatCount += 1;
-                    }
-
-                    estimatedTokens += message.tokenCount;
-
-                    history.push({ role: message.role, content: message.message });
+                if (user.type_id !== PREMIUM_USER_TYPE_ID && message.role === AI_ROLES.USER) {
+                    userChatCount += 1;
                 }
-            }
+
+                estimatedTokens += message.tokenCount;
+
+                history.push({ role: message.role, content: message.message });
+            });
+
             if (user.type_id !== PREMIUM_USER_TYPE_ID && userChatCount >= AI_CHAT_FREE_LIMIT) {
                 throw new exceptions.BadRequest('You have reached the free limit of chat with AI coach. Please upgrade your account to continue.');
             }
@@ -293,7 +291,7 @@ export default class ChatAiService {
 
             history.reverse();
 
-            const conversation = [promptMessage, pfdiPromptMessage, ...(messages.docs ? history : [])];
+            const conversation = [promptMessage, pfdiPromptMessage, ...history];
 
             const response = await this.openAiChat(
                 [
