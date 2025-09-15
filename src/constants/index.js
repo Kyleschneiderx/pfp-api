@@ -64,6 +64,8 @@ export const APP_RESET_PASSWORD_URL = `${process.env.MOBILE_URL}/forgot-password
 
 export const APP_SETUP_ACCOUNT_URL = `${process.env.MOBILE_URL}/account?token=`;
 
+export const APP_SET_MEETING_URL = `${process.env.MOBILE_URL}/meeting`;
+
 export const DEFAULT_RESET_PASSWORD_REQUEST_STATUS_ID = 1;
 
 export const USED_RESET_PASSWORD_REQUEST_STATUS_ID = 3;
@@ -170,6 +172,12 @@ export const SYSTEM_AUDITS = {
     SELECT_PF_PLAN: 34,
     DESELECT_PF_PLAN: 35,
     DUPLICATE_PF_PLAN: 36,
+    CREATE_AVAILABILITY: 37,
+    UPDATE_AVAILABILITY: 38,
+    REMOVE_AVAILABILITY: 39,
+    CREATE_SCHEDULE: 40,
+    UPDATE_SCHEDULE: 41,
+    REMOVE_SCHEDULE: 42,
 };
 
 export const CONTACT_SUPPORT_NAME = process.env.SUPPORT_NAME;

@@ -17,6 +17,8 @@ import routeV1ChatProvider from './v1/chat-providers.js';
 import routeV1ChatGroup from './v1/chat-groups.js';
 import routeV1Settings from './v1/settings.js';
 import routeV1Stats from './v1/stats.js';
+import routeV1Availabilities from './v1/availabilities.js';
+import routeV1Schedules from './v1/schedules.js';
 import routeAsset from './assets.js';
 import routeScripts from './scripts.js';
 import * as middlewares from '../middlewares/index.js';
@@ -59,6 +61,10 @@ export default ({
     chatProviderController,
     chatGroupController,
     repositories,
+    availabilityController,
+    availabilityService,
+    scheduleController,
+    scheduleService,
 }) => {
     const router = express.Router();
 
@@ -346,6 +352,25 @@ export default ({
             verifyAdmin: middlewares.verifyAdmin,
             notificationController: notificationController,
             verifyPremiumUser: verifyPremiumUser,
+        }),
+    );
+
+    router.use(
+        '/v1/availabilities',
+        routeV1Availabilities({
+            verifyAdmin: middlewares.verifyAdmin,
+            availabilityController: availabilityController,
+            availabilityService: availabilityService,
+        }),
+    );
+
+    router.use(
+        '/v1/schedules',
+        routeV1Schedules({
+            verifyAdmin: middlewares.verifyAdmin,
+            scheduleController: scheduleController,
+            scheduleService: scheduleService,
+            availabilityService: availabilityService,
         }),
     );
 
