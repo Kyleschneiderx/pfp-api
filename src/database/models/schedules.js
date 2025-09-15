@@ -64,11 +64,11 @@ export default (sequelize, DataTypes) => {
             },
         },
     );
-    model.associate = () => {};
+    model.associate = () => {
+        const { Schedules, Availabilities } = sequelize.models;
 
-    const { Schedules, Availabilities } = sequelize.models;
-
-    Schedules.belongsTo(Availabilities, { as: 'availability', foreignKey: 'availability_id' });
+        Schedules.belongsTo(Availabilities, { as: 'availability', foreignKey: 'availability_id' });
+    };
 
     return model;
 };
