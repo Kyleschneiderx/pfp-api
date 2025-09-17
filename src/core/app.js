@@ -1,7 +1,6 @@
 /* eslint-disable no-use-before-define */
 import 'express-async-errors';
 import cors from 'cors';
-import * as fs from 'fs';
 import helmet from 'helmet';
 import fileUpload from 'express-fileupload';
 import express from 'express';

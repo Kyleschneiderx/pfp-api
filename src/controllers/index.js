@@ -14,4 +14,7 @@ export { default as SettingsController } from './settings-controller.js';
 export { default as StatsController } from './stats-controller.js';
 export { default as ChatProviderController } from './chat-provider-controller.js';
 export { default as ChatGroupController } from './chat-group-controller.js';
+export { default as AvailabilityController } from './availability-controller.js';
+export { default as ScheduleController } from './schedule-controller.js';
+export { default as MeetingController } from './meeting-controller.js';
 export * as socket from './socket/index.js';

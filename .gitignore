@@ -7,3 +7,5 @@ src/database/migrations/generate.sh
 src/database/seeders/generate.sh
 codereview.bat
 diagrams
+sonar-scanner
+sonar-project.properties

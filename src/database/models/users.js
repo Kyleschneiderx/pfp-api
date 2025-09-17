@@ -100,6 +100,11 @@ export default (sequelize, DataTypes) => {
                         },
                     ],
                 }),
+                withoutFields: (fields) => ({
+                    attributes: {
+                        exclude: fields ?? [],
+                    },
+                }),
             },
         },
     );

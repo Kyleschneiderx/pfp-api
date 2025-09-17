@@ -50,8 +50,8 @@ export default async () => {
         helper: utils.Helper,
         scheduler: new utils.Scheduler({ logger: logger }),
         revenuecat: revenuecat,
-        openAiChat: openAiChat,
         facebookPixel: facebookPixel,
+        openAiChat: openAiChat,
         keyManager: await new utils.KeyManager({
             model: sequelize.models.EncryptKeys,
             masterKey: process.env.ENCRYPT_MASTER_KEY,
@@ -85,8 +85,8 @@ export default async () => {
             fireStore: serviceContainer.fireStore,
             openAiChat: serviceContainer.openAiChat,
             helper: serviceContainer.helper,
-            keyManager: serviceContainer.keyManager,
             repositories: serviceContainer.repositories,
+            keyManager: serviceContainer.keyManager,
         }),
         chatService: new services.ChatService({
             logger: serviceContainer.logger,
@@ -176,6 +176,21 @@ export default async () => {
             database: serviceContainer.database,
             helper: serviceContainer.helper,
             fireStore: serviceContainer.fireStore,
+        }),
+        availabilityService: new services.AvailabilityService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            helper: serviceContainer.helper,
+        }),
+        scheduleService: new services.ScheduleService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            helper: serviceContainer.helper,
+        }),
+        meetingService: new services.MeetingService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            helper: serviceContainer.helper,
         }),
     });
 
@@ -294,6 +309,21 @@ export default async () => {
             userService: serviceContainer.userService,
             repositories: serviceContainer.repositories,
             keyManager: serviceContainer.keyManager,
+        }),
+        availabilityController: new controllers.AvailabilityController({
+            logger: serviceContainer.logger,
+            availabilityService: serviceContainer.availabilityService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        scheduleController: new controllers.ScheduleController({
+            logger: serviceContainer.logger,
+            scheduleService: serviceContainer.scheduleService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        meetingController: new controllers.MeetingController({
+            logger: serviceContainer.logger,
+            meetingService: serviceContainer.meetingService,
+            loggerService: serviceContainer.loggerService,
         }),
     });
 

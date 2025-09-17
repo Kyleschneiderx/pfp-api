@@ -7,8 +7,6 @@ import {
     APP_SETUP_ACCOUNT_URL,
     SYSTEM_AUDITS,
     ADMIN_ACCOUNT_TYPE_ID,
-    FIRESTORE_COLLECTIONS,
-    FIRESTORE_ROOM_MESSAGES,
 } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 

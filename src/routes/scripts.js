@@ -242,7 +242,7 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
         const itemsPerPage = 50;
         let page = 1;
         const list = [];
-        let { count, rows } = await database.models.Users.findAndCountAll({
+        const { count, rows } = await database.models.Users.findAndCountAll({
             raw: true,
             limit: itemsPerPage,
             offset: page * itemsPerPage - itemsPerPage,
@@ -267,7 +267,7 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
         while (page < maxPage) {
             page += 1;
             // eslint-disable-next-line no-await-in-loop
-            ({ count, rows } = await database.models.Users.findAndCountAll({
+            const result = await database.models.Users.findAndCountAll({
                 raw: true,
                 limit: itemsPerPage,
                 offset: page * itemsPerPage - itemsPerPage,
@@ -283,9 +283,9 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
                         ),
                     },
                 },
-            }));
+            });
 
-            list.push(rows);
+            list.push(result.rows);
         }
 
         list.forEach(async (users) => {
@@ -320,7 +320,7 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
 
                 const batch = aiRoomMessagesRepository.firestore.batch();
 
-                Array.from({ length: 10 }, (_, k) => k).map(async (e2) => {
+                Array.from({ length: 10 }, (_, k) => k).forEach(async (e2) => {
                     batch.set(aiRoomMessagesRepository.collection.doc(), {
                         collection: aiRoomMessagesRepository.collectionName,
                         parentCollection: aiRoomsRepository.collectionName,
@@ -402,7 +402,6 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
     });
 
     router.post('/verify-encrypt-chat-ai', async (req, res) => {
-        const activeKey = keyManager.getActiveKey();
         const roomItemsPerPage = 2;
 
         const aiRoomsRepository = repositories.AiRoomsRepository();

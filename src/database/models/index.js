@@ -40,8 +40,6 @@ export { default as SurveyQuestionAnswerScores } from './survey-question-answer-
 export { default as UserSurveyQuestionAnswerScores } from './user-survey-question-answer-scores.js';
 export { default as PageVisits } from './page-visits.js';
 export { default as RevenuecatWebhooks } from './revenuecat-webhooks.js';
-export { default as UserStreaks } from './user-streaks.js';
-export { default as UserStreakLogs } from './user-streak-logs.js';
 export { default as ContentCategories } from './content-categories.js';
 export { default as SurveyQuestionGroupIds } from './survey-question-group-ids.js';
 export { default as ImageOptimizationLogs } from './image-optimization-logs.js';
@@ -49,3 +47,7 @@ export { default as UserRecommendedPfPlans } from './user-recommended-pf-plans.j
 export { default as AiChatSettings } from './ai-chat-settings.js';
 export { default as Waitlist } from './waitlist.js';
 export { default as EncryptKeys } from './encrypt-keys.js';
+export { default as Availabilities } from './availabilities.js';
+export { default as AvailabilityRules } from './availability-rules.js';
+export { default as Schedules } from './schedules.js';
+export { default as Meetings } from './meetings.js';
