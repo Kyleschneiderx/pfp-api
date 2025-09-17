@@ -22,6 +22,7 @@ import routeV1Settings from './v1/settings.js';
 import routeV1Stats from './v1/stats.js';
 import routeV1Availabilities from './v1/availabilities.js';
 import routeV1Schedules from './v1/schedules.js';
+import routeV1Meetings from './v1/meetings.js';
 import routeAsset from './assets.js';
 import routeScripts from './scripts.js';
 import * as middlewares from '../middlewares/index.js';
@@ -69,6 +70,8 @@ export default ({
     availabilityService,
     scheduleController,
     scheduleService,
+    meetingController,
+    meetingService,
     emailService,
 }) => {
     const router = express.Router();
@@ -117,8 +120,6 @@ export default ({
     });
 
     router.post('/v1/custom/upload', async (req, res) => {
-        const { files } = req;
-
         res.json({
             body: req.body,
         });
@@ -460,6 +461,16 @@ export default ({
             scheduleController: scheduleController,
             scheduleService: scheduleService,
             availabilityService: availabilityService,
+        }),
+    );
+
+    router.use(
+        '/v1/meetings',
+        routeV1Meetings({
+            verifyAdmin: middlewares.verifyAdmin,
+            meetingController: meetingController,
+            meetingService: meetingService,
+            scheduleService: scheduleService,
         }),
     );
 

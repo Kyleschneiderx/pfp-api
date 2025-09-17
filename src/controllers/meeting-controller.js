@@ -1,0 +1,60 @@
+import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, SYSTEM_AUDITS, ADMIN_ACCOUNT_TYPE_ID } from '../constants/index.js';
+
+export default class MeetingController {
+    constructor({ meetingService, loggerService }) {
+        this.meetingService = meetingService;
+        this.loggerService = loggerService;
+    }
+
+    async handleCreateMeetingRoute(req, res) {
+        const meeting = await this.meetingService.createMeeting({
+            userId: req.auth.user_id,
+            scheduleId: req.body.schedule_id,
+            startsAt: req.body.starts_at,
+        });
+
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_MEETING);
+
+        return res.status(201).json(meeting);
+    }
+
+    async handleGetMeetingsRoute(req, res) {
+        const list = await this.meetingService.getMeetingList({
+            ...(req.auth.account_type_id !== ADMIN_ACCOUNT_TYPE_ID && { userId: req.auth.user_id }),
+            search: req.query.search,
+            scheduleId: req.query.schedule_id,
+            startsAt: req.query.starts_at ? new Date(req.query.starts_at).toISOString() : undefined,
+            endsAt: req.query.ends_at ? new Date(req.query.ends_at).toISOString() : undefined,
+            sort: req.query.sort,
+            page: Number(req.query.page ?? REPORT_DEFAULT_PAGE),
+            pageItems: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),
+        });
+
+        return res.json(list);
+    }
+
+    async handleGetMeetingRoute(req, res) {
+        const meeting = await this.meetingService.getMeetingById(req.params.id);
+
+        return res.json(meeting);
+    }
+
+    async handleRemoveMeetingRoute(req, res) {
+        await this.meetingService.removeMeeting(req.params.id);
+
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_MEETING);
+
+        return res.json({ msg: 'Successfully removed meeting.' });
+    }
+
+    async handleUpdateMeetingRoute(req, res) {
+        const meeting = await this.meetingService.updateMeeting({
+            id: req.params.id,
+            startsAt: req.body.starts_at,
+        });
+
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_MEETING);
+
+        return res.json(meeting);
+    }
+}
