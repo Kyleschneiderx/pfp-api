@@ -25,3 +25,4 @@ export { default as inAppPurchaseReceiptValidation } from './in-app-purchase-rec
 export { default as purchaseSubscription } from './purchase-subscription.js';
 export { default as availabilityIdValidation } from './availability-id.js';
 export { default as scheduleIdValidation } from './schedule-id.js';
+export { default as meetingIdValidation } from './meeting-id.js';
