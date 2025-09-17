@@ -181,6 +181,11 @@ export default async () => {
             database: serviceContainer.database,
             helper: serviceContainer.helper,
         }),
+        meetingService: new services.MeetingService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            helper: serviceContainer.helper,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -307,6 +312,11 @@ export default async () => {
         scheduleController: new controllers.ScheduleController({
             logger: serviceContainer.logger,
             scheduleService: serviceContainer.scheduleService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        meetingController: new controllers.MeetingController({
+            logger: serviceContainer.logger,
+            meetingService: serviceContainer.meetingService,
             loggerService: serviceContainer.loggerService,
         }),
     });

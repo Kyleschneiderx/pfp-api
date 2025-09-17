@@ -50,3 +50,4 @@ export { default as EncryptKeys } from './encrypt-keys.js';
 export { default as Availabilities } from './availabilities.js';
 export { default as AvailabilityRules } from './availability-rules.js';
 export { default as Schedules } from './schedules.js';
+export { default as Meetings } from './meetings.js';

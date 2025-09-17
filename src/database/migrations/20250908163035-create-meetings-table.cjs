@@ -23,12 +23,6 @@ module.exports = createMigration({
                 key: 'id',
             },
         },
-        name: {
-            type: DataTypes.STRING,
-        },
-        email: {
-            type: DataTypes.STRING,
-        },
         duration: {
             type: DataTypes.INTEGER,
         },
