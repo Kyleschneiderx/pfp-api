@@ -23,6 +23,10 @@ module.exports = createMigration({
                 key: 'id',
             },
         },
+        slug: {
+            type: DataTypes.STRING,
+            unique: true,
+        },
         duration: {
             type: DataTypes.INTEGER,
         },

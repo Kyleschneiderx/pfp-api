@@ -21,6 +21,10 @@ export default (sequelize, DataTypes) => {
                     key: 'id',
                 },
             },
+            slug: {
+                type: DataTypes.STRING,
+                unique: true,
+            },
             duration: {
                 type: DataTypes.INTEGER,
             },
@@ -70,7 +74,7 @@ export default (sequelize, DataTypes) => {
         },
     );
     model.associate = () => {
-        const { Schedules, Meetings, Users } = sequelize.models;
+        const { Meetings, Users, Schedules } = sequelize.models;
 
         Meetings.belongsTo(Schedules, { as: 'schedule', foreignKey: 'schedule_id' });
 

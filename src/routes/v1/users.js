@@ -123,6 +123,12 @@ export default ({
 
     router.use(verifyAdmin);
 
+    router.get(
+        '/:user_id/schedule',
+        validateInput([commonValidations.userIdValidation({ userService })]),
+        userController.handleGetUserScheduleRoute.bind(userController),
+    );
+
     router.put(
         '/:user_id/pf-plan/:id',
         validateInput(

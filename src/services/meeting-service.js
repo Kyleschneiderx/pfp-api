@@ -1,4 +1,5 @@
 import { Sequelize } from 'sequelize';
+import { v7 as uuid } from 'uuid';
 import * as dateFns from 'date-fns';
 import * as exceptions from '../exceptions/index.js';
 
@@ -21,23 +22,47 @@ export default class MeetingService {
      */
     async createMeeting(data) {
         try {
-            const schedule = await this.database.models.Schedules.scope(['withAvailability']).findOne({ where: { id: data.scheduleId } });
+            const schedule = await this.database.models.Schedules.findOne({
+                attributes: { exclude: ['deleted_at'] },
+                where: { id: data.scheduleId },
+            });
+
+            const hasConflictSlot = await this.database.models.Meetings.count({
+                where: {
+                    [Sequelize.Op.or]: {
+                        starts_at: {
+                            [Sequelize.Op.gte]: data.startsAt,
+                            [Sequelize.Op.lte]: dateFns.addMinutes(data.startsAt, schedule.duration),
+                        },
+                        ends_at: {
+                            [Sequelize.Op.gte]: data.startsAt,
+                            [Sequelize.Op.lte]: dateFns.addMinutes(data.startsAt, schedule.duration),
+                        },
+                    },
+                },
+            });
+            if (hasConflictSlot) {
+                throw new exceptions.Conflict('Time slot already booked. Try to look for another available slot.');
+            }
 
             const meeting = await this.database.models.Meetings.create({
                 user_id: data.userId,
                 schedule_id: schedule.id,
+                slug: uuid(),
                 duration: schedule.duration,
-                timezone: schedule.availability.timezone,
+                timezone: schedule.timezone,
                 starts_at: data.startsAt,
                 ends_at: dateFns.addMinutes(data.startsAt, schedule.duration),
             });
-
-            delete schedule.dataValues.availability;
 
             meeting.setDataValue('schedule', schedule);
 
             return meeting;
         } catch (error) {
+            if (error instanceof exceptions.Conflict) {
+                throw error;
+            }
+
             this.logger.error('Failed to create meeting.', error);
 
             throw new exceptions.InternalServerError('Failed to create meeting', error);
@@ -66,7 +91,6 @@ export default class MeetingService {
      */
     async getMeetingList(filter) {
         const options = {
-            logging: console.log,
             nest: true,
             subQuery: false,
             limit: filter.pageItems,
@@ -110,12 +134,6 @@ export default class MeetingService {
             ({ count, rows } = await this.database.models.Meetings.scope([
                 'withSchedule',
                 { method: ['withUser', { passScope: 'withProfile' }] },
-                // {
-                //     method: ['withSchedule'],
-                // },
-                // {
-                //     method: ['witUser'],
-                // },
             ]).findAndCountAll(options));
         } catch (error) {
             this.logger.error(error.message, error);

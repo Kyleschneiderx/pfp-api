@@ -9,10 +9,9 @@ export default class ScheduleController {
     async handleCreateScheduleRoute(req, res) {
         const schedule = await this.scheduleService.createSchedule({
             userId: req.auth.user_id,
-            name: req.body.name,
+            timezone: req.body.timezone,
             description: req.body.description,
-            availabilityId: req.body.availability_id,
-            availabilityMetadata: req.body.availability_metadata,
+            availabilities: req.body.availabilities,
             duration: req.body.duration,
         });
 
@@ -23,8 +22,7 @@ export default class ScheduleController {
 
     async handleGetSchedulesRoute(req, res) {
         const list = await this.scheduleService.getScheduleList({
-            name: req.query.name,
-            availabilityId: req.query.availability_id,
+            meetingDate: req.query.meeting_date,
             page: Number(req.query.page ?? REPORT_DEFAULT_PAGE),
             pageItems: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),
         });
@@ -49,10 +47,9 @@ export default class ScheduleController {
     async handleUpdateScheduleRoute(req, res) {
         const schedule = await this.scheduleService.updateSchedule({
             id: req.params.id,
-            name: req.body.name,
+            timezone: req.body.timezone,
             description: req.body.description,
-            availabilityId: req.body.availability_id,
-            availabilityMetadata: req.body.availability_metadata,
+            availabilities: req.body.availabilities,
             duration: req.body.duration,
         });
 

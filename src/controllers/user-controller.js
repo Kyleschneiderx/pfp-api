@@ -23,6 +23,7 @@ export default class UserController {
         streakService,
         chatAiService,
         chatService,
+        scheduleService,
     }) {
         this.userService = userService;
         this.verificationService = verificationService;
@@ -35,6 +36,7 @@ export default class UserController {
         this.streakService = streakService;
         this.chatAiService = chatAiService;
         this.chatService = chatService;
+        this.scheduleService = scheduleService;
     }
 
     async handleUserSignupRoute(req, res) {
@@ -406,5 +408,11 @@ export default class UserController {
         });
 
         return res.json(pfPlan);
+    }
+
+    async handleGetUserScheduleRoute(req, res) {
+        const schedule = await this.scheduleService.getScheduleByUserId(req.params.user_id);
+
+        return res.json(schedule);
     }
 }

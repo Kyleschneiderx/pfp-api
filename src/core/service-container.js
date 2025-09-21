@@ -177,11 +177,6 @@ export default async () => {
             helper: serviceContainer.helper,
             fireStore: serviceContainer.fireStore,
         }),
-        availabilityService: new services.AvailabilityService({
-            logger: serviceContainer.logger,
-            database: serviceContainer.database,
-            helper: serviceContainer.helper,
-        }),
         scheduleService: new services.ScheduleService({
             logger: serviceContainer.logger,
             database: serviceContainer.database,
@@ -215,6 +210,7 @@ export default async () => {
             fireStore: serviceContainer.fireStore,
             chatAiService: serviceContainer.chatAiService,
             chatService: serviceContainer.chatService,
+            scheduleService: serviceContainer.scheduleService,
         }),
         selectionController: new controllers.SelectionController({
             logger: serviceContainer.logger,
@@ -309,11 +305,6 @@ export default async () => {
             userService: serviceContainer.userService,
             repositories: serviceContainer.repositories,
             keyManager: serviceContainer.keyManager,
-        }),
-        availabilityController: new controllers.AvailabilityController({
-            logger: serviceContainer.logger,
-            availabilityService: serviceContainer.availabilityService,
-            loggerService: serviceContainer.loggerService,
         }),
         scheduleController: new controllers.ScheduleController({
             logger: serviceContainer.logger,
