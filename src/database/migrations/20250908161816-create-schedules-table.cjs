@@ -16,27 +16,16 @@ module.exports = createMigration({
                 key: 'id',
             },
         },
-        availability_id: {
-            type: DataTypes.INTEGER,
-            references: {
-                model: 'availabilities',
-                key: 'id',
-            },
-        },
-        name: {
-            type: DataTypes.STRING,
-        },
         description: {
             type: DataTypes.TEXT,
         },
-        slug: {
+        timezone: {
             type: DataTypes.STRING,
-            unique: true,
         },
         duration: {
             type: DataTypes.INTEGER,
         },
-        availability_metadata: {
+        availabilities: {
             type: DataTypes.JSON,
         },
         created_at: {

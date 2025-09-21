@@ -14,27 +14,16 @@ export default (sequelize, DataTypes) => {
                     key: 'id',
                 },
             },
-            availability_id: {
-                type: DataTypes.INTEGER,
-                references: {
-                    model: 'availabilities',
-                    key: 'id',
-                },
-            },
-            name: {
-                type: DataTypes.STRING,
-            },
             description: {
                 type: DataTypes.TEXT,
             },
-            slug: {
+            timezone: {
                 type: DataTypes.STRING,
-                unique: true,
             },
             duration: {
                 type: DataTypes.INTEGER,
             },
-            availability_metadata: {
+            availabilities: {
                 type: DataTypes.JSON,
             },
             created_at: {
@@ -52,12 +41,34 @@ export default (sequelize, DataTypes) => {
             tableName: 'schedules',
             indexes: [],
             scopes: {
-                withAvailability: () => ({
+                withProfile: () => ({
                     include: [
                         {
-                            model: sequelize.models.Availabilities,
-                            as: 'availability',
-                            attributes: { exclude: ['deleted_at'] },
+                            model: sequelize.models.UserProfiles,
+                            as: 'user_profile',
+                            attributes: {
+                                exclude: ['deleted_at'],
+                            },
+                        },
+                    ],
+                }),
+                withUser: (options) => ({
+                    include: [
+                        {
+                            model: sequelize.models.Users.scope(options?.passScope ?? []),
+                            as: 'user',
+                            attributes: { exclude: ['deleted_at', 'password', 'google_id', 'apple_id'] },
+                        },
+                    ],
+                }),
+                withMeetings: (options) => ({
+                    include: [
+                        {
+                            model: sequelize.models.Meetings,
+                            as: 'meetings',
+                            attributes: ['id', 'starts_at', 'ends_at', 'duration'],
+                            where: options?.where,
+                            separate: true,
                         },
                     ],
                 }),
@@ -65,9 +76,24 @@ export default (sequelize, DataTypes) => {
         },
     );
     model.associate = () => {
-        const { Schedules, Availabilities } = sequelize.models;
+        const { Schedules, Users, UserProfiles, Meetings } = sequelize.models;
 
-        Schedules.belongsTo(Availabilities, { as: 'availability', foreignKey: 'availability_id' });
+        Schedules.belongsTo(Users, { as: 'user', foreignKey: 'user_id' });
+
+        Schedules.belongsTo(UserProfiles, {
+            as: 'user_profile',
+            through: {
+                model: Users,
+                as: 'user',
+            },
+            foreignKey: 'user_id',
+            otherKey: 'user_id',
+        });
+
+        Schedules.hasMany(Meetings, {
+            as: 'meetings',
+            foreignKey: 'schedule_id',
+        });
     };
 
     return model;
