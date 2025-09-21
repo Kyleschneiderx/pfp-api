@@ -3,7 +3,7 @@ import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/schedules/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ verifyAdmin, scheduleController, scheduleService, availabilityService }) => {
+export default ({ verifyAdmin, scheduleController, scheduleService }) => {
     const router = express.Router();
 
     router.get('/', validateInput(validations.getSchedulesValidation()), scheduleController.handleGetSchedulesRoute.bind(scheduleController));
@@ -16,11 +16,7 @@ export default ({ verifyAdmin, scheduleController, scheduleService, availability
 
     router.use(verifyAdmin);
 
-    router.post(
-        '/',
-        validateInput(validations.createScheduleValidation({ availabilityService })),
-        scheduleController.handleCreateScheduleRoute.bind(scheduleController),
-    );
+    router.post('/', validateInput(validations.createScheduleValidation()), scheduleController.handleCreateScheduleRoute.bind(scheduleController));
 
     router.delete(
         '/:id',
@@ -30,7 +26,7 @@ export default ({ verifyAdmin, scheduleController, scheduleService, availability
 
     router.put(
         '/:id',
-        validateInput(validations.updateScheduleValidation({ scheduleService, availabilityService })),
+        validateInput(validations.updateScheduleValidation({ scheduleService })),
         scheduleController.handleUpdateScheduleRoute.bind(scheduleController),
     );
 
