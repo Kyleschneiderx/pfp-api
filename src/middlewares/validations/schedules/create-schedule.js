@@ -1,39 +1,37 @@
 import * as dateFns from 'date-fns';
+import * as dateFnsTz from 'date-fns-tz';
 import { body } from 'express-validator';
-import { TIME_FORMAT } from '../../../constants/index.js';
-import * as commonValidation from '../common/index.js';
+import { DATE_FORMAT, TIME_FORMAT } from '../../../constants/index.js';
 
-export default ({ availabilityService }) => {
+export default () => {
     const isValidTime = (time) => {
         const parsed = dateFns.parse(time, TIME_FORMAT, new Date());
 
         return dateFns.isValid(parsed) && time === dateFns.format(parsed, TIME_FORMAT);
     };
     return [
-        body('name')
-            .exists({ values: 'falsy' })
-            .withMessage('Name is required.')
-            .isString()
-            .withMessage('Name should be string.')
-            .isLength({ max: 150 })
-            .withMessage('Name should not exceed 150 characters.')
-            .trim(),
         body('description')
             .optional()
             .isString()
             .withMessage('Description should be string.')
-            .isLength({ max: 1000 })
-            .withMessage('Description should not exceed 1000 characters.')
-            .trim(),
+            .isLength({ max: 2000 })
+            .withMessage('Description should not exceed 2000 characters.'),
+        body('timezone')
+            .exists({ value: 'falsy' })
+            .withMessage('Timezone is required.')
+            .custom((value) => {
+                try {
+                    dateFnsTz.formatInTimeZone(new Date(), value, DATE_FORMAT);
+                } catch (error) {
+                    throw new Error('Invalid timezone.');
+                }
+
+                return true;
+            }),
         body('duration').exists({ value: 'falsy' }).withMessage('Duraction is required.').isNumeric().withMessage('Duration should be numeric'),
-        commonValidation.availabilityIdValidation({ availabilityService, field: 'availability_id', isBody: true, isRequired: true }),
-        body('availability_metadata').exists({ value: 'falsy' }).withMessage('Availability rules are required.'),
-        body('availability_metadata.*.day')
-            .exists({ values: 'falsy' })
-            .withMessage('Day is required.')
-            .isNumeric()
-            .withMessage('Day should be numeric.'),
-        body('availability_metadata.*.starts_at')
+        body('availabilities').exists({ value: 'falsy' }).withMessage('Availability rules are required.'),
+        body('availabilities.*.day').exists({ values: 'falsy' }).withMessage('Day is required.').isNumeric().withMessage('Day should be numeric.'),
+        body('availabilities.*.starts_at')
             .optional({ values: 'null' })
             .isString()
             .withMessage('Time start should be string.')
@@ -44,7 +42,7 @@ export default ({ availabilityService }) => {
 
                 return true;
             }),
-        body('availability_metadata.*.ends_at')
+        body('availabilities.*.ends_at')
             .optional({ values: 'null' })
             .isString()
             .withMessage('Time end should be string.')
@@ -54,7 +52,7 @@ export default ({ availabilityService }) => {
                 }
 
                 const today = new Date();
-                const startsAt = dateFns.parse(req.body.availability_metadata[pathValues[0]].starts_at, TIME_FORMAT, today);
+                const startsAt = dateFns.parse(req.body.availabilities[pathValues[0]].starts_at, TIME_FORMAT, today);
                 const endsAt = dateFns.parse(value, TIME_FORMAT, today);
 
                 if (dateFns.isBefore(endsAt, startsAt)) {

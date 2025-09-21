@@ -1,7 +1,6 @@
 import { Sequelize } from 'sequelize';
-import slugify from 'slugify';
+import * as dateFns from 'date-fns';
 import * as exceptions from '../exceptions/index.js';
-import { APP_SET_MEETING_URL } from '../constants/index.js';
 
 export default class ScheduleService {
     constructor({ logger, database, helper }) {
@@ -14,37 +13,25 @@ export default class ScheduleService {
      * Create schedule
      *
      * @param {object} data
-     * @param {string} data.name Schedule name
+     * @param {string} data.timezone Schedule timezone
      * @param {string} data.description Schedule description
-     * @param {number} data.availabilityId Availability id
-     * @param {AvailabilityRules[]} data.availabilityMetadata Availability rules
+     * @param {object[]} data.availabilities Schedule available time slots
+     * @param {number} data.availabilities[].day Schedule available day
+     * @param {string} data.availabilities[].starts_at Schedule available day start
+     * @param {string} data.availabilities[].ends_at Schedule available day end
      * @param {number} data.duration Schedule duration
      * @returns {Promise<Schedules>} Schedules model instance
      * @throws {InternalServerError} If failed to create schedule
      */
     async createSchedule(data) {
         try {
-            let slugCount = 1;
-            const baseSlug = slugify(data.name, { lower: true });
-            let slug = baseSlug;
-
-            // eslint-disable-next-line no-await-in-loop
-            while (await this.database.models.Schedules.count({ where: { slug: slug } })) {
-                slug = `${baseSlug}-${slugCount}`;
-                slugCount += 1;
-            }
-
             const schedule = await this.database.models.Schedules.create({
                 user_id: data.userId,
-                name: data.name,
+                timezone: data.timezone,
                 description: data.description,
-                slug: slug,
                 duration: data.duration,
-                availability_id: data.availabilityId,
-                availability_metadata: data.availabilityMetadata,
+                availabilities: data.availabilities,
             });
-
-            schedule.setDataValue('invite_url', `${APP_SET_MEETING_URL}/${slug}`);
 
             return schedule;
         } catch (error) {
@@ -58,8 +45,6 @@ export default class ScheduleService {
      * Get schedule list
      *
      * @param {object} filter
-     * @param {string=} filter.name Schedule name
-     * @param {string=} filter.availabilityId Schedule availability id
      * @param {Array=} filter.sort Field and order to be use for sorting
      * @example [ [ {field}:{order} ] ]
      * @param {number=} filter.page Page for list to navigate
@@ -83,10 +68,7 @@ export default class ScheduleService {
                 exclude: ['deleted_at'],
             },
             order: [['id', 'DESC']],
-            where: {
-                ...(filter.name && { name: { [Sequelize.Op.like]: `%${filter.name}%` } }),
-                ...(filter.availabilityId && { availability_id: filter.availabilityId }),
-            },
+            where: {},
         };
 
         if (filter.sort !== undefined) {
@@ -94,7 +76,6 @@ export default class ScheduleService {
                 filter.sort,
                 {
                     id: undefined,
-                    name: undefined,
                 },
                 this.database,
             );
@@ -103,7 +84,24 @@ export default class ScheduleService {
         let count;
         let rows;
         try {
-            ({ count, rows } = await this.database.models.Schedules.scope(['withAvailability']).findAndCountAll(options));
+            ({ count, rows } = await this.database.models.Schedules.scope([
+                'withProfile',
+                {
+                    method: [
+                        'withMeetings',
+                        {
+                            where: {
+                                ...(filter.meetingDate && {
+                                    starts_at: {
+                                        [Sequelize.Op.gte]: `${filter.meetingDate}T00:00:00.000Z`,
+                                        [Sequelize.Op.lte]: `${filter.meetingDate}T23:59:59.000Z`,
+                                    },
+                                }),
+                            },
+                        },
+                    ],
+                },
+            ]).findAndCountAll(options));
         } catch (error) {
             this.logger.error(error.message, error);
 
@@ -113,7 +111,7 @@ export default class ScheduleService {
         if (!rows.length) throw new exceptions.NotFound('No records found.');
 
         rows.forEach((row) => {
-            row.setDataValue('invite_url', `${APP_SET_MEETING_URL}/${row.slug}`);
+            row.user_profile.photo = this.helper.generatePublicAssetUrl(row.user_profile.photo);
         });
 
         return {
@@ -133,7 +131,7 @@ export default class ScheduleService {
      */
     async getScheduleById(id) {
         try {
-            const schedule = await this.database.models.Schedules.scope(['withAvailability']).findOne({
+            const schedule = await this.database.models.Schedules.scope(['withProfile']).findOne({
                 nest: true,
                 subQuery: false,
                 attributes: {
@@ -144,7 +142,33 @@ export default class ScheduleService {
                 },
             });
 
-            schedule.setDataValue('invite_url', `${APP_SET_MEETING_URL}/${schedule.slug}`);
+            return schedule;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get schedule', error);
+        }
+    }
+
+    /**
+     * Get schedule
+     *
+     * @param {number} userId User id
+     * @returns {Promise<Schedules>} Schedules instance
+     * @throws {InternalServerError} If failed to get schedule
+     */
+    async getScheduleByUserId(userId) {
+        try {
+            const schedule = await this.database.models.Schedules.scope(['withProfile']).findOne({
+                nest: true,
+                subQuery: false,
+                attributes: {
+                    exclude: ['deleted_at'],
+                },
+                where: {
+                    user_id: userId,
+                },
+            });
 
             return schedule;
         } catch (error) {
@@ -176,10 +200,13 @@ export default class ScheduleService {
      *
      * @param {object} data
      * @param {number} data.id Schedule id
-     * @param {string} data.name Schedule name
      * @param {string} data.description Schedule description
-     * @param {number} data.availabilityId Availability id
-     * @param {AvailabilityRules[]} data.availabilityRules Availability rules
+     * @param {string} data.timezone Schedule timezone
+     * @param {string} data.description Schedule description
+     * @param {object[]} data.availabilities Schedule available time slots
+     * @param {number} data.availabilities[].day Schedule available day
+     * @param {string} data.availabilities[].starts_at Schedule available day start
+     * @param {string} data.availabilities[].ends_at Schedule available day end
      * @param {number} data.duration Schedule duration
      * @returns {Promise<Schedules>} Schedules model instance
      * @throws {InternalServerError} If failed to create schedule
@@ -188,34 +215,17 @@ export default class ScheduleService {
         try {
             const schedule = await this.database.models.Schedules.findOne({ where: { id: data.id } });
 
-            if (schedule.name !== data.name) {
-                let slugCount = 1;
-                const baseSlug = slugify(data.name, { lower: true });
-                let slug = baseSlug;
-                // eslint-disable-next-line no-await-in-loop
-                while (await this.database.models.Schedules.count({ where: { slug: slug, id: { [Sequelize.Op.ne]: schedule.id } } })) {
-                    slug = `${baseSlug}-${slugCount}`;
-                    slugCount += 1;
-                }
-
-                schedule.slug = slug;
-            }
-
-            schedule.name = data.name;
+            schedule.timezone = data.timezone;
 
             schedule.description = data.description;
 
             schedule.duration = data.duration;
 
-            schedule.availability_id = data.availabilityId;
-
-            schedule.availability_metadata = data.availabilityMetadata;
+            schedule.availabilities = data.availabilities;
 
             await schedule.save();
 
             await schedule.reload();
-
-            schedule.setDataValue('invite_url', `${APP_SET_MEETING_URL}/${schedule.slug}`);
 
             delete schedule.dataValues.deleted_at;
 

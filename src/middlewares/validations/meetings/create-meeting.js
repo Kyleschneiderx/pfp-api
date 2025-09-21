@@ -9,7 +9,7 @@ export default ({ scheduleService }) => [
         .withMessage('Starts at is required')
         .isString()
         .withMessage('Starts at should be string.')
-        .custom((value) => {
+        .custom(async (value) => {
             if (!dateFns.isValid(new Date(value))) {
                 throw new Error('Invalid starts at date');
             }
@@ -20,5 +20,6 @@ export default ({ scheduleService }) => [
 
             return true;
         })
+        .customSanitizer((value) => new Date(value).toISOString())
         .trim(),
 ];

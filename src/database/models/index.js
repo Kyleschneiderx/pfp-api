@@ -47,7 +47,5 @@ export { default as UserRecommendedPfPlans } from './user-recommended-pf-plans.j
 export { default as AiChatSettings } from './ai-chat-settings.js';
 export { default as Waitlist } from './waitlist.js';
 export { default as EncryptKeys } from './encrypt-keys.js';
-export { default as Availabilities } from './availabilities.js';
-export { default as AvailabilityRules } from './availability-rules.js';
 export { default as Schedules } from './schedules.js';
 export { default as Meetings } from './meetings.js';

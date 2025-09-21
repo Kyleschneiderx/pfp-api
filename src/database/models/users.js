@@ -91,7 +91,7 @@ export default (sequelize, DataTypes) => {
                             model: sequelize.models.UserProfiles,
                             as: 'user_profile',
                             attributes: {
-                                exclude: [],
+                                exclude: ['deleted_at'],
                             },
                             where: {},
                         },
