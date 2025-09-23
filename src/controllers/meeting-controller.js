@@ -23,6 +23,7 @@ export default class MeetingController {
             ...(req.auth.account_type_id !== ADMIN_ACCOUNT_TYPE_ID && { userId: req.auth.user_id }),
             search: req.query.search,
             scheduleId: req.query.schedule_id,
+            slug: req.query.slug,
             startsAt: req.query.starts_at ? new Date(req.query.starts_at).toISOString() : undefined,
             endsAt: req.query.ends_at ? new Date(req.query.ends_at).toISOString() : undefined,
             sort: req.query.sort,
