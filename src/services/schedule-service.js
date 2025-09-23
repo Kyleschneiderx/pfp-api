@@ -1,5 +1,4 @@
 import { Sequelize } from 'sequelize';
-import * as dateFns from 'date-fns';
 import * as exceptions from '../exceptions/index.js';
 
 export default class ScheduleService {
