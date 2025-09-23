@@ -52,10 +52,10 @@ export default (sequelize, DataTypes) => {
             tableName: 'meetings',
             indexes: [],
             scopes: {
-                withSchedule: () => ({
+                withSchedule: (options) => ({
                     include: [
                         {
-                            model: sequelize.models.Schedules,
+                            model: sequelize.models.Schedules.scope(options?.passScope ?? []),
                             as: 'schedule',
                             attributes: { exclude: ['deleted_at'] },
                         },
@@ -70,15 +70,36 @@ export default (sequelize, DataTypes) => {
                         },
                     ],
                 }),
+                withProfile: () => ({
+                    include: [
+                        {
+                            model: sequelize.models.UserProfiles,
+                            as: 'user_profile',
+                            attributes: {
+                                exclude: ['deleted_at'],
+                            },
+                        },
+                    ],
+                }),
             },
         },
     );
     model.associate = () => {
-        const { Meetings, Users, Schedules } = sequelize.models;
+        const { Meetings, Users, Schedules, UserProfiles } = sequelize.models;
 
         Meetings.belongsTo(Schedules, { as: 'schedule', foreignKey: 'schedule_id' });
 
         Meetings.belongsTo(Users, { as: 'user', foreignKey: 'user_id' });
+
+        Meetings.belongsTo(UserProfiles, {
+            as: 'user_profile',
+            through: {
+                model: Users,
+                as: 'user',
+            },
+            foreignKey: 'user_id',
+            otherKey: 'user_id',
+        });
     };
 
     return model;

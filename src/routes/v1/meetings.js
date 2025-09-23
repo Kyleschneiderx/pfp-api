@@ -22,13 +22,13 @@ export default ({ meetingController, scheduleService, meetingService }) => {
 
     router.delete(
         '/:id',
-        // validateInput([commonValidations.scheduleIdValidation({ scheduleService })]),
+        validateInput([commonValidations.meetingIdValidation({ meetingService })]),
         meetingController.handleRemoveMeetingRoute.bind(meetingController),
     );
 
     router.put(
         '/:id',
-        // validateInput(validations.updateScheduleValidation({ scheduleService, meetingService })),
+        validateInput([commonValidations.meetingIdValidation({ meetingService })]),
         meetingController.handleUpdateMeetingRoute.bind(meetingController),
     );
 

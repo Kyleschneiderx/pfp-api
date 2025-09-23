@@ -109,6 +109,7 @@ export default class MeetingService {
                     },
                 }),
                 ...(filter.name && { name: { [Sequelize.Op.like]: `%${filter.name}%` } }),
+                ...(filter.slug && { slug: filter.slug }),
                 ...(filter.scheduleId && { availability_id: filter.scheduleId }),
                 ...(filter.startsAt && { starts_at: { [Sequelize.Op.gte]: filter.startsAt } }),
                 ...(filter.startsAt && filter.endsAt && { ends_at: { [Sequelize.Op.lte]: filter.endsAt } }),
@@ -132,8 +133,8 @@ export default class MeetingService {
         let rows;
         try {
             ({ count, rows } = await this.database.models.Meetings.scope([
-                'withSchedule',
-                { method: ['withUser', { passScope: 'withProfile' }] },
+                { method: ['withSchedule', { passScope: 'withProfile' }] },
+                'withProfile',
             ]).findAndCountAll(options));
         } catch (error) {
             this.logger.error(error.message, error);
@@ -142,6 +143,12 @@ export default class MeetingService {
         }
 
         if (!rows.length) throw new exceptions.NotFound('No records found.');
+
+        rows.forEach((row) => {
+            row.user_profile.photo = this.helper.generatePublicAssetUrl(row.user_profile.photo);
+
+            row.schedule.user_profile.photo = this.helper.generatePublicAssetUrl(row.schedule.user_profile.photo);
+        });
 
         return {
             data: rows,
@@ -154,15 +161,15 @@ export default class MeetingService {
     /**
      * Get meeting by id
      *
-     * @param {number} id Meeting id
+     * @param {number} id Meeting id/slug
      * @returns {Promise<Meetings>} Meeting instance
      * @throws {InternalServerError} If failed to get meeting
      */
     async getMeetingById(id) {
         try {
             const meeting = await this.database.models.Meetings.scope([
-                'withSchedule',
-                { method: ['withUser', { include: ['withProfile'] }] },
+                { method: ['withSchedule', { passScope: 'withProfile' }] },
+                'withProfile',
             ]).findOne({
                 nest: true,
                 subQuery: false,
@@ -170,9 +177,16 @@ export default class MeetingService {
                     exclude: ['deleted_at'],
                 },
                 where: {
-                    id: id,
+                    [Sequelize.Op.or]: {
+                        id: id,
+                        slug: id,
+                    },
                 },
             });
+
+            meeting.user_profile.photo = this.helper.generatePublicAssetUrl(meeting.user_profile.photo);
+
+            meeting.schedule.user_profile.photo = this.helper.generatePublicAssetUrl(meeting.schedule.user_profile.photo);
 
             return meeting;
         } catch (error) {
@@ -237,15 +251,24 @@ export default class MeetingService {
     }
 
     /**
-     * Check if meeting exist using id
+     * Check if meeting exist using id or slug
      *
-     * @param {number} id Meeting id
+     * @param {number} id Meeting id/slug
      * @returns {boolean}
-     * @throws {InternalServerError} If failed to check meeting by id
+     * @throws {InternalServerError} If failed to check meeting by id or slug
      */
-    async isMeetingExistById(id) {
+    async isMeetingExistByIdOrSlug(id) {
         try {
-            return Boolean(await this.database.models.Meetings.count({ where: { id: id } }));
+            return Boolean(
+                await this.database.models.Meetings.count({
+                    where: {
+                        [Sequelize.Op.or]: {
+                            id: id,
+                            slug: id,
+                        },
+                    },
+                }),
+            );
         } catch (error) {
             this.logger.error(error.message, error);
 
