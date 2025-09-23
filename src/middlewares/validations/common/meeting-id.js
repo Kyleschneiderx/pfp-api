@@ -11,13 +11,11 @@ export default ({ meetingService, field = 'id', isBody = false, isRequired = tru
         rule.optional().notEmpty();
     }
 
-    rule.withMessage('Meeting id is required.')
-        .customSanitizer((value) => Number(value))
-        .custom(async (value) => {
-            if (!(await meetingService.isMeetingExistById(value))) {
-                throw new Error('Meeting does not exist.');
-            }
-        });
+    rule.withMessage('Meeting id is required.').custom(async (value) => {
+        if (!(await meetingService.isMeetingExistByIdOrSlug(value))) {
+            throw new Error('Meeting does not exist.');
+        }
+    });
 
     return rule;
 };
