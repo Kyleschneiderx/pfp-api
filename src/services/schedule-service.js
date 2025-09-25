@@ -83,24 +83,7 @@ export default class ScheduleService {
         let count;
         let rows;
         try {
-            ({ count, rows } = await this.database.models.Schedules.scope([
-                'withProfile',
-                {
-                    method: [
-                        'withMeetings',
-                        {
-                            where: {
-                                ...(filter.meetingDate && {
-                                    starts_at: {
-                                        [Sequelize.Op.gte]: `${filter.meetingDate}T00:00:00.000Z`,
-                                        [Sequelize.Op.lte]: `${filter.meetingDate}T23:59:59.000Z`,
-                                    },
-                                }),
-                            },
-                        },
-                    ],
-                },
-            ]).findAndCountAll(options));
+            ({ count, rows } = await this.database.models.Schedules.scope(['withProfile']).findAndCountAll(options));
         } catch (error) {
             this.logger.error(error.message, error);
 

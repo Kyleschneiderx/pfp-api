@@ -303,6 +303,7 @@ export default async () => {
         scheduleController: new controllers.ScheduleController({
             logger: serviceContainer.logger,
             scheduleService: serviceContainer.scheduleService,
+            meetingService: serviceContainer.meetingService,
             loggerService: serviceContainer.loggerService,
         }),
         meetingController: new controllers.MeetingController({

@@ -9,8 +9,14 @@ export default ({ verifyAdmin, scheduleController, scheduleService }) => {
     router.get('/', validateInput(validations.getSchedulesValidation()), scheduleController.handleGetSchedulesRoute.bind(scheduleController));
 
     router.get(
-        '/:id',
+        '/:id/meetings',
         validateInput([commonValidations.scheduleIdValidation({ scheduleService })]),
+        scheduleController.handleGetScheduleMeetingsRoute.bind(scheduleController),
+    );
+
+    router.get(
+        '/:id',
+        [validateInput([commonValidations.scheduleIdValidation({ scheduleService })]), validateInput(validations.getScheduleMeetingsValidation())],
         scheduleController.handleGetScheduleRoute.bind(scheduleController),
     );
 
