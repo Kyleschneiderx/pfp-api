@@ -35,6 +35,9 @@ export default (sequelize, DataTypes) => {
             apple_id: {
                 type: DataTypes.STRING(100),
             },
+            stripe_id: {
+                type: DataTypes.STRING(100),
+            },
             status_id: {
                 type: DataTypes.INTEGER,
                 comment: 'see statuses table',
