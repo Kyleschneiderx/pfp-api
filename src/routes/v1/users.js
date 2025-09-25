@@ -85,6 +85,12 @@ export default ({
         userController.handleUploadUserPhotoRoute.bind(userController),
     );
 
+    router.put(
+        '/:user_id/link-stripe',
+        [validateInput([commonValidations.userAccessUserIdValidation({ userService })]), verifyUser],
+        userController.handleLinkStripeRoute.bind(userController),
+    );
+
     router.get('/:user_id/pf-plan-recommended', userController.handleGetPfPlanRecommended.bind(userController));
 
     router.get(
