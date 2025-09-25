@@ -359,6 +359,7 @@ export default ({
             verifyAdmin: middlewares.verifyAdmin,
             scheduleController: scheduleController,
             scheduleService: scheduleService,
+            meetingService: meetingService,
         }),
     );
 

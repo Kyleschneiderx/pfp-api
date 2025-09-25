@@ -1,8 +1,9 @@
 import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, SYSTEM_AUDITS } from '../constants/index.js';
 
 export default class ScheduleController {
-    constructor({ scheduleService, loggerService }) {
+    constructor({ scheduleService, loggerService, meetingService }) {
         this.scheduleService = scheduleService;
+        this.meetingService = meetingService;
         this.loggerService = loggerService;
     }
 
@@ -22,7 +23,6 @@ export default class ScheduleController {
 
     async handleGetSchedulesRoute(req, res) {
         const list = await this.scheduleService.getScheduleList({
-            meetingDate: req.query.meeting_date,
             page: Number(req.query.page ?? REPORT_DEFAULT_PAGE),
             pageItems: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),
         });
@@ -34,6 +34,22 @@ export default class ScheduleController {
         const schedule = await this.scheduleService.getScheduleById(req.params.id);
 
         return res.json(schedule);
+    }
+
+    async handleGetScheduleMeetingsRoute(req, res) {
+        const list = await this.meetingService.getMeetingList({
+            scheduleId: req.params.id,
+            meetingDate: req.query.meeting_date,
+            page: Number(req.query.page ?? REPORT_DEFAULT_PAGE),
+            pageItems: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),
+        });
+
+        list.data.forEach((d) => {
+            delete d.dataValues.user_profile;
+            delete d.dataValues.schedule;
+        });
+
+        return res.json(list);
     }
 
     async handleRemoveScheduleRoute(req, res) {
