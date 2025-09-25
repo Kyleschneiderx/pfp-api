@@ -110,9 +110,15 @@ export default class MeetingService {
                 }),
                 ...(filter.name && { name: { [Sequelize.Op.like]: `%${filter.name}%` } }),
                 ...(filter.slug && { slug: filter.slug }),
-                ...(filter.scheduleId && { availability_id: filter.scheduleId }),
+                ...(filter.scheduleId && { schedule_id: filter.scheduleId }),
                 ...(filter.startsAt && { starts_at: { [Sequelize.Op.gte]: filter.startsAt } }),
                 ...(filter.startsAt && filter.endsAt && { ends_at: { [Sequelize.Op.lte]: filter.endsAt } }),
+                ...(filter.meetingDate && {
+                    starts_at: {
+                        [Sequelize.Op.gte]: `${filter.meetingDate}T00:00:00.000Z`,
+                        [Sequelize.Op.lte]: `${filter.meetingDate}T23:59:59.000Z`,
+                    },
+                }),
             },
         };
 
