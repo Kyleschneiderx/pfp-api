@@ -150,7 +150,7 @@ export default class UserService {
             subQuery: false,
             limit: filter.pageItems,
             offset: filter.page * filter.pageItems - filter.pageItems,
-            attributes: ['id', 'password', 'email', 'last_login_at', 'verified_at', 'created_at', 'updated_at', 'google_id', 'apple_id'],
+            attributes: ['id', 'password', 'email', 'last_login_at', 'verified_at', 'created_at', 'updated_at', 'google_id', 'apple_id', 'stripe_id'],
             include: [...this._defaultUsersRelation()],
             order: [['id', 'DESC']],
             where: {
@@ -231,7 +231,7 @@ export default class UserService {
             const user = await this.database.models.Users.findOne({
                 nest: true,
                 subQuery: false,
-                attributes: ['id', 'email', 'last_login_at', 'verified_at', 'created_at', 'updated_at'],
+                attributes: ['id', 'email', 'stripe_id', 'last_login_at', 'verified_at', 'created_at', 'updated_at'],
                 include: [...this._defaultUsersRelation()],
                 order: [['id', 'DESC']],
                 where: {
@@ -1027,6 +1027,36 @@ export default class UserService {
             this.logger.error(error.message, error);
 
             throw new exceptions.InternalServerError('Failed to get user recommended pf plan', error);
+        }
+    }
+
+    /**
+     * Link stripe custom id to user
+     * @param {number} userId User account id
+     * @param {string} stripeId Stripe customer id
+     * @returns {Promise<void>}
+     * @throws {InternalServerError} If failed to link stripe id
+     */
+    async linkStripe(userId, stripeId) {
+        try {
+            const user = await this.database.models.Users.findOne({
+                nest: true,
+                subQuery: false,
+                attributes: ['id', 'email', 'stripe_id', 'last_login_at', 'verified_at', 'created_at', 'updated_at'],
+                where: {
+                    id: userId,
+                },
+            });
+
+            user.stripe_id = stripeId;
+
+            await user.save();
+
+            return user;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to link stripe id', error);
         }
     }
 }

@@ -382,4 +382,10 @@ export default class UserController {
 
         return res.json(schedule);
     }
+
+    async handleLinkStripeRoute(req, res) {
+        const user = await this.userService.linkStripe(req.params.user_id, req.body.stripe_id);
+
+        return res.json(user);
+    }
 }
