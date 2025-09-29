@@ -3,10 +3,16 @@ import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/meetings/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ meetingController, scheduleService, meetingService }) => {
+export default ({ meetingController, scheduleService, meetingService, verifyAdmin }) => {
     const router = express.Router();
 
     router.get('/', validateInput(validations.getMeetingsValidation()), meetingController.handleGetMeetingsRoute.bind(meetingController));
+
+    router.put(
+        '/:id/cancel',
+        validateInput([commonValidations.meetingIdValidation({ meetingService })]),
+        meetingController.handleCancelMeetingRoute.bind(meetingController),
+    );
 
     router.get(
         '/:id',
@@ -18,6 +24,20 @@ export default ({ meetingController, scheduleService, meetingService }) => {
         '/',
         validateInput(validations.createMeetingValidation({ meetingService, scheduleService })),
         meetingController.handleCreateMeetingRoute.bind(meetingController),
+    );
+
+    router.use(verifyAdmin);
+
+    router.put(
+        '/:id/complete',
+        validateInput([commonValidations.meetingIdValidation({ meetingService })]),
+        meetingController.handleCompleteMeetingRoute.bind(meetingController),
+    );
+
+    router.put(
+        '/:id/draft',
+        validateInput([commonValidations.meetingIdValidation({ meetingService })]),
+        meetingController.handleDraftMeetingRoute.bind(meetingController),
     );
 
     router.delete(
