@@ -53,14 +53,35 @@ export default class MeetingController {
     async handleUpdateMeetingRoute(req, res) {
         const meeting = await this.meetingService.updateMeeting({
             id: req.params.id,
-            statusId: req.body.status_id,
-            cancelNote: req.body.cancel_note,
-            soapNotes: req.body.soap_notes,
             stripePriceId: req.body.stripe_price_id,
             startsAt: req.body.starts_at,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_MEETING);
+
+        return res.json(meeting);
+    }
+
+    async handleCancelMeetingRoute(req, res) {
+        await this.meetingService.cancelMeeting(req.params.id);
+
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CANCEL_MEETING);
+
+        return res.json({ msg: 'Successfully canceled meeting.' });
+    }
+
+    async handleCompleteMeetingRoute(req, res) {
+        const meeting = await this.meetingService.completeMeeting({ id: req.params.id, soapNotes: req.body.soap_notes });
+
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.COMPLETE_MEETING);
+
+        return res.json(meeting);
+    }
+
+    async handleDraftMeetingRoute(req, res) {
+        const meeting = await this.meetingService.draftMeeting({ id: req.params.id, soapNotes: req.body.soap_notes });
+
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.DRAFT_MEETING);
 
         return res.json(meeting);
     }

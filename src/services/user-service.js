@@ -220,6 +220,34 @@ export default class UserService {
     }
 
     /**
+     * Get user profile
+     *
+     * @param {number} userId User id
+     * @returns {Promise<UserProfile>} UserProfiles model
+     * @throws {InternalServerError} If failed to get user profile
+     */
+    async getUserProfile(userId) {
+        try {
+            const profile = await this.database.models.UserProfiles.findOne({
+                attributes: {
+                    exclude: ['deleted_at'],
+                },
+                where: {
+                    user_id: userId,
+                },
+            });
+
+            profile.dataValues.photo = this.helper.generatePublicAssetUrl(profile.photo);
+
+            return profile;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get user profile', error);
+        }
+    }
+
+    /**
      * Retrieve user account information
      *
      * @param {number} userId User account id
