@@ -10,6 +10,7 @@ export default class MeetingController {
         const meeting = await this.meetingService.createMeeting({
             userId: req.auth.user_id,
             scheduleId: req.body.schedule_id,
+            stripePriceId: req.body.stripe_price_id,
             startsAt: req.body.starts_at,
         });
 
@@ -23,6 +24,7 @@ export default class MeetingController {
             ...(req.auth.account_type_id !== ADMIN_ACCOUNT_TYPE_ID && { userId: req.auth.user_id }),
             search: req.query.search,
             scheduleId: req.query.schedule_id,
+            statusId: req.query.status_id,
             slug: req.query.slug,
             startsAt: req.query.starts_at ? new Date(req.query.starts_at).toISOString() : undefined,
             endsAt: req.query.ends_at ? new Date(req.query.ends_at).toISOString() : undefined,
@@ -51,6 +53,10 @@ export default class MeetingController {
     async handleUpdateMeetingRoute(req, res) {
         const meeting = await this.meetingService.updateMeeting({
             id: req.params.id,
+            statusId: req.body.status_id,
+            cancelNote: req.body.cancel_note,
+            soapNotes: req.body.soap_notes,
+            stripePriceId: req.body.stripe_price_id,
             startsAt: req.body.starts_at,
         });
 

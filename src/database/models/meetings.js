@@ -31,11 +31,36 @@ export default (sequelize, DataTypes) => {
             timezone: {
                 type: DataTypes.STRING,
             },
+            stripe_price_id: {
+                type: DataTypes.STRING,
+            },
+            soap_notes: {
+                type: DataTypes.STRING,
+            },
+            cancel_note: {
+                type: DataTypes.TEXT,
+            },
+            status_id: {
+                type: DataTypes.INTEGER,
+                references: {
+                    model: 'statuses',
+                    key: 'id',
+                },
+            },
             starts_at: {
                 type: DataTypes.DATE,
             },
             ends_at: {
                 type: DataTypes.DATE,
+            },
+            canceled_at: {
+                type: DataTypes.DATE,
+            },
+            completed_at: {
+                type: DataTypes.DATE,
+            },
+            encrypt_meta: {
+                type: DataTypes.JSON,
             },
             created_at: {
                 type: DataTypes.DATE,
@@ -81,13 +106,23 @@ export default (sequelize, DataTypes) => {
                         },
                     ],
                 }),
+                withStatus: () => ({
+                    include: [
+                        {
+                            model: sequelize.models.Statuses,
+                            as: 'status',
+                        },
+                    ],
+                }),
             },
         },
     );
     model.associate = () => {
-        const { Meetings, Users, Schedules, UserProfiles } = sequelize.models;
+        const { Meetings, Users, Schedules, UserProfiles, Statuses } = sequelize.models;
 
         Meetings.belongsTo(Schedules, { as: 'schedule', foreignKey: 'schedule_id' });
+
+        Meetings.belongsTo(Statuses, { as: 'status', foreignKey: 'status_id' });
 
         Meetings.belongsTo(Users, { as: 'user', foreignKey: 'user_id' });
 

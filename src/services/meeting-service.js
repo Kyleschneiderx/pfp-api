@@ -2,12 +2,14 @@ import { Sequelize } from 'sequelize';
 import { v7 as uuid } from 'uuid';
 import * as dateFns from 'date-fns';
 import * as exceptions from '../exceptions/index.js';
+import { CANCELED_STATUS_ID, COMPLETE_STATUS_ID, UPCOMING_STATUS_ID } from '../constants/index.js';
 
 export default class MeetingService {
-    constructor({ logger, database, helper }) {
+    constructor({ logger, database, helper, keyManager }) {
         this.database = database;
         this.logger = logger;
         this.helper = helper;
+        this.keyManager = keyManager;
     }
 
     /**
@@ -16,6 +18,7 @@ export default class MeetingService {
      * @param {object} data
      * @param {string} data.userId User id
      * @param {string} data.scheduleId Schedule id
+     * @param {string} data.stripePriceId Stripe price id
      * @param {string} data.startsAt Meeting start date
      * @returns {Promise<Meetings>} Meetings model instance
      * @throws {InternalServerError} If failed to create meeting
@@ -51,6 +54,8 @@ export default class MeetingService {
                 slug: uuid(),
                 duration: schedule.duration,
                 timezone: schedule.timezone,
+                status_id: UPCOMING_STATUS_ID,
+                stripe_price_id: data.stripePriceId,
                 starts_at: data.startsAt,
                 ends_at: dateFns.addMinutes(data.startsAt, schedule.duration),
             });
@@ -75,7 +80,8 @@ export default class MeetingService {
      * @param {object} filter
      * @param {string=} filter.userId Meeting user id
      * @param {string=} filter.search Meeting searchable (schedule name, user name, user email, etc...)
-     * @param {string=} filter.availabilityId Schedule availability id
+     * @param {number=} filter.scheduleId Schedule id
+     * @param {number=} filter.statusId Status id
      * @param {Array=} filter.sort Field and order to be use for sorting
      * @example [ [ {field}:{order} ] ]
      * @param {number=} filter.page Page for list to navigate
@@ -111,6 +117,7 @@ export default class MeetingService {
                 ...(filter.name && { name: { [Sequelize.Op.like]: `%${filter.name}%` } }),
                 ...(filter.slug && { slug: filter.slug }),
                 ...(filter.scheduleId && { schedule_id: filter.scheduleId }),
+                ...(filter.statusId && { status_id: filter.statusId }),
                 ...(filter.startsAt && { starts_at: { [Sequelize.Op.gte]: filter.startsAt } }),
                 ...(filter.startsAt && filter.endsAt && { ends_at: { [Sequelize.Op.lte]: filter.endsAt } }),
                 ...(filter.meetingDate && {
@@ -141,6 +148,7 @@ export default class MeetingService {
             ({ count, rows } = await this.database.models.Meetings.scope([
                 { method: ['withSchedule', { passScope: 'withProfile' }] },
                 'withProfile',
+                'withStatus',
             ]).findAndCountAll(options));
         } catch (error) {
             this.logger.error(error.message, error);
@@ -151,9 +159,31 @@ export default class MeetingService {
         if (!rows.length) throw new exceptions.NotFound('No records found.');
 
         rows.forEach((row) => {
+            const encryptMeta = row.encrypt_meta;
+
+            const cancelNoteEncryptKey = encryptMeta?.cancel_note ? this.keyManager.getKeyById(encryptMeta.cancel_note.kid) : null;
+
+            const soapNotesEncryptKey = encryptMeta?.soap_notes ? this.keyManager.getKeyById(encryptMeta.soap_notes.kid) : null;
+
             row.user_profile.photo = this.helper.generatePublicAssetUrl(row.user_profile.photo);
 
             row.schedule.user_profile.photo = this.helper.generatePublicAssetUrl(row.schedule.user_profile.photo);
+
+            row.dataValues.soap_notes = soapNotesEncryptKey
+                ? this.keyManager.decrypt(soapNotesEncryptKey.key, row.soap_notes, encryptMeta.soap_notes.iv, encryptMeta.soap_notes.tag)
+                : row.soap_notes;
+
+            try {
+                row.dataValues.soap_notes = JSON.parse(row.dataValues.soap_notes);
+            } catch (e) {
+                /** empty */
+            }
+
+            row.dataValues.cancel_note = cancelNoteEncryptKey
+                ? this.keyManager.decrypt(cancelNoteEncryptKey.key, row.cancel_note, encryptMeta.cancel_note.iv, encryptMeta.cancel_note.tag)
+                : row.cancel_note;
+
+            delete row.dataValues.encrypt_meta;
         });
 
         return {
@@ -176,6 +206,7 @@ export default class MeetingService {
             const meeting = await this.database.models.Meetings.scope([
                 { method: ['withSchedule', { passScope: 'withProfile' }] },
                 'withProfile',
+                'withStatus',
             ]).findOne({
                 nest: true,
                 subQuery: false,
@@ -193,6 +224,32 @@ export default class MeetingService {
             meeting.user_profile.photo = this.helper.generatePublicAssetUrl(meeting.user_profile.photo);
 
             meeting.schedule.user_profile.photo = this.helper.generatePublicAssetUrl(meeting.schedule.user_profile.photo);
+
+            const encryptMeta = meeting.encrypt_meta;
+
+            const cancelNoteEncryptKey = encryptMeta?.cancel_note ? this.keyManager.getKeyById(encryptMeta.cancel_note.kid) : null;
+
+            const soapNotesEncryptKey = encryptMeta?.soap_notes ? this.keyManager.getKeyById(encryptMeta.soap_notes.kid) : null;
+
+            meeting.user_profile.dataValues.photo = this.helper.generatePublicAssetUrl(meeting.user_profile.photo);
+
+            meeting.schedule.user_profile.dataValues.photo = this.helper.generatePublicAssetUrl(meeting.schedule.user_profile.photo);
+
+            meeting.dataValues.soap_notes = soapNotesEncryptKey
+                ? this.keyManager.decrypt(soapNotesEncryptKey.key, meeting.soap_notes, encryptMeta.soap_notes.iv, encryptMeta.soap_notes.tag)
+                : meeting.soap_notes;
+
+            try {
+                meeting.dataValues.soap_notes = JSON.parse(meeting.dataValues.soap_notes);
+            } catch (e) {
+                /** empty */
+            }
+
+            meeting.dataValues.cancel_note = cancelNoteEncryptKey
+                ? this.keyManager.decrypt(cancelNoteEncryptKey.key, meeting.cancel_note, encryptMeta.cancel_note.iv, encryptMeta.cancel_note.tag)
+                : meeting.cancel_note;
+
+            delete meeting.dataValues.encrypt_meta;
 
             return meeting;
         } catch (error) {
@@ -224,7 +281,11 @@ export default class MeetingService {
      *
      * @param {object} data
      * @param {number} data.id Meeting id
-     * @param {string} data.startsAt Meeting start date
+     * @param {object=} data.soapNotes Meeting SOAP notes
+     * @param {number=} data.statusId Status id
+     * @param {string=} data.cancelNote Note for cancelling the meeting
+     * @param {string=} data.stripePriceId Stripe price id
+     * @param {string=} data.startsAt Meeting start date
      * @returns {Promise<Meetings>} Schedules model instance
      * @throws {InternalServerError} If failed to update meeting
      */
@@ -232,15 +293,48 @@ export default class MeetingService {
         try {
             const meeting = await this.database.models.Meetings.scope(['withSchedule']).findOne({ where: { id: data.id } });
 
+            const activeKey = this.keyManager.getActiveKey();
+
+            const encryptMeta = { ...(meeting.encrypt_meta ?? {}) };
+
             meeting.name = data.name;
 
-            if (!dateFns.isEqual(new Date(meeting.starts_at), new Date(data.startsAt))) {
-                meeting.ends_at = dateFns.addMinutes(data.startsAt, meeting.schedule.duration);
+            meeting.status_id = data.statusId;
+
+            meeting.completed_at = data.statusId === COMPLETE_STATUS_ID ? new Date() : meeting.completed_at;
+
+            meeting.canceled_at = data.statusId === CANCELED_STATUS_ID ? new Date() : meeting.canceled_at;
+
+            if (data.soapNotes) {
+                const encryptedSoapNotes = this.keyManager.encrypt(activeKey.key, JSON.stringify(data.soapNotes));
+                encryptMeta.soap_notes = {
+                    iv: encryptedSoapNotes.iv,
+                    tag: encryptedSoapNotes.tag,
+                    kid: activeKey.keyId,
+                };
+                meeting.soap_notes = encryptedSoapNotes.ciphertext;
             }
 
-            meeting.starts_at = data.startsAt;
+            if (data.cancelNote) {
+                const encryptedCancelNotes = this.keyManager.encrypt(activeKey.key, data.cancelNote);
+                encryptMeta.cancel_note = {
+                    iv: encryptedCancelNotes.iv,
+                    tag: encryptedCancelNotes.tag,
+                    kid: activeKey.keyId,
+                };
+                meeting.soap_notes = encryptedCancelNotes.ciphertext;
+            }
+
+            if (data.startsAt) {
+                if (!dateFns.isEqual(new Date(meeting.starts_at), new Date(data.startsAt))) {
+                    meeting.ends_at = dateFns.addMinutes(data.startsAt, meeting.schedule.duration);
+                }
+                meeting.starts_at = data.startsAt ?? meeting.starts_at;
+            }
 
             meeting.duration = meeting.schedule.duration;
+
+            meeting.encrypt_meta = encryptMeta;
 
             await meeting.save();
 

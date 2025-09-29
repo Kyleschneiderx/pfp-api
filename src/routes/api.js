@@ -312,6 +312,13 @@ export default ({
     );
 
     router.use(
+        '/v1/chat/ai',
+        routeV1ChatAi({
+            chatAiController: chatAiController,
+        }),
+    );
+
+    router.use(
         '/v1/chats/ai',
         routeV1ChatAi({
             chatAiController: chatAiController,
