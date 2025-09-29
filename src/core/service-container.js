@@ -180,6 +180,7 @@ export default async () => {
             logger: serviceContainer.logger,
             database: serviceContainer.database,
             helper: serviceContainer.helper,
+            keyManager: serviceContainer.keyManager,
         }),
     });
 
