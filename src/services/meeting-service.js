@@ -2,14 +2,15 @@ import { Sequelize } from 'sequelize';
 import { v7 as uuid } from 'uuid';
 import * as dateFns from 'date-fns';
 import * as exceptions from '../exceptions/index.js';
-import { CANCELED_STATUS_ID, COMPLETE_STATUS_ID, UPCOMING_STATUS_ID } from '../constants/index.js';
+import { CANCELED_STATUS_ID, COMPLETE_STATUS_ID, INCOMPLETE_STATUS_ID, UPCOMING_STATUS_ID } from '../constants/index.js';
 
 export default class MeetingService {
-    constructor({ logger, database, helper, keyManager }) {
+    constructor({ logger, database, helper, keyManager, twilio }) {
         this.database = database;
         this.logger = logger;
         this.helper = helper;
         this.keyManager = keyManager;
+        this.twilio = twilio;
     }
 
     /**
@@ -38,8 +39,8 @@ export default class MeetingService {
                             [Sequelize.Op.lte]: dateFns.addMinutes(data.startsAt, schedule.duration),
                         },
                         ends_at: {
-                            [Sequelize.Op.gte]: data.startsAt,
-                            [Sequelize.Op.lte]: dateFns.addMinutes(data.startsAt, schedule.duration),
+                            [Sequelize.Op.gt]: data.startsAt,
+                            [Sequelize.Op.lt]: dateFns.addMinutes(data.startsAt, schedule.duration),
                         },
                     },
                 },
@@ -281,9 +282,6 @@ export default class MeetingService {
      *
      * @param {object} data
      * @param {number} data.id Meeting id
-     * @param {object=} data.soapNotes Meeting SOAP notes
-     * @param {number=} data.statusId Status id
-     * @param {string=} data.cancelNote Note for cancelling the meeting
      * @param {string=} data.stripePriceId Stripe price id
      * @param {string=} data.startsAt Meeting start date
      * @returns {Promise<Meetings>} Schedules model instance
@@ -293,48 +291,12 @@ export default class MeetingService {
         try {
             const meeting = await this.database.models.Meetings.scope(['withSchedule']).findOne({ where: { id: data.id } });
 
-            const activeKey = this.keyManager.getActiveKey();
+            meeting.stripe_price_id = data.stripePriceId ?? meeting.stripe_price_id;
 
-            const encryptMeta = { ...(meeting.encrypt_meta ?? {}) };
-
-            meeting.name = data.name;
-
-            meeting.status_id = data.statusId;
-
-            meeting.completed_at = data.statusId === COMPLETE_STATUS_ID ? new Date() : meeting.completed_at;
-
-            meeting.canceled_at = data.statusId === CANCELED_STATUS_ID ? new Date() : meeting.canceled_at;
-
-            if (data.soapNotes) {
-                const encryptedSoapNotes = this.keyManager.encrypt(activeKey.key, JSON.stringify(data.soapNotes));
-                encryptMeta.soap_notes = {
-                    iv: encryptedSoapNotes.iv,
-                    tag: encryptedSoapNotes.tag,
-                    kid: activeKey.keyId,
-                };
-                meeting.soap_notes = encryptedSoapNotes.ciphertext;
+            if (!dateFns.isEqual(new Date(meeting.starts_at), new Date(data.startsAt))) {
+                meeting.ends_at = dateFns.addMinutes(data.startsAt, meeting.schedule.duration);
             }
-
-            if (data.cancelNote) {
-                const encryptedCancelNotes = this.keyManager.encrypt(activeKey.key, data.cancelNote);
-                encryptMeta.cancel_note = {
-                    iv: encryptedCancelNotes.iv,
-                    tag: encryptedCancelNotes.tag,
-                    kid: activeKey.keyId,
-                };
-                meeting.soap_notes = encryptedCancelNotes.ciphertext;
-            }
-
-            if (data.startsAt) {
-                if (!dateFns.isEqual(new Date(meeting.starts_at), new Date(data.startsAt))) {
-                    meeting.ends_at = dateFns.addMinutes(data.startsAt, meeting.schedule.duration);
-                }
-                meeting.starts_at = data.startsAt ?? meeting.starts_at;
-            }
-
-            meeting.duration = meeting.schedule.duration;
-
-            meeting.encrypt_meta = encryptMeta;
+            meeting.starts_at = data.startsAt ?? meeting.starts_at;
 
             await meeting.save();
 
@@ -347,6 +309,123 @@ export default class MeetingService {
             this.logger.error('Failed to update meeting.', error);
 
             throw new exceptions.InternalServerError('Failed to update meeting', error);
+        }
+    }
+
+    /**
+     * Cancel meeting
+     *
+     * @param {number} id Meeting id
+     * @returns {Promise<Meeting>}
+     * @throws {InternalServerError} If failed to cancel meeting
+     */
+    async cancelMeeting(id) {
+        try {
+            const meeting = await this.database.models.Meetings.findOne({ where: { id: id } });
+
+            meeting.canceled_at = new Date();
+
+            meeting.status_id = CANCELED_STATUS_ID;
+
+            await meeting.save();
+
+            return meeting;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to cancel meeting', error);
+        }
+    }
+
+    /**
+     * Draft meeting
+     *
+     * @param {object} data
+     * @param {number} data.id Meeting id
+     * @param {object} data.soapNotes Meeting SOAP notes
+     * @returns {Promise<Meeting>}
+     * @throws {InternalServerError} If failed to complete meeting
+     */
+    async draftMeeting(data) {
+        try {
+            const meeting = await this.database.models.Meetings.findOne({ where: { id: data.id } });
+
+            const activeKey = this.keyManager.getActiveKey();
+
+            const encryptMeta = { ...(meeting.encrypt_meta ?? {}) };
+
+            meeting.status_id = INCOMPLETE_STATUS_ID;
+
+            const encryptedSoapNotes = this.keyManager.encrypt(activeKey.key, JSON.stringify(data.soapNotes));
+            encryptMeta.soap_notes = {
+                iv: encryptedSoapNotes.iv,
+                tag: encryptedSoapNotes.tag,
+                kid: activeKey.keyId,
+            };
+            meeting.soap_notes = encryptedSoapNotes.ciphertext;
+
+            meeting.encrypt_meta = encryptMeta;
+
+            await meeting.save();
+
+            meeting.dataValues.soap_notes = data.soapNotes;
+
+            delete meeting.dataValues.encrypt_meta;
+
+            delete meeting.dataValues.deleted_at;
+
+            return meeting;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to draft meeting', error);
+        }
+    }
+
+    /**
+     * Complete meeting
+     *
+     * @param {object} data
+     * @param {number} data.id Meeting id
+     * @param {object} data.soapNotes Meeting SOAP notes
+     * @returns {Promise<Meeting>}
+     * @throws {InternalServerError} If failed to complete meeting
+     */
+    async completeMeeting(data) {
+        try {
+            const meeting = await this.database.models.Meetings.findOne({ where: { id: data.id } });
+
+            const activeKey = this.keyManager.getActiveKey();
+
+            const encryptMeta = { ...(meeting.encrypt_meta ?? {}) };
+
+            meeting.completed_at = new Date();
+
+            meeting.status_id = COMPLETE_STATUS_ID;
+
+            const encryptedSoapNotes = this.keyManager.encrypt(activeKey.key, JSON.stringify(data.soapNotes));
+            encryptMeta.soap_notes = {
+                iv: encryptedSoapNotes.iv,
+                tag: encryptedSoapNotes.tag,
+                kid: activeKey.keyId,
+            };
+            meeting.soap_notes = encryptedSoapNotes.ciphertext;
+
+            meeting.encrypt_meta = encryptMeta;
+
+            await meeting.save();
+
+            meeting.dataValues.soap_notes = data.soapNotes;
+
+            delete meeting.dataValues.encrypt_meta;
+
+            delete meeting.dataValues.deleted_at;
+
+            return meeting;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to complete meeting', error);
         }
     }
 
@@ -373,6 +452,23 @@ export default class MeetingService {
             this.logger.error(error.message, error);
 
             throw new exceptions.InternalServerError('Failed to check meeting', error);
+        }
+    }
+
+    /**
+     * Get ice servers for RTCPeerConnection
+     *
+     * @returns
+     */
+    async getIceServers() {
+        try {
+            const response = await this.twilio.tokens.create();
+
+            return response.iceServers;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get ice servers', error);
         }
     }
 }
