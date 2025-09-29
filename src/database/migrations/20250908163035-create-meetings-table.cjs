@@ -33,10 +33,36 @@ module.exports = createMigration({
         timezone: {
             type: DataTypes.STRING,
         },
+        soap_notes: {
+            type: DataTypes.TEXT,
+        },
+        cancel_note: {
+            type: DataTypes.TEXT,
+        },
+        status_id: {
+            type: DataTypes.INTEGER,
+            references: {
+                model: 'statuses',
+                key: 'id',
+            },
+        },
+        stripe_price_id: {
+            type: DataTypes.STRING,
+        },
+        encrypt_meta: {
+            type: DataTypes.JSON,
+        },
         starts_at: {
             type: DataTypes.DATE,
         },
         ends_at: {
+            type: DataTypes.DATE,
+        },
+
+        canceled_at: {
+            type: DataTypes.DATE,
+        },
+        completed_at: {
             type: DataTypes.DATE,
         },
         created_at: {

@@ -275,3 +275,11 @@ export const AI_ROLES = {
 export const AI_CHAT_FREE_LIMIT = 20;
 
 export const S3_PUBLIC_PATHS = ['user-photo'];
+
+export const UPCOMING_STATUS_ID = 6;
+
+export const INCOMPLETE_STATUS_ID = 7;
+
+export const COMPLETE_STATUS_ID = 8;
+
+export const CANCELED_STATUS_ID = 9;
