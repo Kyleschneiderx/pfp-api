@@ -12,6 +12,7 @@ import * as services from '../services/index.js';
 import * as utils from '../utils/index.js';
 import repositories from '../database/repositories/index.js';
 import configSmtp from '../configs/smtp.js';
+import twilio from '../common/twilio/index.js';
 
 export default async () => {
     const logger = createLogger();
@@ -56,6 +57,7 @@ export default async () => {
             model: sequelize.models.EncryptKeys,
             masterKey: process.env.ENCRYPT_MASTER_KEY,
         }).init(),
+        twilio: twilio,
     };
 
     Object.assign(serviceContainer, {
@@ -187,6 +189,7 @@ export default async () => {
             database: serviceContainer.database,
             helper: serviceContainer.helper,
             keyManager: serviceContainer.keyManager,
+            twilio: serviceContainer.twilio,
         }),
     });
 
@@ -317,6 +320,11 @@ export default async () => {
             logger: serviceContainer.logger,
             meetingService: serviceContainer.meetingService,
             loggerService: serviceContainer.loggerService,
+        }),
+        socketMeetingController: new controllers.socket.MeetingController({
+            logger: serviceContainer.logger,
+            meetingService: serviceContainer.meetingService,
+            userService: serviceContainer.userService,
         }),
     });
 
