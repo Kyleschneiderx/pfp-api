@@ -16,6 +16,8 @@ export default ({ socket, logger, socketMeetingController }) => {
 
         nsocket.on('candidate', async (data, ack) => socketMeetingController.handleOnCandidate(nsocket, data, ack));
 
+        nsocket.on('audio', async (data, ack) => socketMeetingController.handleOnAudio(nsocket, data, ack));
+
         nsocket.on('disconnect', (reason) => socketMeetingController.handleOnDisconnect(nsocket, reason));
 
         nsocket.on('connect_error', (error) => socketMeetingController.handleOnConnectError(nsocket, error));
