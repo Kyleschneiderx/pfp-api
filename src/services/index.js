@@ -16,3 +16,4 @@ export { default as StatsService } from './stats-service.js';
 export { default as ChatService } from './chat-service.js';
 export { default as ScheduleService } from './schedule-service.js';
 export { default as MeetingService } from './meeting-service.js';
+export { default as PaymentService } from './payment-service.js';

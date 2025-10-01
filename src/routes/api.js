@@ -19,6 +19,7 @@ import routeV1Settings from './v1/settings.js';
 import routeV1Stats from './v1/stats.js';
 import routeV1Schedules from './v1/schedules.js';
 import routeV1Meetings from './v1/meetings.js';
+import routeV1Payments from './v1/payments.js';
 import routeAsset from './assets.js';
 import routeScripts from './scripts.js';
 import * as middlewares from '../middlewares/index.js';
@@ -65,6 +66,7 @@ export default ({
     scheduleService,
     meetingController,
     meetingService,
+    paymentController,
 }) => {
     const router = express.Router();
 
@@ -377,6 +379,15 @@ export default ({
             meetingController: meetingController,
             meetingService: meetingService,
             scheduleService: scheduleService,
+        }),
+    );
+
+    router.use(
+        '/v1/payments',
+        routeV1Payments({
+            verifyAdmin: middlewares.verifyAdmin,
+            paymentController: paymentController,
+            meetingService: meetingService,
         }),
     );
 
