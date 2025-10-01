@@ -13,6 +13,7 @@ import * as utils from '../utils/index.js';
 import repositories from '../database/repositories/index.js';
 import configSmtp from '../configs/smtp.js';
 import twilio from '../common/twilio/index.js';
+import stripe from '../common/stripe/index.js';
 
 export default async () => {
     const logger = createLogger();
@@ -58,6 +59,7 @@ export default async () => {
             masterKey: process.env.ENCRYPT_MASTER_KEY,
         }).init(),
         twilio: twilio,
+        stripe: stripe,
     };
 
     Object.assign(serviceContainer, {
@@ -184,6 +186,12 @@ export default async () => {
             helper: serviceContainer.helper,
             keyManager: serviceContainer.keyManager,
             twilio: serviceContainer.twilio,
+        }),
+        paymentService: new services.PaymentService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            helper: serviceContainer.helper,
+            stripe: serviceContainer.stripe,
         }),
     });
 
@@ -319,6 +327,11 @@ export default async () => {
             logger: serviceContainer.logger,
             meetingService: serviceContainer.meetingService,
             userService: serviceContainer.userService,
+        }),
+        paymentController: new controllers.PaymentController({
+            logger: serviceContainer.logger,
+            userService: serviceContainer.userService,
+            paymentService: serviceContainer.paymentService,
         }),
     });
 
