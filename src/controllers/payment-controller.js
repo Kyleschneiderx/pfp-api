@@ -12,4 +12,22 @@ export default class PaymentController {
 
         return res.json(setup);
     }
+
+    async handleGetDefaultCardRoute(req, res) {
+        const card = await this.paymentService.getDefaultSavedCard(req.auth.user_id);
+
+        return res.json(card);
+    }
+
+    async handleUpdateDefaultCardRoute(req, res) {
+        const card = await this.paymentService.updateDefaultSavedCard(req.auth.user_id, req.body.payment_method_id);
+
+        return res.json(card);
+    }
+
+    async handleGetVisitPricesRoute(req, res) {
+        const prices = await this.paymentService.getVisitPrices();
+
+        return res.json(prices);
+    }
 }
