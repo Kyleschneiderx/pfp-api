@@ -474,9 +474,10 @@ export default ({
     router.use(
         '/v1/payments',
         routeV1Payments({
-            verifyAdmin: middlewares.verifyAdmin,
             paymentController: paymentController,
             meetingService: meetingService,
+            verifyAdmin: middlewares.verifyAdmin,
+            verifyUser: middlewares.verifyUser,
         }),
     );
 

@@ -1,19 +1,3 @@
-import { Sequelize } from 'sequelize';
-import {
-    ADMIN_ACCOUNT_TYPE_ID,
-    ASSET_URL,
-    S3_OBJECT_URL,
-    EDUCATION_PHOTO_PATH,
-    EDUCATION_MEDIA_PATH,
-    PUBLISHED_EDUCATION_STATUS_ID,
-    FAVORITE_EDUCATION_STATUS,
-    NOTIFICATIONS,
-    DRAFT_EDUCATION_STATUS_ID,
-    DRAFT_PF_PLAN_STATUS_ID,
-    CONTENT_CATEGORIES_TYPE,
-    CONTENT_PHOTO_WIDTH,
-    CONTENT_PHOTO_HEIGHT,
-} from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 
 export default class PaymentService {
@@ -25,11 +9,11 @@ export default class PaymentService {
     }
 
     /**
-     * Create education
-     * @param {object} data
-     * @param {number} data.userId User id
-     * @returns {Promise<Educations>} Educations model instance
-     * @throws {InternalServerError} If failed to create education
+     * Create setup card intent
+     *
+     * @param {number} userId User id
+     * @returns
+     * @throws {InternalServerError} If failed to initiate card setup
      */
     async initiateSetupCard(userId) {
         try {
@@ -56,6 +40,100 @@ export default class PaymentService {
             this.logger.error('Failed to initiate card setup.', error);
 
             throw new exceptions.InternalServerError('Failed to initiate card setup', error);
+        }
+    }
+
+    /**
+     * Set user's default payment method
+     *
+     * @param {number} userId User id
+     * @param {string} paymentMethodId Stripe payment method id
+     * @returns
+     * @throws {InternalServerError} If failed to set default payment method
+     */
+    async updateDefaultSavedCard(userId, paymentMethodId) {
+        try {
+            const user = await this.database.models.Users.findOne({ where: { id: userId } });
+
+            user.default_card_id = paymentMethodId;
+
+            await user.save();
+
+            const [, paymentMethod] = await Promise.all([
+                this.stripe.customers.update(user.stripe_id, {
+                    invoice_settings: {
+                        default_payment_method: paymentMethodId,
+                    },
+                }),
+                this.stripe.customers.retrievePaymentMethod(user.stripe_id, user.default_card_id),
+            ]);
+
+            const { card } = paymentMethod;
+
+            return card;
+        } catch (error) {
+            this.logger.error('Failed to set default payment method.', error);
+
+            throw new exceptions.InternalServerError('Failed to set default payment method', error);
+        }
+    }
+
+    /**
+     * Get user's default card
+     *
+     * @param {number} userId User id
+     * @returns
+     * @throws {NotFound} If no record found
+     * @throws {InternalServerError} If failed to get default payment method
+     */
+    async getDefaultSavedCard(userId) {
+        try {
+            const user = await this.database.models.Users.findOne({ where: { id: userId } });
+
+            if (!user.stripe_id) throw new exceptions.NotFound('No record found');
+
+            if (!user.default_card_id) throw new exceptions.NotFound('No record found');
+
+            const paymentMethod = await this.stripe.customers.retrievePaymentMethod(user.stripe_id, user.default_card_id);
+
+            const { card } = paymentMethod;
+
+            return card;
+        } catch (error) {
+            if (error instanceof exceptions.NotFound) throw error;
+
+            this.logger.error('Failed to get default payment method.', error);
+
+            throw new exceptions.InternalServerError('Failed to get default payment method', error);
+        }
+    }
+
+    /**
+     * Get visit prices
+     *
+     * @returns
+     */
+    async getVisitPrices() {
+        try {
+            const prices = await this.stripe.prices.list({
+                product: 'prod_TBCDqtrVhY5BV1',
+                limit: 100,
+            });
+
+            const list = prices.data.map((price) => ({
+                id: price.id,
+                price_cents: price.unit_amount,
+                price: price.unit_amount / 100,
+                name: price.nickname,
+            }));
+
+            return {
+                data: list,
+            };
+        } catch (error) {
+            this.logger.error('Failed to get visit pricing.', error);
+
+            throw new exceptions.InternalServerError('Failed to get visit pricing', error);
         }
     }
 }
