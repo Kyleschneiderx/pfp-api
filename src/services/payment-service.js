@@ -70,7 +70,10 @@ export default class PaymentService {
 
             const { card } = paymentMethod;
 
-            return card;
+            return {
+                id: paymentMethod.id,
+                ...card,
+            };
         } catch (error) {
             this.logger.error('Failed to set default payment method.', error);
 
@@ -98,13 +101,50 @@ export default class PaymentService {
 
             const { card } = paymentMethod;
 
-            return card;
+            return {
+                id: paymentMethod.id,
+                ...card,
+            };
         } catch (error) {
             if (error instanceof exceptions.NotFound) throw error;
 
             this.logger.error('Failed to get default payment method.', error);
 
             throw new exceptions.InternalServerError('Failed to get default payment method', error);
+        }
+    }
+
+    /**
+     * Get user's cards
+     *
+     * @param {number} userId User id
+     * @returns
+     * @throws {NotFound} If no record found
+     * @throws {InternalServerError} If failed to get payment methods
+     */
+    async getCards(userId) {
+        try {
+            const user = await this.database.models.Users.findOne({ where: { id: userId } });
+
+            if (!user.stripe_id) throw new exceptions.NotFound('No record found');
+
+            const paymentMethods = await this.stripe.customers.listPaymentMethods(user.stripe_id, {
+                limit: 100,
+            });
+
+            return {
+                data: paymentMethods.data.map((paymentMethod) => ({
+                    ...paymentMethod.card,
+                    id: paymentMethod.id,
+                    is_default: user.default_card_id === paymentMethod.id,
+                })),
+            };
+        } catch (error) {
+            if (error instanceof exceptions.NotFound) throw error;
+
+            this.logger.error('Failed to get payment methods.', error);
+
+            throw new exceptions.InternalServerError('Failed to get payment methods', error);
         }
     }
 
@@ -125,6 +165,7 @@ export default class PaymentService {
                 price_cents: price.unit_amount,
                 price: price.unit_amount / 100,
                 name: price.nickname,
+                metadata: price.metadata,
             }));
 
             return {
@@ -134,6 +175,18 @@ export default class PaymentService {
             this.logger.error('Failed to get visit pricing.', error);
 
             throw new exceptions.InternalServerError('Failed to get visit pricing', error);
+        }
+    }
+
+    async isVisitPriceExist(priceId) {
+        try {
+            const price = await this.stripe.prices.retrieve(priceId);
+
+            return price;
+        } catch (error) {
+            this.logger.error('Failed to get visit price.', error);
+
+            throw new exceptions.InternalServerError('Failed to get visit price', error);
         }
     }
 }

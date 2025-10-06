@@ -7,6 +7,12 @@ export default class PaymentController {
         this.stripe = stripe;
     }
 
+    async handleGetCardsRoute(req, res) {
+        const cards = await this.paymentService.getCards(req.auth.user_id);
+
+        return res.json(cards);
+    }
+
     async handleSetupCardRoute(req, res) {
         const setup = await this.paymentService.initiateSetupCard(req.auth.user_id);
 

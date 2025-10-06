@@ -18,6 +18,10 @@ export default ({ socket, logger, socketMeetingController }) => {
 
         nsocket.on('audio', async (data, ack) => socketMeetingController.handleOnAudio(nsocket, data, ack));
 
+        nsocket.on('provider_audio', async (data, ack) => socketMeetingController.handleOnProviderAudio(nsocket, data, ack));
+
+        nsocket.on('patient_audio', async (data, ack) => socketMeetingController.handleOnPatientAudio(nsocket, data, ack));
+
         nsocket.on('disconnect', (reason) => socketMeetingController.handleOnDisconnect(nsocket, reason));
 
         nsocket.on('connect_error', (error) => socketMeetingController.handleOnConnectError(nsocket, error));

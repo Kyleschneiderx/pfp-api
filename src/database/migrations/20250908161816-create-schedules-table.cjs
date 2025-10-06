@@ -22,9 +22,6 @@ module.exports = createMigration({
         timezone: {
             type: DataTypes.STRING,
         },
-        duration: {
-            type: DataTypes.INTEGER,
-        },
         availabilities: {
             type: DataTypes.JSON,
         },

@@ -83,9 +83,11 @@ export default class MeetingController extends BaseController {
 
     async handleOnAudio(socket, data, ack) {
         try {
-            // console.log('audio', data);
+            const { roomId, audio, speaker } = data;
+            // console.log('audio', audio);
             // const header = this.writeWavHeader(data.length);
             // fs.writeFileSync(`./${Date.now()}.wav`, Buffer.concat([header, data]));
+            await this.meetingService.saveMeetingAudio(roomId, audio, speaker);
         } catch (error) {
             this.logger.error('Failed to join meeting.', error);
 
