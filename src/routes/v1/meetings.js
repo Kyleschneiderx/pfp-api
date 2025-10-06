@@ -3,7 +3,7 @@ import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/meetings/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ meetingController, scheduleService, meetingService, verifyAdmin }) => {
+export default ({ meetingController, scheduleService, meetingService, verifyAdmin, paymentService }) => {
     const router = express.Router();
 
     router.get('/', validateInput(validations.getMeetingsValidation()), meetingController.handleGetMeetingsRoute.bind(meetingController));
@@ -22,7 +22,7 @@ export default ({ meetingController, scheduleService, meetingService, verifyAdmi
 
     router.post(
         '/',
-        validateInput(validations.createMeetingValidation({ meetingService, scheduleService })),
+        validateInput(validations.createMeetingValidation({ meetingService, scheduleService, paymentService })),
         meetingController.handleCreateMeetingRoute.bind(meetingController),
     );
 

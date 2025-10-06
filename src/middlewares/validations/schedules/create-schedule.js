@@ -28,7 +28,6 @@ export default () => {
 
                 return true;
             }),
-        body('duration').exists({ value: 'falsy' }).withMessage('Duraction is required.').isNumeric().withMessage('Duration should be numeric'),
         body('availabilities').exists({ value: 'falsy' }).withMessage('Availability rules are required.'),
         body('availabilities.*.day').exists({ values: 'falsy' }).withMessage('Day is required.').isNumeric().withMessage('Day should be numeric.'),
         body('availabilities.*.starts_at')
