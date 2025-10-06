@@ -85,4 +85,16 @@ export default class MeetingController {
 
         return res.json(meeting);
     }
+
+    async handleTranscribeMeetingRoute(req, res) {
+        await this.meetingService.generateTranscription(req.params.id);
+
+        return res.json({ msg: 'Processing transcription. Please come back and check again after a few minutes.' });
+    }
+
+    async handleGenerateNotesRoute(req, res) {
+        const generatedNotes = await this.meetingService.generateSoapNotes(req.params.id);
+
+        return res.json(generatedNotes);
+    }
 }

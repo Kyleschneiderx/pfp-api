@@ -40,6 +40,18 @@ export default ({ meetingController, scheduleService, meetingService, verifyAdmi
         meetingController.handleDraftMeetingRoute.bind(meetingController),
     );
 
+    router.post(
+        '/:id/transcribe',
+        validateInput([commonValidations.meetingIdValidation({ meetingService })]),
+        meetingController.handleTranscribeMeetingRoute.bind(meetingController),
+    );
+
+    router.post(
+        '/:id/generate-soap-notes',
+        validateInput([commonValidations.meetingIdValidation({ meetingService })]),
+        meetingController.handleGenerateNotesRoute.bind(meetingController),
+    );
+
     router.delete(
         '/:id',
         validateInput([commonValidations.meetingIdValidation({ meetingService })]),

@@ -34,6 +34,12 @@ export default (sequelize, DataTypes) => {
             stripe_price_id: {
                 type: DataTypes.STRING,
             },
+            transaction_id: {
+                type: DataTypes.STRING,
+            },
+            transcription: {
+                type: DataTypes.TEXT('long'),
+            },
             soap_notes: {
                 type: DataTypes.STRING,
             },
