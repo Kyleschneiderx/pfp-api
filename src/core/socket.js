@@ -10,6 +10,9 @@ export default ({ server, container }) => {
         cors: {
             origin: '*',
         },
+        pingInterval: 60000,
+        pingTimeout: 60000,
+        maxHttpBufferSize: 30e8,
     });
 
     io.on('new_namespace', (namespace) => {

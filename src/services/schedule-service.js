@@ -28,7 +28,6 @@ export default class ScheduleService {
                 user_id: data.userId,
                 timezone: data.timezone,
                 description: data.description,
-                duration: data.duration,
                 availabilities: data.availabilities,
             });
 
@@ -200,8 +199,6 @@ export default class ScheduleService {
             schedule.timezone = data.timezone;
 
             schedule.description = data.description;
-
-            schedule.duration = data.duration;
 
             schedule.availabilities = data.availabilities;
 

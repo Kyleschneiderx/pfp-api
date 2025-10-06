@@ -286,3 +286,5 @@ export const INCOMPLETE_STATUS_ID = 7;
 export const COMPLETE_STATUS_ID = 8;
 
 export const CANCELED_STATUS_ID = 9;
+
+export const MEETING_AUDIO_PATH = `${process.env.APP_ENV}/meeting-audio`;

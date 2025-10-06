@@ -2,8 +2,22 @@ import * as dateFns from 'date-fns';
 import { body } from 'express-validator';
 import * as commonValidation from '../common/index.js';
 
-export default ({ scheduleService }) => [
+export default ({ scheduleService, paymentService }) => [
     commonValidation.scheduleIdValidation({ scheduleService, field: 'schedule_id', isBody: true, isRequired: true }),
+    body('stripe_price_id')
+        .exists({ values: 'falsy' })
+        .withMessage('Duration is required')
+        .isString()
+        .withMessage('Duration id should be string.')
+        .custom(async (value) => {
+            try {
+                await paymentService.isVisitPriceExist(value);
+            } catch (error) {
+                throw new Error('Duration id does not exist');
+            }
+
+            return true;
+        }),
     body('starts_at')
         .exists({ values: 'falsy' })
         .withMessage('Starts at is required')

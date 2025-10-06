@@ -14,6 +14,8 @@ import repositories from '../database/repositories/index.js';
 import configSmtp from '../configs/smtp.js';
 import twilio from '../common/twilio/index.js';
 import stripe from '../common/stripe/index.js';
+import awsStorage from '../common/aws-storage/index.js';
+import openai from '../common/openai/index.js';
 
 export default async () => {
     const logger = createLogger();
@@ -60,6 +62,8 @@ export default async () => {
         }).init(),
         twilio: twilio,
         stripe: stripe,
+        awsStorage: awsStorage,
+        openai: openai,
     };
 
     Object.assign(serviceContainer, {
@@ -192,6 +196,9 @@ export default async () => {
             helper: serviceContainer.helper,
             keyManager: serviceContainer.keyManager,
             twilio: serviceContainer.twilio,
+            awsStorage: serviceContainer.awsStorage,
+            openai: serviceContainer.openai,
+            stripe: serviceContainer.stripe,
         }),
         paymentService: new services.PaymentService({
             logger: serviceContainer.logger,

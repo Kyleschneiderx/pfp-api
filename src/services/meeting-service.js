@@ -1,16 +1,94 @@
+/* eslint-disable no-await-in-loop */
+/* eslint-disable no-restricted-syntax */
 import { Sequelize } from 'sequelize';
 import { v7 as uuid } from 'uuid';
+import * as fs from 'fs';
+import { Visibility } from '@flystorage/file-storage';
 import * as dateFns from 'date-fns';
 import * as exceptions from '../exceptions/index.js';
-import { CANCELED_STATUS_ID, COMPLETE_STATUS_ID, INCOMPLETE_STATUS_ID, UPCOMING_STATUS_ID } from '../constants/index.js';
+import { CANCELED_STATUS_ID, COMPLETE_STATUS_ID, INCOMPLETE_STATUS_ID, MEETING_AUDIO_PATH, UPCOMING_STATUS_ID } from '../constants/index.js';
 
 export default class MeetingService {
-    constructor({ logger, database, helper, keyManager, twilio }) {
+    constructor({ logger, database, helper, keyManager, twilio, awsStorage, openai, stripe }) {
         this.database = database;
         this.logger = logger;
         this.helper = helper;
         this.keyManager = keyManager;
         this.twilio = twilio;
+        this.awsStorage = awsStorage;
+        this.openai = openai;
+        this.stripe = stripe;
+    }
+
+    async _transcribeAudio(meeting) {
+        try {
+            if (!(await this.awsStorage.directoryExists(`${MEETING_AUDIO_PATH}/${meeting.slug}`))) {
+                return;
+            }
+
+            const providerAudioFiles = await this.awsStorage.list(`${MEETING_AUDIO_PATH}/${meeting.slug}/provider`).toArray();
+
+            for (const file of providerAudioFiles) {
+                console.log(file);
+                let audio = await this.awsStorage.readToString(file.path);
+                try {
+                    audio = JSON.parse(audio);
+                } catch (e) {
+                    /** empty */
+                }
+                const audioFileEncryptKey = audio?.encryptMeta ? this.keyManager.getKeyById(audio.encryptMeta.kid) : null;
+                console.log('decrypting audio');
+                const decryptedAudio = this.keyManager.decrypt(audioFileEncryptKey.key, audio.buffer, audio?.encryptMeta.iv, audio?.encryptMeta.tag);
+                console.log('requesting transcription');
+                const filepath = `./provider/${Date.now()}.wav`;
+                fs.writeFileSync(filepath, Buffer.from(decryptedAudio, 'hex'));
+                // const virtualFile = new File([Buffer.from(decryptedAudio, 'hex')], 'audio.wav', { type: 'audio/wav' });
+                // const trans = await this.openai.audio.transcriptions.create({
+                //     file: virtualFile,
+                //     model: process.env.OPENAI_TRANSCRIPTION_MODEL,
+                //     response_format: 'verbose_json',
+                //     timestamp_granularities: ['segment'],
+                // });
+                // console.log(trans);
+            }
+
+            const patientAudioFiles = await this.awsStorage.list(`${MEETING_AUDIO_PATH}/${meeting.slug}/patient`).toArray();
+
+            for (const file of patientAudioFiles) {
+                console.log(file);
+                let audio = await this.awsStorage.readToString(file.path);
+                try {
+                    audio = JSON.parse(audio);
+                } catch (e) {
+                    /** empty */
+                }
+                const audioFileEncryptKey = audio?.encryptMeta ? this.keyManager.getKeyById(audio.encryptMeta.kid) : null;
+                console.log('decrypting audio');
+                const decryptedAudio = this.keyManager.decrypt(audioFileEncryptKey.key, audio.buffer, audio?.encryptMeta.iv, audio?.encryptMeta.tag);
+                console.log('requesting transcription');
+                const filepath = `./patient/${Date.now()}.wav`;
+                fs.writeFileSync(filepath, Buffer.from(decryptedAudio, 'hex'));
+                // const virtualFile = new File([Buffer.from(decryptedAudio, 'hex')], 'audio.wav', { type: 'audio/wav' });
+                // const trans = await this.openai.audio.transcriptions.create({
+                //     file: virtualFile,
+                //     model: process.env.OPENAI_TRANSCRIPTION_MODEL,
+                //     response_format: 'verbose_json',
+                //     timestamp_granularities: ['segment'],
+                // });
+                // console.log(trans);
+            }
+
+            // const audioFileEncryptKey = encryptMeta?.audio_file ? this.keyManager.getKeyById(encryptMeta.audio_file.kid) : null;
+            // if (audioFileEncryptKey) {
+            //     let audio = await this.awsStorage.readToString(`${MEETING_AUDIO_PATH}/${meeting.slug}.wav`);
+            //     audio = this.keyManager.decrypt(audioFileEncryptKey.key, audio, encryptMeta.audio_file.iv, encryptMeta.audio_file.tag);
+            //     fs.writeFileSync(`./${Date.now()}.wav`, Buffer.from(audio, 'hex'));
+            // }
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to transcribe', error);
+        }
     }
 
     /**
@@ -31,16 +109,20 @@ export default class MeetingService {
                 where: { id: data.scheduleId },
             });
 
+            const price = await this.stripe.prices.retrieve(data.stripePriceId);
+
+            const duration = Number(price.metadata.duration ?? 0);
+
             const hasConflictSlot = await this.database.models.Meetings.count({
                 where: {
                     [Sequelize.Op.or]: {
                         starts_at: {
                             [Sequelize.Op.gte]: data.startsAt,
-                            [Sequelize.Op.lte]: dateFns.addMinutes(data.startsAt, schedule.duration),
+                            [Sequelize.Op.lte]: dateFns.addMinutes(data.startsAt, duration),
                         },
                         ends_at: {
                             [Sequelize.Op.gt]: data.startsAt,
-                            [Sequelize.Op.lt]: dateFns.addMinutes(data.startsAt, schedule.duration),
+                            [Sequelize.Op.lt]: dateFns.addMinutes(data.startsAt, duration),
                         },
                     },
                 },
@@ -53,7 +135,7 @@ export default class MeetingService {
                 user_id: data.userId,
                 schedule_id: schedule.id,
                 slug: uuid(),
-                duration: schedule.duration,
+                duration: duration,
                 timezone: schedule.timezone,
                 status_id: UPCOMING_STATUS_ID,
                 stripe_price_id: data.stripePriceId,
@@ -364,6 +446,15 @@ export default class MeetingService {
             };
             meeting.soap_notes = encryptedSoapNotes.ciphertext;
 
+            this._transcribeAudio(meeting);
+
+            // const audioFileEncryptKey = encryptMeta?.audio_file ? this.keyManager.getKeyById(encryptMeta.audio_file.kid) : null;
+            // if (audioFileEncryptKey) {
+            //     let audio = await this.awsStorage.readToString(`${MEETING_AUDIO_PATH}/${meeting.slug}.wav`);
+            //     audio = this.keyManager.decrypt(audioFileEncryptKey.key, audio, encryptMeta.audio_file.iv, encryptMeta.audio_file.tag);
+            //     fs.writeFileSync(`./${Date.now()}.wav`, Buffer.from(audio, 'hex'));
+            // }
+
             meeting.encrypt_meta = encryptMeta;
 
             await meeting.save();
@@ -469,6 +560,73 @@ export default class MeetingService {
             this.logger.error(error.message, error);
 
             throw new exceptions.InternalServerError('Failed to get ice servers', error);
+        }
+    }
+
+    /**
+     * Save and append audio buffer to existing meeting audio
+     *
+     * @param {number} id Meeting id
+     * @param {Buffer} buffer Audio buffer
+     * @returns {Buffer} Meeting audio buffer
+     * @throws {InternalServerError} Failed to save meeting audio
+     */
+    async saveMeetingAudio(id, buffer, speaker = 'mixed') {
+        try {
+            const meeting = await this.database.models.Meetings.findOne({ where: { id: id } });
+
+            const activeKey = this.keyManager.getActiveKey();
+
+            // const encryptMeta = { ...(meeting.encrypt_meta ?? {}) };
+
+            // let existingRawAudio = Buffer.alloc(0);
+
+            const fileName = `${Date.now()}.wav`;
+
+            // const audioFileEncryptKey = encryptMeta?.audio_file ? this.keyManager.getKeyById(encryptMeta.audio_file.kid) : null;
+
+            // if (audioFileEncryptKey) {
+            //     existingRawAudio = await this.awsStorage.readToString(`${MEETING_AUDIO_PATH}/${meeting.slug}/${fileName}`);
+            //     existingRawAudio = this.keyManager.decrypt(
+            //         audioFileEncryptKey.key,
+            //         existingRawAudio,
+            //         encryptMeta.audio_file.iv,
+            //         encryptMeta.audio_file.tag,
+            //     );
+            //     existingRawAudio = Buffer.from(existingRawAudio, 'hex');
+            //     existingRawAudio = existingRawAudio.subarray(44);
+            // }
+
+            // const newRawAudio = Buffer.concat([existingRawAudio, buffer]);
+            const wavHeader = this.helper.generateWavHeader(buffer.length);
+            const wavBuffer = Buffer.concat([wavHeader, buffer]);
+            const encryptedWavBuffer = this.keyManager.encrypt(activeKey.key, wavBuffer.toString('hex'));
+            const wavContent = {
+                buffer: encryptedWavBuffer.ciphertext,
+            };
+
+            // const encryptedRawAudio = this.keyManager.encrypt(activeKey.key, existingRawAudio.toString('hex'));
+
+            wavContent.encryptMeta = {
+                kid: activeKey.keyId,
+                iv: encryptedWavBuffer.iv,
+                tag: encryptedWavBuffer.tag,
+            };
+
+            // meeting.encrypt_meta = encryptMeta;
+
+            // await meeting.save();
+
+            await this.awsStorage.write(`${MEETING_AUDIO_PATH}/${meeting.slug}/${speaker}/${fileName}`, JSON.stringify(wavContent), {
+                contentType: 'audio/wav',
+                visibility: Visibility.PRIVATE,
+            });
+
+            return wavBuffer;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to save meeting audio', error);
         }
     }
 }
