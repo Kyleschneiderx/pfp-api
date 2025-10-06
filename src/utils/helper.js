@@ -126,4 +126,39 @@ export default class Helper {
 
         return chunks;
     }
+
+    static generateWavHeader(dataLength, options = {}) {
+        const header = Buffer.alloc(44);
+        const sampleRate = options?.sampleRate ?? 16000;
+        const channels = options?.channels ?? 1;
+
+        // RIFF identifier 'RIFF'
+        header.write('RIFF', 0);
+        // RIFF chunk length
+        header.writeUInt32LE(36 + dataLength, 4);
+        // RIFF type 'WAVE'
+        header.write('WAVE', 8);
+        // Format chunk identifier 'fmt '
+        header.write('fmt ', 12);
+        // Format chunk length
+        header.writeUInt32LE(16, 16);
+        // Audio format (1 = PCM)
+        header.writeUInt16LE(1, 20);
+        // Number of channels
+        header.writeUInt16LE(channels, 22);
+        // Sample rate
+        header.writeUInt32LE(sampleRate, 24);
+        // Byte rate (sample rate * block align)
+        header.writeUInt32LE(sampleRate * channels * 2, 28);
+        // Block align (channels * bytes per sample)
+        header.writeUInt16LE(channels * 2, 32);
+        // Bits per sample
+        header.writeUInt16LE(16, 34);
+        // Data chunk identifier 'data'
+        header.write('data', 36);
+        // Data chunk length
+        header.writeUInt32LE(dataLength, 40);
+
+        return header;
+    }
 }

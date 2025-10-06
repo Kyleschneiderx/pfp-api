@@ -71,6 +71,7 @@ export default ({
     meetingController,
     meetingService,
     paymentController,
+    paymentService,
     emailService,
 }) => {
     const router = express.Router();
@@ -468,6 +469,7 @@ export default ({
             meetingController: meetingController,
             meetingService: meetingService,
             scheduleService: scheduleService,
+            paymentService: paymentService,
         }),
     );
 
@@ -475,6 +477,7 @@ export default ({
         '/v1/payments',
         routeV1Payments({
             paymentController: paymentController,
+            paymentService: paymentService,
             meetingService: meetingService,
             verifyAdmin: middlewares.verifyAdmin,
             verifyUser: middlewares.verifyUser,

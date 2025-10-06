@@ -20,9 +20,6 @@ export default (sequelize, DataTypes) => {
             timezone: {
                 type: DataTypes.STRING,
             },
-            duration: {
-                type: DataTypes.INTEGER,
-            },
             availabilities: {
                 type: DataTypes.JSON,
             },
