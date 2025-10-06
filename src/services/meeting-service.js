@@ -1,15 +1,12 @@
-/* eslint-disable no-await-in-loop */
-/* eslint-disable no-restricted-syntax */
 import { Sequelize } from 'sequelize';
 import { v7 as uuid } from 'uuid';
-import * as fs from 'fs';
 import { Visibility } from '@flystorage/file-storage';
 import * as dateFns from 'date-fns';
 import * as exceptions from '../exceptions/index.js';
 import { CANCELED_STATUS_ID, COMPLETE_STATUS_ID, INCOMPLETE_STATUS_ID, MEETING_AUDIO_PATH, UPCOMING_STATUS_ID } from '../constants/index.js';
 
 export default class MeetingService {
-    constructor({ logger, database, helper, keyManager, twilio, awsStorage, openai, stripe }) {
+    constructor({ logger, database, helper, keyManager, twilio, awsStorage, openai, stripe, openAiChat }) {
         this.database = database;
         this.logger = logger;
         this.helper = helper;
@@ -18,6 +15,7 @@ export default class MeetingService {
         this.awsStorage = awsStorage;
         this.openai = openai;
         this.stripe = stripe;
+        this.openAiChat = openAiChat;
     }
 
     async _transcribeAudio(meeting) {
@@ -26,10 +24,14 @@ export default class MeetingService {
                 return;
             }
 
-            const providerAudioFiles = await this.awsStorage.list(`${MEETING_AUDIO_PATH}/${meeting.slug}/provider`).toArray();
+            const activeKey = this.keyManager.getActiveKey();
 
+            const transcription = {};
+
+            const providerAudioFiles = await this.awsStorage.list(`${MEETING_AUDIO_PATH}/${meeting.slug}/provider`).toArray();
+            // eslint-disable-next-line no-restricted-syntax
             for (const file of providerAudioFiles) {
-                console.log(file);
+                // eslint-disable-next-line no-await-in-loop
                 let audio = await this.awsStorage.readToString(file.path);
                 try {
                     audio = JSON.parse(audio);
@@ -37,25 +39,35 @@ export default class MeetingService {
                     /** empty */
                 }
                 const audioFileEncryptKey = audio?.encryptMeta ? this.keyManager.getKeyById(audio.encryptMeta.kid) : null;
-                console.log('decrypting audio');
                 const decryptedAudio = this.keyManager.decrypt(audioFileEncryptKey.key, audio.buffer, audio?.encryptMeta.iv, audio?.encryptMeta.tag);
-                console.log('requesting transcription');
-                const filepath = `./provider/${Date.now()}.wav`;
-                fs.writeFileSync(filepath, Buffer.from(decryptedAudio, 'hex'));
-                // const virtualFile = new File([Buffer.from(decryptedAudio, 'hex')], 'audio.wav', { type: 'audio/wav' });
-                // const trans = await this.openai.audio.transcriptions.create({
-                //     file: virtualFile,
-                //     model: process.env.OPENAI_TRANSCRIPTION_MODEL,
-                //     response_format: 'verbose_json',
-                //     timestamp_granularities: ['segment'],
-                // });
-                // console.log(trans);
+
+                const virtualFile = new File([Buffer.from(decryptedAudio, 'hex')], 'audio.wav', { type: 'audio/wav' });
+                // eslint-disable-next-line no-await-in-loop
+                const transcribed = await this.openai.audio.transcriptions.create({
+                    file: virtualFile,
+                    model: process.env.OPENAI_TRANSCRIPTION_MODEL,
+                    response_format: 'verbose_json',
+                    timestamp_granularities: ['segment'],
+                    prompt: 'The following speech is a therapist talking to his/her patient for visitation for Pelvic Floor via Telehealth.',
+                });
+
+                transcription.provider_segments = [
+                    ...(transcription.provider_segments ? transcription.provider_segments : []),
+                    ...transcribed.segments.map((seg) => ({
+                        speaker: 'provider',
+                        start: seg.start + (transcription.provider_duration ?? 0),
+                        end: seg.end + (transcription.provider_duration ?? 0),
+                        text: seg.text.trim(),
+                    })),
+                ];
+                transcription.provider_duration = (transcription?.provider_duration ?? 0) + transcribed.duration;
             }
 
             const patientAudioFiles = await this.awsStorage.list(`${MEETING_AUDIO_PATH}/${meeting.slug}/patient`).toArray();
 
+            // eslint-disable-next-line no-restricted-syntax
             for (const file of patientAudioFiles) {
-                console.log(file);
+                // eslint-disable-next-line no-await-in-loop
                 let audio = await this.awsStorage.readToString(file.path);
                 try {
                     audio = JSON.parse(audio);
@@ -63,27 +75,51 @@ export default class MeetingService {
                     /** empty */
                 }
                 const audioFileEncryptKey = audio?.encryptMeta ? this.keyManager.getKeyById(audio.encryptMeta.kid) : null;
-                console.log('decrypting audio');
                 const decryptedAudio = this.keyManager.decrypt(audioFileEncryptKey.key, audio.buffer, audio?.encryptMeta.iv, audio?.encryptMeta.tag);
-                console.log('requesting transcription');
-                const filepath = `./patient/${Date.now()}.wav`;
-                fs.writeFileSync(filepath, Buffer.from(decryptedAudio, 'hex'));
-                // const virtualFile = new File([Buffer.from(decryptedAudio, 'hex')], 'audio.wav', { type: 'audio/wav' });
-                // const trans = await this.openai.audio.transcriptions.create({
-                //     file: virtualFile,
-                //     model: process.env.OPENAI_TRANSCRIPTION_MODEL,
-                //     response_format: 'verbose_json',
-                //     timestamp_granularities: ['segment'],
-                // });
-                // console.log(trans);
+
+                const virtualFile = new File([Buffer.from(decryptedAudio, 'hex')], 'audio.wav', { type: 'audio/wav' });
+                // eslint-disable-next-line no-await-in-loop
+                const transcribed = await this.openai.audio.transcriptions.create({
+                    file: virtualFile,
+                    model: process.env.OPENAI_TRANSCRIPTION_MODEL,
+                    response_format: 'verbose_json',
+                    timestamp_granularities: ['segment'],
+                    prompt: 'The following speech is a patient visit on the therapist for Pelvic Floor via Telehealth.',
+                });
+
+                transcription.patient_segments = [
+                    ...(transcription.patient_segments ? transcription.patient_segments : []),
+                    ...transcribed.segments.map((seg) => ({
+                        speaker: 'patient',
+                        start: seg.start + (transcription.patient_duration ?? 0),
+                        end: seg.end + (transcription.patient_duration ?? 0),
+                        text: seg.text.trim(),
+                    })),
+                ];
+                transcription.patient_duration = (transcription?.patient_duration ?? 0) + transcribed.duration;
             }
 
-            // const audioFileEncryptKey = encryptMeta?.audio_file ? this.keyManager.getKeyById(encryptMeta.audio_file.kid) : null;
-            // if (audioFileEncryptKey) {
-            //     let audio = await this.awsStorage.readToString(`${MEETING_AUDIO_PATH}/${meeting.slug}.wav`);
-            //     audio = this.keyManager.decrypt(audioFileEncryptKey.key, audio, encryptMeta.audio_file.iv, encryptMeta.audio_file.tag);
-            //     fs.writeFileSync(`./${Date.now()}.wav`, Buffer.from(audio, 'hex'));
-            // }
+            transcription.total_duration =
+                transcription.provider_duration > transcription.patient_duration ? transcription.provider_duration : transcription.patient_duration;
+
+            transcription.provider_segments = transcription.provider_segments.sort((a, b) => a.start - b.start);
+
+            transcription.patient_segments = transcription.patient_segments.sort((a, b) => a.start - b.start);
+
+            const encryptedTranscription = this.keyManager.encrypt(activeKey.key, JSON.stringify(transcription));
+
+            meeting.encrypt_meta = {
+                ...meeting.encrypt_meta,
+                transcription: {
+                    kid: activeKey.keyId,
+                    iv: encryptedTranscription.iv,
+                    tag: encryptedTranscription.tag,
+                },
+            };
+
+            meeting.transcription = encryptedTranscription.ciphertext;
+
+            await meeting.save();
         } catch (error) {
             this.logger.error(error.message, error);
 
@@ -140,7 +176,7 @@ export default class MeetingService {
                 status_id: UPCOMING_STATUS_ID,
                 stripe_price_id: data.stripePriceId,
                 starts_at: data.startsAt,
-                ends_at: dateFns.addMinutes(data.startsAt, schedule.duration),
+                ends_at: dateFns.addMinutes(data.startsAt, duration),
             });
 
             meeting.setDataValue('schedule', schedule);
@@ -185,7 +221,7 @@ export default class MeetingService {
             limit: filter.pageItems,
             offset: filter.page * filter.pageItems - filter.pageItems,
             attributes: {
-                exclude: ['deleted_at'],
+                exclude: ['deleted_at', 'transcription'],
             },
             order: [['id', 'DESC']],
             where: {
@@ -314,6 +350,8 @@ export default class MeetingService {
 
             const soapNotesEncryptKey = encryptMeta?.soap_notes ? this.keyManager.getKeyById(encryptMeta.soap_notes.kid) : null;
 
+            const transcriptionEncryptKey = encryptMeta?.transcription ? this.keyManager.getKeyById(encryptMeta.transcription.kid) : null;
+
             meeting.user_profile.dataValues.photo = this.helper.generatePublicAssetUrl(meeting.user_profile.photo);
 
             meeting.schedule.user_profile.dataValues.photo = this.helper.generatePublicAssetUrl(meeting.schedule.user_profile.photo);
@@ -324,6 +362,21 @@ export default class MeetingService {
 
             try {
                 meeting.dataValues.soap_notes = JSON.parse(meeting.dataValues.soap_notes);
+            } catch (e) {
+                /** empty */
+            }
+
+            meeting.dataValues.transcription = transcriptionEncryptKey
+                ? this.keyManager.decrypt(
+                      transcriptionEncryptKey.key,
+                      meeting.transcription,
+                      encryptMeta.transcription.iv,
+                      encryptMeta.transcription.tag,
+                  )
+                : meeting.transcription;
+
+            try {
+                meeting.dataValues.transcription = JSON.parse(meeting.dataValues.transcription);
             } catch (e) {
                 /** empty */
             }
@@ -426,7 +479,7 @@ export default class MeetingService {
      * @param {number} data.id Meeting id
      * @param {object} data.soapNotes Meeting SOAP notes
      * @returns {Promise<Meeting>}
-     * @throws {InternalServerError} If failed to complete meeting
+     * @throws {InternalServerError} If failed to draft meeting
      */
     async draftMeeting(data) {
         try {
@@ -445,15 +498,6 @@ export default class MeetingService {
                 kid: activeKey.keyId,
             };
             meeting.soap_notes = encryptedSoapNotes.ciphertext;
-
-            this._transcribeAudio(meeting);
-
-            // const audioFileEncryptKey = encryptMeta?.audio_file ? this.keyManager.getKeyById(encryptMeta.audio_file.kid) : null;
-            // if (audioFileEncryptKey) {
-            //     let audio = await this.awsStorage.readToString(`${MEETING_AUDIO_PATH}/${meeting.slug}.wav`);
-            //     audio = this.keyManager.decrypt(audioFileEncryptKey.key, audio, encryptMeta.audio_file.iv, encryptMeta.audio_file.tag);
-            //     fs.writeFileSync(`./${Date.now()}.wav`, Buffer.from(audio, 'hex'));
-            // }
 
             meeting.encrypt_meta = encryptMeta;
 
@@ -486,6 +530,11 @@ export default class MeetingService {
         try {
             const meeting = await this.database.models.Meetings.findOne({ where: { id: data.id } });
 
+            const [user, price] = await Promise.all([
+                this.database.models.Users.findOne({ where: { id: meeting.user_id } }),
+                this.stripe.prices.retrieve(meeting.stripe_price_id),
+            ]);
+
             const activeKey = this.keyManager.getActiveKey();
 
             const encryptMeta = { ...(meeting.encrypt_meta ?? {}) };
@@ -493,6 +542,10 @@ export default class MeetingService {
             meeting.completed_at = new Date();
 
             meeting.status_id = COMPLETE_STATUS_ID;
+
+            if (!data.soapNotes.subjective || !data.soapNotes.objective || !data.soapNotes.assessment || !data.soapNotes.progress) {
+                throw new exceptions.UnprocessableEntity('You have to complete the SOAP notes to complete the meeting');
+            }
 
             const encryptedSoapNotes = this.keyManager.encrypt(activeKey.key, JSON.stringify(data.soapNotes));
             encryptMeta.soap_notes = {
@@ -504,6 +557,16 @@ export default class MeetingService {
 
             meeting.encrypt_meta = encryptMeta;
 
+            await this.stripe.paymentIntents.create({
+                customer: user.stripe_id,
+                payment_method: user.default_card_id,
+                description: 'Pelvic Floor Pro Telehealth Visit Payment',
+                confirm: true,
+                off_session: true,
+                amount: price.unit_amount,
+                currency: price.currency,
+            });
+
             await meeting.save();
 
             meeting.dataValues.soap_notes = data.soapNotes;
@@ -514,6 +577,8 @@ export default class MeetingService {
 
             return meeting;
         } catch (error) {
+            if (error instanceof exceptions.UnprocessableEntity) throw error;
+
             this.logger.error(error.message, error);
 
             throw new exceptions.InternalServerError('Failed to complete meeting', error);
@@ -577,27 +642,8 @@ export default class MeetingService {
 
             const activeKey = this.keyManager.getActiveKey();
 
-            // const encryptMeta = { ...(meeting.encrypt_meta ?? {}) };
-
-            // let existingRawAudio = Buffer.alloc(0);
-
             const fileName = `${Date.now()}.wav`;
 
-            // const audioFileEncryptKey = encryptMeta?.audio_file ? this.keyManager.getKeyById(encryptMeta.audio_file.kid) : null;
-
-            // if (audioFileEncryptKey) {
-            //     existingRawAudio = await this.awsStorage.readToString(`${MEETING_AUDIO_PATH}/${meeting.slug}/${fileName}`);
-            //     existingRawAudio = this.keyManager.decrypt(
-            //         audioFileEncryptKey.key,
-            //         existingRawAudio,
-            //         encryptMeta.audio_file.iv,
-            //         encryptMeta.audio_file.tag,
-            //     );
-            //     existingRawAudio = Buffer.from(existingRawAudio, 'hex');
-            //     existingRawAudio = existingRawAudio.subarray(44);
-            // }
-
-            // const newRawAudio = Buffer.concat([existingRawAudio, buffer]);
             const wavHeader = this.helper.generateWavHeader(buffer.length);
             const wavBuffer = Buffer.concat([wavHeader, buffer]);
             const encryptedWavBuffer = this.keyManager.encrypt(activeKey.key, wavBuffer.toString('hex'));
@@ -605,17 +651,11 @@ export default class MeetingService {
                 buffer: encryptedWavBuffer.ciphertext,
             };
 
-            // const encryptedRawAudio = this.keyManager.encrypt(activeKey.key, existingRawAudio.toString('hex'));
-
             wavContent.encryptMeta = {
                 kid: activeKey.keyId,
                 iv: encryptedWavBuffer.iv,
                 tag: encryptedWavBuffer.tag,
             };
-
-            // meeting.encrypt_meta = encryptMeta;
-
-            // await meeting.save();
 
             await this.awsStorage.write(`${MEETING_AUDIO_PATH}/${meeting.slug}/${speaker}/${fileName}`, JSON.stringify(wavContent), {
                 contentType: 'audio/wav',
@@ -627,6 +667,125 @@ export default class MeetingService {
             this.logger.error(error.message, error);
 
             throw new exceptions.InternalServerError('Failed to save meeting audio', error);
+        }
+    }
+
+    /**
+     * Transcribe meeting audio
+     *
+     * @param {number} meetingId Meeting id
+     * @throws {UnprocessableEntity} If meeting captured audio not found
+     * @throws {InternalServerError} If failed to transcribe
+     */
+    async generateTranscription(meetingId) {
+        let meeting;
+        try {
+            meeting = await this.database.models.Meetings.findOne({ where: { id: meetingId } });
+
+            const providerDirectoryExist = await this.awsStorage.directoryExists(`${MEETING_AUDIO_PATH}/${meeting.slug}/provider`);
+
+            const patientDirectoryExist = await this.awsStorage.directoryExists(`${MEETING_AUDIO_PATH}/${meeting.slug}/patient`);
+
+            if (!providerDirectoryExist || !patientDirectoryExist) {
+                throw new exceptions.UnprocessableEntity('Captured audio not found');
+            }
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw error;
+        }
+
+        try {
+            this._transcribeAudio(meeting);
+        } catch (error) {
+            this.logger.error(error.message, error);
+        }
+    }
+
+    /**
+     * Transcribe meeting audio
+     *
+     * @param {number} meetingId Meeting id
+     * @throws {UnprocessableEntity} If meeting captured audio not found
+     * @throws {InternalServerError} If failed to transcribe
+     */
+    async generateSoapNotes(meetingId) {
+        try {
+            const meeting = await this.database.models.Meetings.findOne({ where: { id: meetingId } });
+
+            const encryptMeta = meeting.encrypt_meta;
+
+            const transcriptionEncryptKey = encryptMeta?.transcription ? this.keyManager.getKeyById(encryptMeta.transcription.kid) : null;
+
+            const transcription = transcriptionEncryptKey
+                ? this.keyManager.decrypt(
+                      transcriptionEncryptKey.key,
+                      meeting.transcription,
+                      encryptMeta.transcription.iv,
+                      encryptMeta.transcription.tag,
+                  )
+                : meeting.transcription;
+
+            const response = await this.openAiChat(
+                [
+                    {
+                        role: 'system',
+                        content: `
+                            You are a helpful assistant designed to output JSON. Respond with the requested JSON object and nothing else. Do not include any extra words, markdown formatting, or explanations.
+                            The JSON object should have the following properties: subjective, objective, assessment, and progress.
+                            The subjective property should be a string.
+                            The objective property should be a string.
+                            The assessment property should be a string.
+                            The progress property should be a string.
+                        `,
+                    },
+                    {
+                        role: 'user',
+                        content: JSON.stringify(transcription),
+                    },
+                    {
+                        role: 'user',
+                        content: `
+                            I want you to act as a medical professional. I will provide you with a conversation between the provider and patient on a telehealth visit.
+                            I want you to generate a SOAP notes using these conversation between the provider and patient on a telehealth visit.
+                            You can check the patient_segments for patient transcription and provider_segments for provider transcription.
+                            I want you to create a note for Subjective, Objective, Assessment and Progress based on the conversation.
+                            Make sure to include relevant details
+                        `,
+                    },
+                ],
+                {
+                    response_format: {
+                        json_schema: {
+                            schema: {
+                                type: 'object',
+                                properties: {
+                                    subjective: { type: 'string' },
+                                    objective: { type: 'string' },
+                                    assessment: { type: 'string' },
+                                    progress: { type: 'string' },
+                                },
+                                required: ['subjective', 'objective', 'assessment', 'progress'],
+                            },
+                        },
+                    },
+                },
+            );
+
+            const jsonResponse = response.choices[0]?.message?.content?.replace(/```json\n|```/g, '').trim();
+
+            let parsedJson;
+            try {
+                parsedJson = JSON.parse(jsonResponse);
+            } catch (e) {
+                /** empty */
+            }
+
+            return parsedJson;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw error;
         }
     }
 }
