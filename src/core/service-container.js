@@ -193,6 +193,7 @@ export default async () => {
             awsStorage: serviceContainer.awsStorage,
             openai: serviceContainer.openai,
             stripe: serviceContainer.stripe,
+            openAiChat: serviceContainer.openAiChat,
         }),
         paymentService: new services.PaymentService({
             logger: serviceContainer.logger,
