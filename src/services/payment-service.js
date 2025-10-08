@@ -99,11 +99,12 @@ export default class PaymentService {
 
             const paymentMethod = await this.stripe.customers.retrievePaymentMethod(user.stripe_id, user.default_card_id);
 
-            const { card } = paymentMethod;
+            const { card, billing_details } = paymentMethod;
 
             return {
                 id: paymentMethod.id,
                 ...card,
+                billing_details: billing_details,
             };
         } catch (error) {
             if (error instanceof exceptions.NotFound) throw error;
@@ -137,6 +138,7 @@ export default class PaymentService {
                     ...paymentMethod.card,
                     id: paymentMethod.id,
                     is_default: user.default_card_id === paymentMethod.id,
+                    billing_details: paymentMethod.billing_details,
                 })),
             };
         } catch (error) {
