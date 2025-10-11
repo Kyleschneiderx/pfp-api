@@ -175,6 +175,56 @@ export default class SelectionService {
     }
 
     /**
+     * Get ICD-10 codes list
+     * @param {object=} filter
+     * @param {number=} filter.code ICD Codes code
+     * @returns {Promise<IcdCodes[]>} IcdCodes
+     * @throws {InternalServerError} If failed to get icd codes
+     */
+    async getIcdCodes(filter) {
+        try {
+            return this.database.models.IcdCodes.findAll({
+                nest: true,
+                attributes: { exclude: [] },
+                order: [['name', 'ASC']],
+                where: {
+                    ...(filter?.code && { id: filter.code }),
+                },
+            });
+        } catch (error) {
+            this.logger.error('Failed to get icd codes', error);
+
+            throw new exceptions.InternalServerError('Failed to get icd codes', error);
+        }
+    }
+
+    /**
+     * Get CPT codes list
+     * @param {object=} filter
+     * @param {number=} filter.code CPT Codes code
+     * @param {boolean=} filter.is_timed Code is timed state
+     * @returns {Promise<IcdCodes[]>} CptCodes
+     * @throws {InternalServerError} If failed to get cpt codes
+     */
+    async getCptCodes(filter) {
+        try {
+            return this.database.models.CptCodes.findAll({
+                nest: true,
+                attributes: { exclude: [] },
+                order: [['name', 'ASC']],
+                where: {
+                    ...(filter?.code && { id: filter.code }),
+                    ...(filter?.is_timed !== undefined && { id: filter.is_timed }),
+                },
+            });
+        } catch (error) {
+            this.logger.error('Failed to get cpt codes', error);
+
+            throw new exceptions.InternalServerError('Failed to get cpt codes', error);
+        }
+    }
+
+    /**
      * Get overall selections
      * @param {object=} filter
      * @param {Array<string>=} filter.select Selections to return
@@ -210,6 +260,12 @@ export default class SelectionService {
             }),
             ...((filter.select?.includes('survey_group') || filter.select?.length === 0 || filter.select === undefined) && {
                 survey_group: await this.getSurveyGroups(filter?.survey_group),
+            }),
+            ...((filter.select?.includes('icd_codes') || filter.select?.length === 0 || filter.select === undefined) && {
+                icd_codes: await this.getIcdCodes(filter?.icd_codes),
+            }),
+            ...((filter.select?.includes('cpt_codes') || filter.select?.length === 0 || filter.select === undefined) && {
+                cpt_codes: await this.getCptCodes(filter?.cpt_codes),
             }),
         };
     }
