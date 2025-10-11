@@ -1,6 +1,4 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
-import * as validations from '../../middlewares/validations/auth/index.js';
 
 export default ({ paymentController, verifyUser, verifyAdmin }) => {
     const router = express.Router();
