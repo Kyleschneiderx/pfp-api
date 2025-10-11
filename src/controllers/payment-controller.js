@@ -1,7 +1,5 @@
-import { SYSTEM_AUDITS } from '../constants/index.js';
-
 export default class PaymentController {
-    constructor({ authService, userService, stripe, loggerService, paymentService }) {
+    constructor({ userService, stripe, paymentService }) {
         this.userService = userService;
         this.paymentService = paymentService;
         this.stripe = stripe;

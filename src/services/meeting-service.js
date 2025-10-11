@@ -18,6 +18,78 @@ export default class MeetingService {
         this.openAiChat = openAiChat;
     }
 
+    async _transcribeProviderAudio(files, transcription) {
+        // eslint-disable-next-line no-restricted-syntax
+        for (const file of files) {
+            // eslint-disable-next-line no-await-in-loop
+            let audio = await this.awsStorage.readToString(file.path);
+            try {
+                audio = JSON.parse(audio);
+            } catch (e) {
+                /** empty */
+            }
+            const audioFileEncryptKey = audio?.encryptMeta ? this.keyManager.getKeyById(audio.encryptMeta.kid) : null;
+            const decryptedAudio = this.keyManager.decrypt(audioFileEncryptKey.key, audio.buffer, audio?.encryptMeta.iv, audio?.encryptMeta.tag);
+
+            const virtualFile = new File([Buffer.from(decryptedAudio, 'hex')], 'audio.wav', { type: 'audio/wav' });
+            // eslint-disable-next-line no-await-in-loop
+            const transcribed = await this.openai.audio.transcriptions.create({
+                file: virtualFile,
+                model: process.env.OPENAI_TRANSCRIPTION_MODEL,
+                response_format: 'verbose_json',
+                timestamp_granularities: ['segment'],
+                prompt: 'The following speech is a therapist talking to his/her patient for visitation for Pelvic Floor via Telehealth.',
+            });
+
+            transcription.provider_segments = [
+                ...(transcription.provider_segments ? transcription.provider_segments : []),
+                ...transcribed.segments.map((seg) => ({
+                    speaker: 'provider',
+                    start: seg.start + (transcription.provider_duration ?? 0),
+                    end: seg.end + (transcription.provider_duration ?? 0),
+                    text: seg.text.trim(),
+                })),
+            ];
+            transcription.provider_duration = (transcription?.provider_duration ?? 0) + transcribed.duration;
+        }
+    }
+
+    async _transcribePatientAudio(files, transcription) {
+        // eslint-disable-next-line no-restricted-syntax
+        for (const file of files) {
+            // eslint-disable-next-line no-await-in-loop
+            let audio = await this.awsStorage.readToString(file.path);
+            try {
+                audio = JSON.parse(audio);
+            } catch (e) {
+                /** empty */
+            }
+            const audioFileEncryptKey = audio?.encryptMeta ? this.keyManager.getKeyById(audio.encryptMeta.kid) : null;
+            const decryptedAudio = this.keyManager.decrypt(audioFileEncryptKey.key, audio.buffer, audio?.encryptMeta.iv, audio?.encryptMeta.tag);
+
+            const virtualFile = new File([Buffer.from(decryptedAudio, 'hex')], 'audio.wav', { type: 'audio/wav' });
+            // eslint-disable-next-line no-await-in-loop
+            const transcribed = await this.openai.audio.transcriptions.create({
+                file: virtualFile,
+                model: process.env.OPENAI_TRANSCRIPTION_MODEL,
+                response_format: 'verbose_json',
+                timestamp_granularities: ['segment'],
+                prompt: 'The following speech is a patient visit on the therapist for Pelvic Floor via Telehealth.',
+            });
+
+            transcription.patient_segments = [
+                ...(transcription.patient_segments ? transcription.patient_segments : []),
+                ...transcribed.segments.map((seg) => ({
+                    speaker: 'patient',
+                    start: seg.start + (transcription.patient_duration ?? 0),
+                    end: seg.end + (transcription.patient_duration ?? 0),
+                    text: seg.text.trim(),
+                })),
+            ];
+            transcription.patient_duration = (transcription?.patient_duration ?? 0) + transcribed.duration;
+        }
+    }
+
     async _transcribeAudio(meeting) {
         try {
             if (!(await this.awsStorage.directoryExists(`${MEETING_AUDIO_PATH}/${meeting.slug}`))) {
@@ -28,76 +100,15 @@ export default class MeetingService {
 
             const transcription = {};
 
-            const providerAudioFiles = await this.awsStorage.list(`${MEETING_AUDIO_PATH}/${meeting.slug}/provider`).toArray();
-            // eslint-disable-next-line no-restricted-syntax
-            for (const file of providerAudioFiles) {
-                // eslint-disable-next-line no-await-in-loop
-                let audio = await this.awsStorage.readToString(file.path);
-                try {
-                    audio = JSON.parse(audio);
-                } catch (e) {
-                    /** empty */
-                }
-                const audioFileEncryptKey = audio?.encryptMeta ? this.keyManager.getKeyById(audio.encryptMeta.kid) : null;
-                const decryptedAudio = this.keyManager.decrypt(audioFileEncryptKey.key, audio.buffer, audio?.encryptMeta.iv, audio?.encryptMeta.tag);
+            const [providerAudioFiles, patientAudioFiles] = await Promise.all([
+                this.awsStorage.list(`${MEETING_AUDIO_PATH}/${meeting.slug}/provider`).toArray(),
+                this.awsStorage.list(`${MEETING_AUDIO_PATH}/${meeting.slug}/patient`).toArray(),
+            ]);
 
-                const virtualFile = new File([Buffer.from(decryptedAudio, 'hex')], 'audio.wav', { type: 'audio/wav' });
-                // eslint-disable-next-line no-await-in-loop
-                const transcribed = await this.openai.audio.transcriptions.create({
-                    file: virtualFile,
-                    model: process.env.OPENAI_TRANSCRIPTION_MODEL,
-                    response_format: 'verbose_json',
-                    timestamp_granularities: ['segment'],
-                    prompt: 'The following speech is a therapist talking to his/her patient for visitation for Pelvic Floor via Telehealth.',
-                });
-
-                transcription.provider_segments = [
-                    ...(transcription.provider_segments ? transcription.provider_segments : []),
-                    ...transcribed.segments.map((seg) => ({
-                        speaker: 'provider',
-                        start: seg.start + (transcription.provider_duration ?? 0),
-                        end: seg.end + (transcription.provider_duration ?? 0),
-                        text: seg.text.trim(),
-                    })),
-                ];
-                transcription.provider_duration = (transcription?.provider_duration ?? 0) + transcribed.duration;
-            }
-
-            const patientAudioFiles = await this.awsStorage.list(`${MEETING_AUDIO_PATH}/${meeting.slug}/patient`).toArray();
-
-            // eslint-disable-next-line no-restricted-syntax
-            for (const file of patientAudioFiles) {
-                // eslint-disable-next-line no-await-in-loop
-                let audio = await this.awsStorage.readToString(file.path);
-                try {
-                    audio = JSON.parse(audio);
-                } catch (e) {
-                    /** empty */
-                }
-                const audioFileEncryptKey = audio?.encryptMeta ? this.keyManager.getKeyById(audio.encryptMeta.kid) : null;
-                const decryptedAudio = this.keyManager.decrypt(audioFileEncryptKey.key, audio.buffer, audio?.encryptMeta.iv, audio?.encryptMeta.tag);
-
-                const virtualFile = new File([Buffer.from(decryptedAudio, 'hex')], 'audio.wav', { type: 'audio/wav' });
-                // eslint-disable-next-line no-await-in-loop
-                const transcribed = await this.openai.audio.transcriptions.create({
-                    file: virtualFile,
-                    model: process.env.OPENAI_TRANSCRIPTION_MODEL,
-                    response_format: 'verbose_json',
-                    timestamp_granularities: ['segment'],
-                    prompt: 'The following speech is a patient visit on the therapist for Pelvic Floor via Telehealth.',
-                });
-
-                transcription.patient_segments = [
-                    ...(transcription.patient_segments ? transcription.patient_segments : []),
-                    ...transcribed.segments.map((seg) => ({
-                        speaker: 'patient',
-                        start: seg.start + (transcription.patient_duration ?? 0),
-                        end: seg.end + (transcription.patient_duration ?? 0),
-                        text: seg.text.trim(),
-                    })),
-                ];
-                transcription.patient_duration = (transcription?.patient_duration ?? 0) + transcribed.duration;
-            }
+            await Promise.all([
+                this._transcribeProviderAudio(providerAudioFiles, transcription),
+                this._transcribePatientAudio(patientAudioFiles, transcription),
+            ]);
 
             transcription.total_duration =
                 transcription.provider_duration > transcription.patient_duration ? transcription.provider_duration : transcription.patient_duration;
@@ -193,6 +204,31 @@ export default class MeetingService {
         }
     }
 
+    _resolveMeetingListQuery(filter) {
+        return {
+            ...(filter.userId && { user_id: filter.userId }),
+            ...(filter.search && {
+                [Sequelize.Op.or]: {
+                    '$schedule.name$': { [Sequelize.Op.like]: `%${filter.search}%` },
+                    '$user.user_profile.name$': { [Sequelize.Op.like]: `%${filter.search}%` },
+                    '$user.email$': { [Sequelize.Op.like]: `%${filter.search}%` },
+                },
+            }),
+            ...(filter.name && { name: { [Sequelize.Op.like]: `%${filter.name}%` } }),
+            ...(filter.slug && { slug: filter.slug }),
+            ...(filter.scheduleId && { schedule_id: filter.scheduleId }),
+            ...(filter.statusId && { status_id: filter.statusId }),
+            ...(filter.startsAt && { starts_at: { [Sequelize.Op.gte]: filter.startsAt } }),
+            ...(filter.startsAt && filter.endsAt && { ends_at: { [Sequelize.Op.lte]: filter.endsAt } }),
+            ...(filter.meetingDate && {
+                starts_at: {
+                    [Sequelize.Op.gte]: `${filter.meetingDate}T00:00:00.000Z`,
+                    [Sequelize.Op.lte]: `${filter.meetingDate}T23:59:59.000Z`,
+                },
+            }),
+        };
+    }
+
     /**
      * Get meeting list
      *
@@ -224,28 +260,7 @@ export default class MeetingService {
                 exclude: ['deleted_at', 'transcription'],
             },
             order: [['id', 'DESC']],
-            where: {
-                ...(filter.userId && { user_id: filter.userId }),
-                ...(filter.search && {
-                    [Sequelize.Op.or]: {
-                        '$schedule.name$': { [Sequelize.Op.like]: `%${filter.search}%` },
-                        '$user.user_profile.name$': { [Sequelize.Op.like]: `%${filter.search}%` },
-                        '$user.email$': { [Sequelize.Op.like]: `%${filter.search}%` },
-                    },
-                }),
-                ...(filter.name && { name: { [Sequelize.Op.like]: `%${filter.name}%` } }),
-                ...(filter.slug && { slug: filter.slug }),
-                ...(filter.scheduleId && { schedule_id: filter.scheduleId }),
-                ...(filter.statusId && { status_id: filter.statusId }),
-                ...(filter.startsAt && { starts_at: { [Sequelize.Op.gte]: filter.startsAt } }),
-                ...(filter.startsAt && filter.endsAt && { ends_at: { [Sequelize.Op.lte]: filter.endsAt } }),
-                ...(filter.meetingDate && {
-                    starts_at: {
-                        [Sequelize.Op.gte]: `${filter.meetingDate}T00:00:00.000Z`,
-                        [Sequelize.Op.lte]: `${filter.meetingDate}T23:59:59.000Z`,
-                    },
-                }),
-            },
+            where: this._resolveMeetingListQuery(filter),
         };
 
         if (filter.sort !== undefined) {
@@ -695,11 +710,7 @@ export default class MeetingService {
             throw error;
         }
 
-        try {
-            this._transcribeAudio(meeting);
-        } catch (error) {
-            this.logger.error(error.message, error);
-        }
+        this._transcribeAudio(meeting).catch((error) => this.logger.error(error.message, error));
     }
 
     /**
