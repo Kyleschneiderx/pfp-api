@@ -35,26 +35,47 @@ export default class PfPlanController {
     }
 
     async handleGetPfPlansRoute(req, res) {
+        let withArchive = false;
+
+        try {
+            withArchive = JSON.parse(req.query.with_archive);
+        } catch (e) {
+            /** empty */
+        }
+
         const list = await this.pfPlanService.getPfPlans({
             authenticatedUser: req.auth,
             id: req.query.id,
+            userId: req.query.user_id,
             name: req.query.name,
             sort: req.query.sort,
-            page: req.query.page ?? REPORT_DEFAULT_PAGE,
-            pageItems: req.query.page_items ?? REPORT_DEFAULT_ITEMS,
+            page: Number(req.query.page ?? REPORT_DEFAULT_PAGE),
+            pageItems: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),
             ...(ADMIN_ACCOUNT_TYPE_ID !== req.auth.account_type_id && {
                 statusId: PUBLISHED_PF_PLAN_STATUS_ID,
             }),
+            withArchive: withArchive,
         });
 
         return res.json(list);
     }
 
     async handleGetPfPlanRoute(req, res) {
+        let withArchive = false;
+
+        try {
+            withArchive = JSON.parse(req.query.with_archive);
+        } catch (e) {
+            /** empty */
+        }
+
         const workout = await this.pfPlanService.getPfPlanDetails(req.params.id, {
             authenticatedUser: req.auth,
             ...(ADMIN_ACCOUNT_TYPE_ID !== req.auth.account_type_id && {
                 statusId: PUBLISHED_PF_PLAN_STATUS_ID,
+            }),
+            ...(ADMIN_ACCOUNT_TYPE_ID === req.auth.account_type_id && {
+                withArchive: withArchive,
             }),
         });
 

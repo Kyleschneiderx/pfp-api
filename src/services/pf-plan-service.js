@@ -307,6 +307,92 @@ export default class PfPlanService {
         }
     }
 
+    _updatePfPlanDailies = async ({ pfPlan, dailies, isNew }) => {
+        if (!dailies) return;
+
+        let arrangement = 0;
+
+        let toRemoveDailiesIds = [];
+
+        let toRemoveDailyContentsIds = [];
+
+        const upcomingContentsIds = [];
+
+        const upcomingDailiesIds = [];
+
+        dailies.forEach((incomingDaily) => {
+            upcomingDailiesIds.push(Number(incomingDaily.daily_id));
+
+            incomingDaily.contents.forEach((incomingContent) => upcomingContentsIds.push(Number(incomingContent.content_id)));
+        });
+
+        const [pfPlanDailies, pfPlanDailyContents] = await Promise.all([
+            this.database.models.PfPlanDailies.findAll({ where: { pf_plan_id: pfPlan.id } }),
+            this.database.models.PfPlanDailyContents.findAll({ where: { pf_plan_id: pfPlan.id } }),
+        ]);
+
+        if (!isNew) {
+            toRemoveDailyContentsIds = pfPlanDailyContents
+                .filter((content) => !upcomingContentsIds.includes(content.id))
+                .map((content) => content.id);
+
+            toRemoveDailiesIds = pfPlanDailies.filter((daily) => !upcomingDailiesIds.includes(daily.id)).map((daily) => daily.id);
+        }
+
+        await this.database.transaction(async (transaction) => {
+            if (toRemoveDailyContentsIds.length) {
+                await this.database.models.PfPlanDailyContents.destroy({ where: { id: toRemoveDailyContentsIds } }, { transaction: transaction });
+            }
+
+            if (toRemoveDailiesIds.length) {
+                await this.database.models.PfPlanDailies.destroy({ where: { id: toRemoveDailiesIds } }, { transaction: transaction });
+            }
+
+            const updatePayload = dailies.map((daily) => ({
+                daily: {
+                    id: isNew ? null : daily.daily_id,
+                    pf_plan_id: pfPlan.id,
+                    day: daily.day,
+                    name: daily.name,
+                },
+                contents: daily.contents.map((content) => {
+                    arrangement += 1;
+
+                    return {
+                        id: isNew ? null : content.content_id,
+                        pf_plan_id: pfPlan.id,
+                        arrangement: arrangement,
+                        exercise_id: content.exercise_id,
+                        sets: content.sets,
+                        reps: content.reps,
+                        hold: content.hold,
+                        rest: content.rest,
+                        education_id: content.education_id,
+                    };
+                }),
+            }));
+
+            await Promise.all(
+                updatePayload.map(async (payload) => {
+                    const [updatedPfPlanDailies] = await this.database.models.PfPlanDailies.upsert(payload.daily, {
+                        transaction: transaction,
+                    });
+
+                    await Promise.all(
+                        payload.contents.map((content) =>
+                            this.database.models.PfPlanDailyContents.upsert(
+                                {
+                                    ...content,
+                                    pf_plan_daily_id: updatedPfPlanDailies.id,
+                                },
+                                { transaction: transaction },
+                            ),
+                        ),
+                    );
+                }),
+            );
+        });
+    };
     /**
      * Update pf plan
      *
@@ -334,9 +420,18 @@ export default class PfPlanService {
      * @returns {Promise<PfPlans>} PF plans model instance
      * @throws {InternalServerError} If failed to update pf plan
      */
+
     async updatePfPlan(data) {
         let storeResponse;
         try {
+            const pfPlan = await this.database.models.PfPlans.findOne({ where: { id: data.id } });
+
+            let versionControlledPfPlanId = null;
+
+            const oldStatus = pfPlan.status_id;
+
+            const oldPhoto = pfPlan.photo;
+
             if (data.photo) {
                 data.photo.data = await this.file.resizeImage(data.photo?.data, CONTENT_PHOTO_WIDTH, CONTENT_PHOTO_HEIGHT);
             }
@@ -346,12 +441,6 @@ export default class PfPlanService {
                 s3: { bucket: process.env.S3_BUCKET_NAME },
             });
 
-            const pfPlan = await this.database.models.PfPlans.findOne({ where: { id: data.id } });
-
-            const oldStatus = pfPlan.status_id;
-
-            const oldPhoto = pfPlan.photo;
-
             pfPlan.name = data.name;
 
             pfPlan.user_id = data.userId;
@@ -360,11 +449,17 @@ export default class PfPlanService {
 
             pfPlan.content = data.content;
 
-            pfPlan.photo = storeResponse?.path ? storeResponse?.path : undefined;
+            pfPlan.photo = storeResponse?.path ? storeResponse?.path : pfPlan.photo;
 
             pfPlan.status_id = data.statusId;
 
             pfPlan.is_custom = data.isCustom;
+
+            if (data.statusId === PUBLISHED_PF_PLAN_STATUS_ID && data.userId) {
+                versionControlledPfPlanId = pfPlan.id;
+                pfPlan.isNewRecord = true;
+                pfPlan.setDataValue('id', null);
+            }
 
             await pfPlan.save();
 
@@ -382,6 +477,7 @@ export default class PfPlanService {
             }
 
             if (storeResponse?.path !== undefined && oldPhoto) {
+                console.log('deleting photo');
                 await this.storage.delete(oldPhoto.replace(ASSET_URL, S3_OBJECT_URL), { s3: { bucket: process.env.S3_BUCKET_NAME } });
             }
 
@@ -389,89 +485,7 @@ export default class PfPlanService {
 
             delete pfPlan.dataValues.deleted_at;
 
-            if (data.dailies) {
-                let arrangement = 0;
-
-                const toRemoveDailiesIds = [];
-
-                const toRemoveDailyContentsIds = [];
-
-                const upcomingContentsIds = [];
-
-                const upcomingDailiesIds = [];
-
-                data.dailies.forEach((incomingDaily) => {
-                    upcomingDailiesIds.push(Number(incomingDaily.daily_id));
-
-                    incomingDaily.contents.forEach((incomingContent) => upcomingContentsIds.push(Number(incomingContent.content_id)));
-                });
-
-                const pfPlanDailies = await this.database.models.PfPlanDailies.findAll({ where: { pf_plan_id: data.id } });
-
-                const pfPlanDailyContents = await this.database.models.PfPlanDailyContents.findAll({ where: { pf_plan_id: data.id } });
-
-                pfPlanDailyContents.forEach((content) => {
-                    if (!upcomingContentsIds.includes(content.id)) {
-                        toRemoveDailyContentsIds.push(content.id);
-                    }
-                });
-
-                pfPlanDailies.forEach((daily) => {
-                    if (!upcomingDailiesIds.includes(daily.id)) {
-                        toRemoveDailiesIds.push(daily.id);
-                    }
-                });
-
-                await this.database.transaction(async (transaction) => {
-                    await this.database.models.PfPlanDailyContents.destroy({ where: { id: toRemoveDailyContentsIds } }, { transaction: transaction });
-
-                    await this.database.models.PfPlanDailies.destroy({ where: { id: toRemoveDailiesIds } }, { transaction: transaction });
-
-                    const updatePayload = data.dailies.map((daily) => ({
-                        daily: {
-                            id: daily.daily_id,
-                            pf_plan_id: pfPlan.id,
-                            day: daily.day,
-                            name: daily.name,
-                        },
-                        contents: daily.contents.map((content) => {
-                            arrangement += 1;
-
-                            return {
-                                id: content.content_id,
-                                pf_plan_id: pfPlan.id,
-                                arrangement: arrangement,
-                                exercise_id: content.exercise_id,
-                                sets: content.sets,
-                                reps: content.reps,
-                                hold: content.hold,
-                                rest: content.rest,
-                                education_id: content.education_id,
-                            };
-                        }),
-                    }));
-
-                    await Promise.all(
-                        updatePayload.map(async (payload) => {
-                            const [updatedPfPlanDailies] = await this.database.models.PfPlanDailies.upsert(payload.daily, {
-                                transaction: transaction,
-                            });
-
-                            await Promise.all(
-                                payload.contents.map((content) =>
-                                    this.database.models.PfPlanDailyContents.upsert(
-                                        {
-                                            ...content,
-                                            pf_plan_daily_id: updatedPfPlanDailies.id,
-                                        },
-                                        { transaction: transaction },
-                                    ),
-                                ),
-                            );
-                        }),
-                    );
-                });
-            }
+            await this._updatePfPlanDailies({ pfPlan, isNew: !!versionControlledPfPlanId, dailies: data.dailies });
 
             if (oldStatus === DRAFT_PF_PLAN_STATUS_ID && data.statusId === PUBLISHED_PF_PLAN_STATUS_ID && !pfPlan.is_custom && !pfPlan.user_id) {
                 this.notificationService.createNotification({
@@ -479,6 +493,12 @@ export default class PfPlanService {
                     descriptionId: NOTIFICATIONS.NEW_PF_PLAN,
                     reference: JSON.stringify({ id: String(pfPlan.id), name: pfPlan.name }),
                 });
+            }
+
+            if (versionControlledPfPlanId) {
+                this.database.models.PfPlans.destroy({ where: { id: versionControlledPfPlanId } });
+                this.database.models.PfPlanDailies.destroy({ where: { pf_plan_id: versionControlledPfPlanId } });
+                this.database.models.PfPlanDailyContents.destroy({ where: { pf_plan_id: versionControlledPfPlanId } });
             }
 
             return pfPlan;
@@ -498,6 +518,7 @@ export default class PfPlanService {
      * @param {number=} filter.authenticatedUser Authenticated user
      * @param {string=} filter.id Pf plan id
      * @param {string=} filter.name Pf plan name
+     * @param {number=} filter.userId User id
      * @param {string=} filter.statusId PF plan status id
      * @param {object=} filter.favorite
      * @param {number} filter.favorite.userId User account id
@@ -505,6 +526,7 @@ export default class PfPlanService {
      * @example [ [ {field}:{order} ] ]
      * @param {number=} filter.page Page for list to navigate
      * @param {number=} filter.pageItems Number of items return per page
+     * @param {boolean=} filter.withArchive Include soft deleted record (Internal Only)
      * @returns {Promise<{
      * data: PfPlans[],
      * page: number,
@@ -515,6 +537,7 @@ export default class PfPlanService {
      * @throws {NotFoundError} If no records found
      */
     async getPfPlans(filter) {
+        console.log(filter);
         const options = {
             nest: true,
             subQuery: false,
@@ -526,7 +549,7 @@ export default class PfPlanService {
                         ? [[Sequelize.fn('COALESCE', Sequelize.col('user_pf_plan.user_id'), null, 0), 'is_selected']]
                         : []),
                 ],
-                exclude: ['deleted_at', 'status_id', 'content'],
+                exclude: ['status_id', 'content'],
             },
             where: {
                 ...(filter.id && { id: filter.id }),
@@ -539,10 +562,11 @@ export default class PfPlanService {
                           },
                       }
                     : {
-                          user_id: null,
+                          user_id: filter.userId ? filter.userId : null,
                       }),
                 ...(filter.name && { name: { [Sequelize.Op.like]: `%${filter.name}%` } }),
             },
+            paranoid: !filter.withArchive ?? true,
         };
 
         let count;
@@ -625,6 +649,10 @@ export default class PfPlanService {
                 row.dataValues.is_selected = Boolean(row.dataValues.is_selected);
             }
 
+            row.setDataValue('is_archived', !!row.deleted_at);
+
+            delete row.dataValues.deleted_at;
+
             return row;
         });
 
@@ -642,6 +670,7 @@ export default class PfPlanService {
      * @param {number} id PF plan id
      * @param {object} filter
      * @param {number=} filter.statusId Workout status id
+     * @param {boolean=} filter.withArchive Workout status id
      * @param {object=} filter.authenticatedUser Authenticated user
      * @returns {Promise<PfPlans>} PfPlans instance
      * @throws {InternalServerError} If failed to get PF plan details
@@ -660,7 +689,7 @@ export default class PfPlanService {
                               ]
                             : []),
                     ],
-                    exclude: ['deleted_at', 'status_id'],
+                    exclude: ['status_id'],
                 },
                 include: [
                     {
@@ -719,6 +748,7 @@ export default class PfPlanService {
                     id: id,
                     ...(filter?.statusId && { status_id: filter?.statusId }),
                 },
+                paranoid: !filter.withArchive ?? true,
             });
 
             pfPlan.photo = this.helper.generateAssetUrl(pfPlan.photo);
@@ -783,6 +813,10 @@ export default class PfPlanService {
                     return pfPlanDaily;
                 });
             }
+
+            pfPlan.setDataValue('is_archived', !!pfPlan.deleted_at);
+
+            delete pfPlan.dataValues.deleted_at;
 
             return pfPlan;
         } catch (error) {
@@ -928,6 +962,23 @@ export default class PfPlanService {
     async isPfPlanExistById(id) {
         try {
             return Boolean(await this.database.models.PfPlans.count({ where: { id: id } }));
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to check pf plan', error);
+        }
+    }
+
+    /**
+     * Check if pf plan exist using id including archived
+     *
+     * @param {number} id PF plan id
+     * @returns {Promise<boolean>}
+     * @throws {InternalServerError} If failed to check pf plan by id
+     */
+    async isPfPlanExistByIdWithArchive(id) {
+        try {
+            return Boolean(await this.database.models.PfPlans.count({ where: { id: id }, paranoid: false }));
         } catch (error) {
             this.logger.error(error.message, error);
 
@@ -1694,5 +1745,69 @@ export default class PfPlanService {
         pfPlan.photo = this.helper.generateAssetUrl(pfPlan?.photo);
 
         return pfPlan;
+    }
+
+    /**
+     * Get list of user's pf plans versions
+     *
+     * @param {object} filter
+     * @param {number} filter.userId User id
+     * @param {Array=} filter.sort Field and order to be use for sorting
+     * @example [ [ {field}:{order} ] ]
+     * @param {number=} filter.page Page for list to navigate
+     * @param {number=} filter.pageItems Number of items return per page
+     * @returns {Promise<{
+     * data: PfPlans[],
+     * page: number,
+     * page_items: number,
+     * max_page: number
+     * }>} Pf Plans isntance and pagination details
+     * @throws {InternalServerError} If failed to get pf plans
+     * @throws {NotFoundError} If no records found
+     */
+    async getUserPfPlanVersions(filter) {
+        const options = {
+            nest: true,
+            subQuery: false,
+            limit: filter.pageItems,
+            offset: filter.page * filter.pageItems - filter.pageItems,
+            attributes: {
+                exclude: ['deleted_at', 'status_id', 'content'],
+            },
+            where: {
+                user_id: filter.userId,
+                deleted_at: {
+                    [Sequelize.Op.not]: null,
+                },
+            },
+            paranoid: false,
+            order: [['id', 'DESC']],
+        };
+
+        let count;
+        let rows;
+
+        try {
+            ({ count, rows } = await this.database.models.PfPlans.findAndCountAll(options));
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get PF plans', error);
+        }
+
+        if (!rows.length) throw new exceptions.NotFound('No records found.');
+
+        rows = rows.map((row) => {
+            row.photo = this.helper.generateAssetUrl(row.photo);
+
+            return row;
+        });
+
+        return {
+            data: rows,
+            page: filter.page,
+            page_items: filter.pageItems,
+            max_page: Math.ceil(count / filter.pageItems),
+        };
     }
 }

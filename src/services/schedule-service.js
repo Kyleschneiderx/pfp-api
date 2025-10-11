@@ -1,4 +1,3 @@
-import { Sequelize } from 'sequelize';
 import * as exceptions from '../exceptions/index.js';
 
 export default class ScheduleService {
