@@ -19,10 +19,22 @@ export default ({ pfPlanService, field = 'id', isRequired = true, isBody = false
                 return true;
             }
 
-            const isPfPlanExist =
-                req.auth.account_type_id === ADMIN_ACCOUNT_TYPE_ID
-                    ? await pfPlanService.isPfPlanExistById(value)
-                    : await pfPlanService.isPublishedPfPlanExistById(value);
+            let withArchive = false;
+
+            try {
+                withArchive = JSON.parse(req.query.with_archive);
+            } catch (e) {
+                /** empty */
+            }
+
+            let isPfPlanExist = null;
+
+            if (req.auth.account_type_id === ADMIN_ACCOUNT_TYPE_ID) {
+                isPfPlanExist =
+                    !isBody && withArchive ? await pfPlanService.isPfPlanExistByIdWithArchive(value) : await pfPlanService.isPfPlanExistById(value);
+            } else {
+                isPfPlanExist = await pfPlanService.isPublishedPfPlanExistById(value);
+            }
 
             if (!isPfPlanExist) {
                 throw new Error('PF Plan does not exist.');
