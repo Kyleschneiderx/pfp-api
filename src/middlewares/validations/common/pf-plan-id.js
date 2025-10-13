@@ -4,10 +4,11 @@ import { ADMIN_ACCOUNT_TYPE_ID } from '../../../constants/index.js';
 const verifyPfPlanExist = async (pfPlanService, pfPlanId, isAdmin, withArchive) => {
     let isExist = false;
     if (isAdmin) {
-        isExist = !withArchive ? await pfPlanService.isPfPlanExistByIdWithArchive(pfPlanId) : await pfPlanService.isPfPlanExistById(pfPlanId);
+        isExist = withArchive ? await pfPlanService.isPfPlanExistByIdWithArchive(pfPlanId) : await pfPlanService.isPfPlanExistById(pfPlanId);
+    } else {
+        isExist = await pfPlanService.isPublishedPfPlanExistById(pfPlanId);
     }
 
-    isExist = await pfPlanService.isPublishedPfPlanExistById(pfPlanId);
     if (!isExist) {
         throw new Error('PF Plan does not exist.');
     }
