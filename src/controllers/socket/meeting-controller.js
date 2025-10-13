@@ -60,7 +60,7 @@ export default class MeetingController extends BaseController {
         try {
             const { roomId } = data;
 
-            const room = this._validateRoom(socket, roomId);
+            const room = await this._validateRoom(socket, roomId);
 
             socket.join(room.slug);
 
@@ -80,7 +80,7 @@ export default class MeetingController extends BaseController {
 
             const { roomId, sdp } = data;
 
-            const room = this._validateRoom(socket, roomId);
+            const room = await this._validateRoom(socket, roomId);
 
             const profile = await this.userService.getUserProfile(auth.user_id);
 
@@ -105,7 +105,7 @@ export default class MeetingController extends BaseController {
 
             const { roomId, sdp } = data;
 
-            const room = this._validateRoom(socket, roomId);
+            const room = await this._validateRoom(socket, roomId);
 
             const profile = await this.userService.getUserProfile(auth.user_id);
 
