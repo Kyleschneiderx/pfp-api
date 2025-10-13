@@ -476,7 +476,6 @@ export default class PfPlanService {
             }
 
             if (storeResponse?.path !== undefined && oldPhoto) {
-                console.log('deleting photo');
                 await this.storage.delete(oldPhoto.replace(ASSET_URL, S3_OBJECT_URL), { s3: { bucket: process.env.S3_BUCKET_NAME } });
             }
 
@@ -536,7 +535,6 @@ export default class PfPlanService {
      * @throws {NotFoundError} If no records found
      */
     async getPfPlans(filter) {
-        console.log(filter);
         const options = {
             nest: true,
             subQuery: false,
@@ -681,12 +679,8 @@ export default class PfPlanService {
                 subQuery: false,
                 attributes: {
                     include: [
-                        ...(filter?.authenticatedUser?.account_type_id !== ADMIN_ACCOUNT_TYPE_ID
-                            ? [
-                                  [Sequelize.fn('COALESCE', Sequelize.col('is_favorite'), null, 0), 'is_favorite'],
-                                  [Sequelize.fn('COALESCE', Sequelize.col('user_pf_plan.user_id'), null, 0), 'is_selected'],
-                              ]
-                            : []),
+                        [Sequelize.cast(Sequelize.fn('COALESCE', Sequelize.col('is_favorite'), null, 0), 'UNSIGNED'), 'is_favorite'],
+                        [Sequelize.cast(Sequelize.fn('COALESCE', Sequelize.col('user_pf_plan.user_id'), null, 0), 'UNSIGNED'), 'is_selected'],
                     ],
                     exclude: ['status_id'],
                 },
@@ -752,13 +746,9 @@ export default class PfPlanService {
 
             pfPlan.photo = this.helper.generateAssetUrl(pfPlan.photo);
 
-            if (pfPlan.dataValues.is_favorite !== undefined) {
-                pfPlan.dataValues.is_favorite = Boolean(pfPlan.dataValues.is_favorite);
-            }
+            pfPlan.dataValues.is_favorite = Boolean(pfPlan.dataValues.is_favorite);
 
-            if (pfPlan.dataValues.is_selected !== undefined) {
-                pfPlan.dataValues.is_selected = Boolean(pfPlan.dataValues.is_selected);
-            }
+            pfPlan.dataValues.is_selected = Boolean(pfPlan.dataValues.is_selected);
 
             const userPfPlanProgress = pfPlan.user_pf_plan_progress?.[0];
 
