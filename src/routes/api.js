@@ -79,47 +79,6 @@ export default ({
 
     const verifyPremiumUser = middlewares.verifyPremiumUser({ userService });
 
-    router.get('/chatbot', async (req, res) => {
-        const messages = await chatAiService.getDemoConversation();
-
-        return res.json({ messages: messages });
-    });
-
-    router.post('/chatbot', async (req, res) => {
-        const response = await chatAiService.postMessageToAiCoach({
-            userId: 3,
-            message: req.body.message,
-        });
-
-        return res.json({ message: response.message });
-    });
-
-    router.delete('/chatbot', async (req, res) => {
-        await chatAiService.resetDemoConversation();
-
-        return res.status(204).send();
-    });
-
-    router.get('/chatbot/settings', async (req, res) => {
-        const prompt = await chatAiService.getAiCoachPrompt();
-
-        return res.json({
-            prompt: prompt.value,
-        });
-    });
-
-    router.put('/chatbot/settings', async (req, res) => {
-        await chatAiService.updateAiCoachPrompt(req.body.prompt);
-
-        return res.json({ message: 'Settings updated.' });
-    });
-
-    router.post('/v1/custom/upload', async (req, res) => {
-        res.json({
-            body: req.body,
-        });
-    });
-
     router.use('/assets', routeAsset({ helper: helper }));
 
     router.use('/email-assets', express.static(path.join(__dirname, 'templates/assets')));
