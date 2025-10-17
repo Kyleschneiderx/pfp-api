@@ -45,8 +45,6 @@ export default class NotificationService {
                           })
                         : { description: notification.description, title: notification.title };
 
-                    console.log(notificationDescription);
-
                     if (notification.reference) {
                         notification.reference = JSON.parse(notification.reference);
 
