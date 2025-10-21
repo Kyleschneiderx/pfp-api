@@ -6,7 +6,7 @@ import * as exceptions from '../exceptions/index.js';
 import { CANCELED_STATUS_ID, COMPLETE_STATUS_ID, INCOMPLETE_STATUS_ID, MEETING_AUDIO_PATH, UPCOMING_STATUS_ID } from '../constants/index.js';
 
 export default class MeetingService {
-    constructor({ logger, database, helper, keyManager, twilio, awsStorage, openai, stripe, openAiChat }) {
+    constructor({ logger, database, helper, keyManager, twilio, awsStorage, openai, stripe, openAiChat, queryBuilder }) {
         this.database = database;
         this.logger = logger;
         this.helper = helper;
@@ -16,6 +16,7 @@ export default class MeetingService {
         this.openai = openai;
         this.stripe = stripe;
         this.openAiChat = openAiChat;
+        this.queryBuilder = queryBuilder;
     }
 
     async _transcribeProviderAudio(files, transcription) {
@@ -797,6 +798,46 @@ export default class MeetingService {
             this.logger.error(error.message, error);
 
             throw error;
+        }
+    }
+
+    async getDailyMeetingReminder() {
+        try {
+            const dateNow = new Date();
+            const dayBefore = dateFns.addDays(dateNow, 1);
+            const list = await this.database.models.Meetings.findAll({
+                order: [['id', 'ASC']],
+                where: {
+                    status_id: UPCOMING_STATUS_ID,
+                    starts_at: dayBefore.toISOString(),
+                },
+            });
+
+            return list;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get meetings for reminder', error);
+        }
+    }
+
+    async getIncomingMeetingReminder() {
+        try {
+            const dateNow = new Date();
+            const tenMinutesBefore = dateFns.addMinutes(dateNow, 10);
+            const list = await this.database.models.Meetings.findAll({
+                order: [['id', 'ASC']],
+                where: {
+                    status_id: UPCOMING_STATUS_ID,
+                    starts_at: tenMinutesBefore.toISOString(),
+                },
+            });
+
+            return list;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get meetings for reminder', error);
         }
     }
 }

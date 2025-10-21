@@ -23,19 +23,7 @@ global.__dirname = path.dirname(fileURLToPath(import.meta.url));
     socket({ server, container });
 
     server.listen(process.env.APP_PORT, () => {
-        container.scheduler.run(
-            tasks({
-                logger: container.logger,
-                userService: container.userService,
-                pfPlanService: container.pfPlanService,
-                notificationService: container.notificationService,
-                miscellaneousService: container.miscellaneousService,
-                database: container.database,
-                storage: container.storage,
-                file: container.file,
-                keyManager: container.keyManager,
-            }),
-        );
+        container.scheduler.run(tasks(container));
 
         container.logger.info(`App is running at: ${process.env.APP_URL}`);
     });
