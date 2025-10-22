@@ -20,7 +20,6 @@ export default class UserController {
         notificationService,
         emailService,
         loggerService,
-        streakService,
         chatAiService,
         chatService,
         scheduleService,
@@ -33,7 +32,6 @@ export default class UserController {
         this.notificationService = notificationService;
         this.emailService = emailService;
         this.loggerService = loggerService;
-        this.streakService = streakService;
         this.chatAiService = chatAiService;
         this.chatService = chatService;
         this.scheduleService = scheduleService;
@@ -77,31 +75,6 @@ export default class UserController {
                 name: user.dataValues.user_profile.name,
             },
         });
-
-        return res.status(201).json({
-            user: user,
-            token: token,
-        });
-    }
-
-    async handleCreateGuestRoute(req, res) {
-        const user = await this.userService.createGuestAccount({
-            name: req.body.name,
-            deviceId: req.body.device_id,
-            contactNumber: req.body.contact_number,
-            birthdate: req.body.birthdate,
-            photo: req.files?.photo,
-        });
-
-        if (req.body.device_token !== undefined) {
-            await this.notificationService.addUserDeviceToken(user.id, req.body.device_token);
-        }
-
-        const token = this.authService.generateSession(user);
-
-        await this.userService.updateUserLastLogin(user.id);
-
-        this.loggerService.logSystemAudit(user.id, SYSTEM_AUDITS.REGISTER);
 
         return res.status(201).json({
             user: user,
@@ -158,6 +131,7 @@ export default class UserController {
             email: req.query.email,
             userId: req.query.id,
             name: req.query.name,
+            search: req.query.search,
             statusId: req.query.status_id,
             sort: req.query.sort,
             page: req.query.page ?? REPORT_DEFAULT_PAGE,
@@ -332,7 +306,7 @@ export default class UserController {
             userId: req.auth.user_id,
         });
 
-        const verificationCode = await this.verificationService.sendOtp(req.body.email ?? user.email);
+        const verificationCode = await this.verificationService.sendOtp(user.email);
 
         return res.status(200).json({
             msg: 'Successfully sent OTP to your email. Check your OTP to proceed with your action.',
@@ -341,17 +315,11 @@ export default class UserController {
     }
 
     async handleVerifyOtp(req, res) {
-        await this.verificationService.verifyAccount(req.auth.user_id, req.body.email);
+        await this.userService.updateUserVerifiedTime(req.auth.user_id);
 
         const user = await this.userService.getUserDetails(req.auth.user_id);
 
         return res.json(user);
-    }
-
-    async handleGetUserStreakRoute(req, res) {
-        const streak = await this.streakService.getUserStreak(req.auth.user_id);
-
-        return res.json(streak);
     }
 
     async handleCreatePersonalizedPfPlan(req, res) {

@@ -11,10 +11,10 @@ export default (sequelize, DataTypes) => {
                 type: DataTypes.STRING(50),
             },
             name: {
-                type: DataTypes,
+                type: DataTypes.STRING,
             },
             description: {
-                type: DataTypes,
+                type: DataTypes.STRING,
             },
         },
         {

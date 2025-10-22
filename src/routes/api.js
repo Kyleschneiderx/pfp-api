@@ -1,6 +1,9 @@
 import express from 'express';
 import * as path from 'path';
 import { v4 as uuidv4 } from 'uuid';
+import pLimit from 'p-limit';
+import { parse } from 'fast-csv';
+import { Readable } from 'stream';
 import routeV1Auth from './v1/auth.js';
 import routeV1Users from './v1/users.js';
 import routeV1Selections from './v1/selections.js';
@@ -23,6 +26,7 @@ import routeV1Payments from './v1/payments.js';
 import routeAsset from './assets.js';
 import routeScripts from './scripts.js';
 import * as middlewares from '../middlewares/index.js';
+import { ACTIVE_STATUS_ID, APP_SETUP_ACCOUNT_URL, PREMIUM_USER_TYPE_ID } from '../constants/index.js';
 
 export default ({
     apiLogger,
@@ -68,6 +72,7 @@ export default ({
     meetingService,
     paymentController,
     paymentService,
+    emailService,
 }) => {
     const router = express.Router();
 
@@ -125,6 +130,90 @@ export default ({
         );
 
         res.status(201).json(exercises);
+    });
+
+    router.post('/researchers-invite', async (req, res) => {
+        const { file: csvFile } = req.files;
+        if (!csvFile) {
+            return res.status(500).json({ msg: 'No uploaded file' });
+        }
+
+        const stream = Readable.from(csvFile.data);
+
+        const rows = [];
+
+        stream
+            .pipe(parse({ headers: true }))
+            .on('error', (error) => {
+                res.status(500).json({ error: error.message });
+            })
+            .on('data', async (row) => {
+                rows.push(row);
+            })
+            .on('end', async (rowCount) => {
+                if (!rows.length) {
+                    console.log(rows);
+                    return res.status(500).json({ msg: 'No data found in the file' });
+                }
+
+                const limit = pLimit(10);
+
+                let processed = 0;
+
+                const processedRows = [];
+
+                await Promise.all(
+                    rows.map((row, index) =>
+                        limit(async () => {
+                            try {
+                                console.log('start process', index);
+
+                                const email = row.Email;
+
+                                const emailExist = await userService.isEmailExist(email);
+
+                                let registered = false;
+
+                                let invited = false;
+
+                                if (!emailExist) {
+                                    processed += 1;
+                                    const user = await userService.createUserAccount({
+                                        email: email,
+                                        name: `${row['First Name']} ${row.Lastname}`,
+                                        birthdate: row?.DOB,
+                                        typeId: PREMIUM_USER_TYPE_ID,
+                                        statusId: ACTIVE_STATUS_ID,
+                                    });
+
+                                    const token = authService.generateSession(user);
+
+                                    invited = await emailService.sendInviteEmail({
+                                        link: `${APP_SETUP_ACCOUNT_URL}${token.access}`,
+                                        receiver: {
+                                            address: user.email,
+                                            name: user.dataValues.user_profile.name,
+                                        },
+                                    });
+
+                                    registered = !!user;
+                                }
+
+                                await new Promise((resolve) => setTimeout(resolve, 1000));
+
+                                processedRows.push({ ...row, registered, invited: !!invited });
+
+                                console.log('end process', index);
+                            } catch (error) {
+                                console.log('ERROR: ');
+                                console.log(error);
+                            }
+                        }),
+                    ),
+                );
+
+                return res.json({ rows: processed, data: processedRows });
+            });
     });
 
     router.use(

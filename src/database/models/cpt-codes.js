@@ -9,12 +9,13 @@ export default (sequelize, DataTypes) => {
             },
             code: {
                 type: DataTypes.STRING(50),
+                unique: true,
             },
             name: {
-                type: DataTypes,
+                type: DataTypes.STRING,
             },
             description: {
-                type: DataTypes,
+                type: DataTypes.STRING,
             },
             is_timed: {
                 type: DataTypes.BOOLEAN,

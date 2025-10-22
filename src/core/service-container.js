@@ -5,8 +5,8 @@ import appleAppStore, { appleAppStoreServerLib } from '../common/apple-app-store
 import googleAuthClient, { googleApis } from '../common/googleapis/index.js';
 import s3Client, { s3, s3PreSigner } from '../common/aws-s3/index.js';
 import revenuecat from '../common/revenuecat/index.js';
-import { openAiChat } from '../common/open-router/index.js';
 import facebookPixel from '../common/facebook-business/index.js';
+import { openAiChat } from '../common/open-router/index.js';
 import * as controllers from '../controllers/index.js';
 import * as services from '../services/index.js';
 import * as utils from '../utils/index.js';
@@ -64,6 +64,7 @@ export default async () => {
         stripe: stripe,
         awsStorage: awsStorage,
         openai: openai,
+        queryBuilder: utils.QueryBuilder,
     };
 
     Object.assign(serviceContainer, {
@@ -81,11 +82,6 @@ export default async () => {
             database: serviceContainer.database,
             helper: serviceContainer.helper,
             pushNotification: serviceContainer.pushNotification,
-        }),
-        streakService: new services.StreakService({
-            logger: serviceContainer.logger,
-            helper: serviceContainer.helper,
-            database: serviceContainer.database,
         }),
         chatAiService: new services.ChatAiService({
             logger: serviceContainer.logger,
@@ -159,7 +155,6 @@ export default async () => {
             helper: serviceContainer.helper,
             storage: serviceContainer.storage,
             notificationService: serviceContainer.notificationService,
-            streakService: serviceContainer.streakService,
             file: serviceContainer.file,
         }),
         educationService: new services.EducationService({
@@ -200,6 +195,7 @@ export default async () => {
             openai: serviceContainer.openai,
             stripe: serviceContainer.stripe,
             openAiChat: serviceContainer.openAiChat,
+            queryBuilder: serviceContainer.queryBuilder,
         }),
         paymentService: new services.PaymentService({
             logger: serviceContainer.logger,
