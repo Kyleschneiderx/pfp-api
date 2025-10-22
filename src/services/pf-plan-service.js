@@ -1355,13 +1355,13 @@ export default class PfPlanService {
 
             userPfPlanProgress.dataValues.is_skip = data.isSkip;
 
-            if (userPfPlanFulfilled.length) {
-                this.streakService.createStreak({
-                    userId: data.userId,
-                    isPfPlanDay: true,
-                    streakDate: new dateFnsUtc.UTCDate(),
-                });
-            }
+            // if (userPfPlanFulfilled.length) {
+            //     this.streakService.createStreak({
+            //         userId: data.userId,
+            //         isPfPlanDay: true,
+            //         streakDate: new dateFnsUtc.UTCDate(),
+            //     });
+            // }
 
             return userPfPlanProgress;
         } catch (error) {
