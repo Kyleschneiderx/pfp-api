@@ -64,7 +64,6 @@ export default async () => {
         stripe: stripe,
         awsStorage: awsStorage,
         openai: openai,
-        queryBuilder: utils.QueryBuilder,
     };
 
     Object.assign(serviceContainer, {
@@ -195,7 +194,6 @@ export default async () => {
             openai: serviceContainer.openai,
             stripe: serviceContainer.stripe,
             openAiChat: serviceContainer.openAiChat,
-            queryBuilder: serviceContainer.queryBuilder,
         }),
         paymentService: new services.PaymentService({
             logger: serviceContainer.logger,
