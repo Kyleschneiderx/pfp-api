@@ -27,7 +27,7 @@ export default ({
         userController.handleUserSignupRoute.bind(userController),
     );
 
-    router.post('/guest', validateInput(validations.signupGuestValidation({ file })), userController.handleCreateGuestRoute.bind(userController));
+    // router.post('/guest', validateInput(validations.signupGuestValidation({ file })), userController.handleCreateGuestRoute.bind(userController));
 
     router.get('/summary', [verifyAdmin], userController.handleGetUserSummaryRoute.bind(userController));
 
@@ -113,11 +113,11 @@ export default ({
         userController.handleGetUserSurveyRoute.bind(userController),
     );
 
-    router.get(
-        '/:user_id/streak',
-        [validateInput([commonValidations.userAccessUserIdValidation({ userService })]), verifyUser],
-        userController.handleGetUserStreakRoute.bind(userController),
-    );
+    // router.get(
+    //     '/:user_id/streak',
+    //     [validateInput([commonValidations.userAccessUserIdValidation({ userService })]), verifyUser],
+    //     userController.handleGetUserStreakRoute.bind(userController),
+    // );
 
     router.use(verifyPremiumUser);
 
