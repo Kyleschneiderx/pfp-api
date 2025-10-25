@@ -4,6 +4,16 @@ import * as commonValidation from '../common/index.js';
 export default ({ userService, file, authService }) => [
     ...commonValidation.createUserValidation({ userService: userService, file: file }),
     ...commonValidation.passwordValidation({ isSignup: true }),
+    body('inviter_id')
+        .optional()
+        .isNumeric()
+        .withMessage('Inviter ID should be numeric')
+        .custom(async (value, { req }) => {
+            const isExists = await userService.isUserExistByUserId(value);
+            if (!isExists) {
+                throw new Error('Inviter account does not exist.');
+            }
+        }),
     body('google_token')
         .trim()
         .if(body('google_token').exists({ values: 'falsy' }))

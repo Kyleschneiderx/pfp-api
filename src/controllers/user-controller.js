@@ -23,6 +23,7 @@ export default class UserController {
         chatAiService,
         chatService,
         scheduleService,
+        inviteService,
     }) {
         this.userService = userService;
         this.verificationService = verificationService;
@@ -35,6 +36,7 @@ export default class UserController {
         this.chatAiService = chatAiService;
         this.chatService = chatService;
         this.scheduleService = scheduleService;
+        this.inviteService = inviteService;
     }
 
     async handleUserSignupRoute(req, res) {
@@ -48,6 +50,7 @@ export default class UserController {
             appleId: req.body.apple_id,
             photo: req.files?.photo,
             statusId: ACTIVE_STATUS_ID,
+            inviterId: req.body.inviter_id,
             verified_at: null,
         };
 
@@ -56,6 +59,8 @@ export default class UserController {
         }
 
         const user = await this.userService.createUserAccount(createUserPayload);
+
+        await this.inviteService.createDiscoveryCall(req.body.inviter_id, user.id);
 
         this.chatService.createInitialProviderConversation({ userId: user.id });
 
@@ -388,5 +393,17 @@ export default class UserController {
         const user = await this.userService.linkStripe(req.params.user_id, req.body.stripe_id);
 
         return res.json(user);
+    }
+
+    async handleGetUserDiscoveryCallRoute(req, res) {
+        const discoveryCall = await this.inviteService.getUserDiscoveryCall(req.params.user_id);
+
+        return res.json(discoveryCall);
+    }
+
+    async handleGetUserVisitDiscountRoute(req, res) {
+        const visitDiscount = await this.inviteService.getUserVisitDiscount(req.params.user_id);
+
+        return res.json(visitDiscount);
     }
 }

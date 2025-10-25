@@ -3,7 +3,14 @@ import { v7 as uuid } from 'uuid';
 import { Visibility } from '@flystorage/file-storage';
 import * as dateFns from 'date-fns';
 import * as exceptions from '../exceptions/index.js';
-import { CANCELED_STATUS_ID, COMPLETE_STATUS_ID, INCOMPLETE_STATUS_ID, MEETING_AUDIO_PATH, UPCOMING_STATUS_ID } from '../constants/index.js';
+import {
+    CANCELED_STATUS_ID,
+    COMPLETE_STATUS_ID,
+    INCOMPLETE_STATUS_ID,
+    INVITE_CREDIT_TYPE,
+    MEETING_AUDIO_PATH,
+    UPCOMING_STATUS_ID,
+} from '../constants/index.js';
 
 export default class MeetingService {
     constructor({ logger, database, helper, keyManager, twilio, awsStorage, openai, stripe, openAiChat, queryBuilder }) {
@@ -69,6 +76,7 @@ export default class MeetingService {
             const decryptedAudio = this.keyManager.decrypt(audioFileEncryptKey.key, audio.buffer, audio?.encryptMeta.iv, audio?.encryptMeta.tag);
 
             const virtualFile = new File([Buffer.from(decryptedAudio, 'hex')], 'audio.wav', { type: 'audio/wav' });
+
             // eslint-disable-next-line no-await-in-loop
             const transcribed = await this.openai.audio.transcriptions.create({
                 file: virtualFile,
@@ -152,10 +160,31 @@ export default class MeetingService {
      */
     async createMeeting(data) {
         try {
-            const schedule = await this.database.models.Schedules.findOne({
-                attributes: { exclude: ['deleted_at'] },
-                where: { id: data.scheduleId },
-            });
+            const [schedule, user, discoveryCall, visitDiscount, stripeSettings] = await Promise.all([
+                this.database.models.Schedules.findOne({
+                    attributes: { exclude: ['deleted_at'] },
+                    where: { id: data.scheduleId },
+                }),
+                this.database.models.Users.scope(['withProfile']).findOne({ where: { id: data.userId } }),
+                this.database.models.UserInviteCredits.findOne({
+                    where: { user_id: data.userId, type: INVITE_CREDIT_TYPE.DISCOVERY_CALL, claimed_at: null },
+                }),
+                this.database.models.UserInviteCredits.findOne({
+                    where: { user_id: data.userId, type: INVITE_CREDIT_TYPE.DISCOUNT, claimed_at: null },
+                    order: [['id', 'ASC']],
+                }),
+                this.database.models.StripeSettings.findAll(),
+            ]);
+
+            if (!user.stripe_id) {
+                const customer = await this.stripe.customers.create({
+                    email: user.email,
+                    name: user.user_profile.name,
+                });
+
+                user.stripe_id = customer.id;
+                await user.save();
+            }
 
             const price = await this.stripe.prices.retrieve(data.stripePriceId);
 
@@ -163,6 +192,9 @@ export default class MeetingService {
 
             const hasConflictSlot = await this.database.models.Meetings.count({
                 where: {
+                    status_id: {
+                        [Sequelize.Op.ne]: CANCELED_STATUS_ID,
+                    },
                     [Sequelize.Op.or]: {
                         starts_at: {
                             [Sequelize.Op.gte]: data.startsAt,
@@ -179,6 +211,12 @@ export default class MeetingService {
                 throw new exceptions.Conflict('Time slot already booked. Try to look for another available slot.');
             }
 
+            if (price.lookup_key === 'free_discovery_call' && !discoveryCall) {
+                throw new exceptions.Conflict('You dont have enough discovery call.');
+            }
+
+            const settings = this.helper.arrayToObject(stripeSettings, 'key', 'value');
+
             const meeting = await this.database.models.Meetings.create({
                 user_id: data.userId,
                 schedule_id: schedule.id,
@@ -187,9 +225,23 @@ export default class MeetingService {
                 timezone: schedule.timezone,
                 status_id: UPCOMING_STATUS_ID,
                 stripe_price_id: data.stripePriceId,
+                stripe_coupon_id: !discoveryCall && visitDiscount ? settings.discount_coupon_id : null,
+                benefit_id: discoveryCall?.id ?? visitDiscount?.id,
                 starts_at: data.startsAt,
                 ends_at: dateFns.addMinutes(data.startsAt, duration),
             });
+
+            if (discoveryCall) {
+                discoveryCall.claimer_id = data.userId;
+                discoveryCall.claimed_at = new Date().toISOString();
+                await discoveryCall.save();
+            }
+
+            if (!discoveryCall && visitDiscount) {
+                visitDiscount.claimer_id = data.userId;
+                visitDiscount.claimed_at = new Date().toISOString();
+                await visitDiscount.save();
+            }
 
             meeting.setDataValue('schedule', schedule);
 
@@ -472,11 +524,19 @@ export default class MeetingService {
      */
     async cancelMeeting(id) {
         try {
-            const meeting = await this.database.models.Meetings.findOne({ where: { id: id } });
+            const meeting = await this.database.models.Meetings.scope(['withBenefit']).findOne({ where: { id: id } });
 
             meeting.canceled_at = new Date();
 
             meeting.status_id = CANCELED_STATUS_ID;
+
+            if (meeting.benefit) {
+                meeting.benefit.claimer_id = null;
+
+                meeting.benefit.claimed_at = null;
+
+                await meeting.benefit.save();
+            }
 
             await meeting.save();
 
@@ -544,12 +604,17 @@ export default class MeetingService {
      */
     async completeMeeting(data) {
         try {
-            const meeting = await this.database.models.Meetings.findOne({ where: { id: data.id } });
+            const meeting = await this.database.models.Meetings.scope(['withBenefit']).findOne({ where: { id: data.id } });
 
             const [user, price] = await Promise.all([
                 this.database.models.Users.findOne({ where: { id: meeting.user_id } }),
                 this.stripe.prices.retrieve(meeting.stripe_price_id),
             ]);
+
+            let coupon = null;
+            if (meeting?.stripe_coupon_id) {
+                coupon = await this.stripe.coupons.retrieve(meeting?.stripe_coupon_id);
+            }
 
             const activeKey = this.keyManager.getActiveKey();
 
@@ -573,15 +638,17 @@ export default class MeetingService {
 
             meeting.encrypt_meta = encryptMeta;
 
-            await this.stripe.paymentIntents.create({
-                customer: user.stripe_id,
-                payment_method: user.default_card_id,
-                description: 'Pelvic Floor Pro Telehealth Visit Payment',
-                confirm: true,
-                off_session: true,
-                amount: price.unit_amount,
-                currency: price.currency,
-            });
+            if (meeting?.benefit?.type !== INVITE_CREDIT_TYPE.DISCOVERY_CALL) {
+                await this.stripe.paymentIntents.create({
+                    customer: user.stripe_id,
+                    payment_method: user.default_card_id,
+                    description: 'Pelvic Floor Pro Telehealth Visit Payment',
+                    confirm: true,
+                    off_session: true,
+                    amount: coupon ? price.unit_amount * (coupon.percent_off / 100) : price.unit_amount,
+                    currency: price.currency,
+                });
+            }
 
             await meeting.save();
 
@@ -702,9 +769,9 @@ export default class MeetingService {
 
             const patientDirectoryExist = await this.awsStorage.directoryExists(`${MEETING_AUDIO_PATH}/${meeting.slug}/patient`);
 
-            if (!providerDirectoryExist || !patientDirectoryExist) {
-                throw new exceptions.UnprocessableEntity('Captured audio not found');
-            }
+            // if (!providerDirectoryExist || !patientDirectoryExist) {
+            //     throw new exceptions.UnprocessableEntity('Captured audio not found');
+            // }
         } catch (error) {
             this.logger.error(error.message, error);
 
