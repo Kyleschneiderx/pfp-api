@@ -161,4 +161,8 @@ export default class Helper {
 
         return header;
     }
+
+    static arrayToObject(array, key, value = null) {
+        return Object.fromEntries(array.map((item) => [item[key], value ? item[value] : item]));
+    }
 }

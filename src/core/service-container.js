@@ -22,6 +22,8 @@ export default async () => {
 
     const fireStore = firebase.firestore();
 
+    const database = sequelize;
+
     const serviceContainer = {
         database: sequelize,
         repositories: repositories(fireStore),
@@ -65,6 +67,7 @@ export default async () => {
         awsStorage: awsStorage,
         openai: openai,
         queryBuilder: utils.QueryBuilder,
+        resourceResolver: new utils.ResourceResolver({ logger: logger, database: database }),
     };
 
     Object.assign(serviceContainer, {
@@ -103,6 +106,12 @@ export default async () => {
             logger: serviceContainer.logger,
             database: serviceContainer.database,
             helper: serviceContainer.helper,
+        }),
+        inviteService: new services.InviteService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            helper: serviceContainer.helper,
+            stripe: serviceContainer.stripe,
         }),
     });
 
@@ -227,6 +236,7 @@ export default async () => {
             chatAiService: serviceContainer.chatAiService,
             chatService: serviceContainer.chatService,
             scheduleService: serviceContainer.scheduleService,
+            inviteService: serviceContainer.inviteService,
         }),
         selectionController: new controllers.SelectionController({
             logger: serviceContainer.logger,
@@ -332,6 +342,7 @@ export default async () => {
             logger: serviceContainer.logger,
             meetingService: serviceContainer.meetingService,
             loggerService: serviceContainer.loggerService,
+            inviteService: serviceContainer.inviteService,
         }),
         socketMeetingController: new controllers.socket.MeetingController({
             logger: serviceContainer.logger,

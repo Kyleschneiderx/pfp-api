@@ -34,6 +34,16 @@ export default (sequelize, DataTypes) => {
             stripe_price_id: {
                 type: DataTypes.STRING,
             },
+            stripe_coupon_id: {
+                type: DataTypes.STRING,
+            },
+            benefit_id: {
+                type: DataTypes.INTEGER,
+                references: {
+                    model: 'user_invite_credits',
+                    key: 'id',
+                },
+            },
             transaction_id: {
                 type: DataTypes.STRING,
             },
@@ -120,17 +130,26 @@ export default (sequelize, DataTypes) => {
                         },
                     ],
                 }),
+                withBenefit: () => ({
+                    include: [
+                        {
+                            association: 'benefit',
+                        },
+                    ],
+                }),
             },
         },
     );
     model.associate = () => {
-        const { Meetings, Users, Schedules, UserProfiles, Statuses } = sequelize.models;
+        const { Meetings, Users, Schedules, UserProfiles, Statuses, UserInviteCredits } = sequelize.models;
 
         Meetings.belongsTo(Schedules, { as: 'schedule', foreignKey: 'schedule_id' });
 
         Meetings.belongsTo(Statuses, { as: 'status', foreignKey: 'status_id' });
 
         Meetings.belongsTo(Users, { as: 'user', foreignKey: 'user_id' });
+
+        Meetings.belongsTo(UserInviteCredits, { as: 'benefit', foreignKey: 'benefit_id' });
 
         Meetings.belongsTo(UserProfiles, {
             as: 'user_profile',

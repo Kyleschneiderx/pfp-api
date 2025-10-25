@@ -30,7 +30,14 @@ export default class PaymentController {
     }
 
     async handleGetVisitPricesRoute(req, res) {
-        const prices = await this.paymentService.getVisitPrices();
+        let isFree = false;
+
+        try {
+            isFree = JSON.parse(req.query.is_free);
+        } catch (e) {
+            /** empty */
+        }
+        const prices = await this.paymentService.getVisitPrices({ is_free: isFree });
 
         return res.json(prices);
     }

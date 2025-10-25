@@ -1,6 +1,6 @@
 import requestIp from 'request-ip';
 
-export default ({ logger, loggerService }) =>
+export default ({ apiLogger, loggerService }) =>
     async (req, res, next) => {
         const files = {};
         if (req.files) {
@@ -48,8 +48,8 @@ export default ({ logger, loggerService }) =>
                 loggerService.logApiRequest(log);
             }
 
-            if (logger !== undefined) {
-                logger.info(log);
+            if (apiLogger !== undefined) {
+                apiLogger.info(log);
             }
         });
 

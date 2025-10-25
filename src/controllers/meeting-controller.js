@@ -1,9 +1,10 @@
 import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, SYSTEM_AUDITS, ADMIN_ACCOUNT_TYPE_ID } from '../constants/index.js';
 
 export default class MeetingController {
-    constructor({ meetingService, loggerService }) {
+    constructor({ meetingService, loggerService, inviteService }) {
         this.meetingService = meetingService;
         this.loggerService = loggerService;
+        this.inviteService = inviteService;
     }
 
     async handleCreateMeetingRoute(req, res) {
@@ -72,6 +73,8 @@ export default class MeetingController {
 
     async handleCompleteMeetingRoute(req, res) {
         const meeting = await this.meetingService.completeMeeting({ id: req.params.id, soapNotes: req.body.soap_notes });
+
+        await this.inviteService.createVisitDiscount(meeting.user_id);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.COMPLETE_MEETING);
 
