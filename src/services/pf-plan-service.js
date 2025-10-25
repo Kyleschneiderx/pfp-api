@@ -494,9 +494,15 @@ export default class PfPlanService {
             }
 
             if (versionControlledPfPlanId) {
-                this.database.models.PfPlans.destroy({ where: { id: versionControlledPfPlanId } });
-                this.database.models.PfPlanDailies.destroy({ where: { pf_plan_id: versionControlledPfPlanId } });
-                this.database.models.PfPlanDailyContents.destroy({ where: { pf_plan_id: versionControlledPfPlanId } });
+                await Promise.all([
+                    this.database.models.PfPlans.destroy({ where: { id: versionControlledPfPlanId } }),
+                    this.database.models.PfPlanDailies.destroy({ where: { pf_plan_id: versionControlledPfPlanId } }),
+                    this.database.models.PfPlanDailyContents.destroy({ where: { pf_plan_id: versionControlledPfPlanId } }),
+                ]);
+            }
+
+            if (pfPlan.user_id) {
+                await this.selectPfPlan(pfPlan.id, pfPlan.user_id, {});
             }
 
             return pfPlan;
