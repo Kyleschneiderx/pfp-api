@@ -404,6 +404,6 @@ export default class UserController {
     async handleGetUserVisitDiscountRoute(req, res) {
         const visitDiscount = await this.inviteService.getUserVisitDiscount(req.params.user_id);
 
-        return res.json(visitDiscount);
+        return res.json({ data: visitDiscount });
     }
 }

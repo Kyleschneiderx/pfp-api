@@ -159,24 +159,26 @@ export default class InviteService {
      */
     async getUserVisitDiscount(userId) {
         try {
-            const [credit, stripeSettings] = await Promise.all([
-                this.database.models.UserInviteCredits.findOne({
+            const [credits, stripeSettings] = await Promise.all([
+                this.database.models.UserInviteCredits.findAll({
                     where: { user_id: userId, type: INVITE_CREDIT_TYPE.DISCOUNT, claimed_at: null },
                     order: [['id', 'ASC']],
                 }),
                 this.database.models.StripeSettings.findAll(),
             ]);
 
-            if (!credit) throw new exceptions.NotFound('No record found');
+            if (!credits) throw new exceptions.NotFound('No record found');
 
             const settings = this.helper.arrayToObject(stripeSettings, 'key', 'value');
             const coupon = await this.stripe.coupons.retrieve(settings.discount_coupon_id);
 
-            credit.setDataValue('percent_off', coupon.percent_off);
+            credits.forEach((credit) => {
+                credit.setDataValue('percent_off', coupon.percent_off);
 
-            delete credit.dataValues.deleted_at;
+                delete credit.dataValues.deleted_at;
+            });
 
-            return credit;
+            return credits;
         } catch (error) {
             if (error instanceof exceptions.NotFound) throw error;
 
