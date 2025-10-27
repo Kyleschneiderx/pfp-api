@@ -170,6 +170,7 @@ export default class PaymentService {
                     id: price.id,
                     price_cents: price.unit_amount,
                     price: price.unit_amount / 100,
+                    lookup_key: price.lookup_key,
                     name: price.nickname,
                     metadata: price.metadata,
                 }));
