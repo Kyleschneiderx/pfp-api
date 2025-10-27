@@ -155,20 +155,25 @@ export default class PaymentService {
      *
      * @returns
      */
-    async getVisitPrices() {
+    async getVisitPrices(filter) {
         try {
+            const settings = this.helper.arrayToObject(await this.database.models.StripeSettings.findAll(), 'key', 'value');
             const prices = await this.stripe.prices.list({
-                product: 'prod_TBCDqtrVhY5BV1',
+                product: settings.visit_product_id,
                 limit: 100,
+                ...(filter?.is_free && { lookup_keys: ['free_discovery_call'] }),
             });
 
-            const list = prices.data.map((price) => ({
-                id: price.id,
-                price_cents: price.unit_amount,
-                price: price.unit_amount / 100,
-                name: price.nickname,
-                metadata: price.metadata,
-            }));
+            const list = prices.data
+                .filter((price) => price.lookup_key !== 'free_discovery_call' || filter?.is_free)
+                .map((price) => ({
+                    id: price.id,
+                    price_cents: price.unit_amount,
+                    price: price.unit_amount / 100,
+                    lookup_key: price.lookup_key,
+                    name: price.nickname,
+                    metadata: price.metadata,
+                }));
 
             return {
                 data: list,

@@ -28,63 +28,18 @@ import routeScripts from './scripts.js';
 import * as middlewares from '../middlewares/index.js';
 import { ACTIVE_STATUS_ID, APP_SETUP_ACCOUNT_URL, PREMIUM_USER_TYPE_ID } from '../constants/index.js';
 
-export default ({
-    apiLogger,
-    jwt,
-    file,
-    password,
-    authController,
-    userController,
-    userService,
-    selectionController,
-    selectionService,
-    loggerService,
-    authService,
-    verificationController,
-    verificationService,
-    forgotPasswordController,
-    exerciseController,
-    exerciseService,
-    helper,
-    workoutController,
-    workoutService,
-    pfPlanController,
-    pfPlanService,
-    educationController,
-    educationService,
-    miscellaneousController,
-    miscellaneousService,
-    notificationController,
-    revenuecat,
-    database,
-    fireStore,
-    chatAiController,
-    chatAiService,
-    settingsController,
-    statsController,
-    keyManager,
-    chatProviderController,
-    chatGroupController,
-    repositories,
-    scheduleController,
-    scheduleService,
-    meetingController,
-    meetingService,
-    paymentController,
-    paymentService,
-    emailService,
-}) => {
+export default (container) => {
     const router = express.Router();
 
     const verifyAuth = middlewares.verifyAuth({
-        jwt: jwt,
+        jwt: container.jwt,
         exceptions: ['/api/v1/users/signup'],
-        userService: userService,
+        userService: container.userService,
     });
 
-    const verifyPremiumUser = middlewares.verifyPremiumUser({ userService });
+    const verifyPremiumUser = middlewares.verifyPremiumUser({ userService: container.userService });
 
-    router.use('/assets', routeAsset({ helper: helper }));
+    router.use('/assets', routeAsset({ helper: container.helper }));
 
     router.use('/email-assets', express.static(path.join(__dirname, 'templates/assets')));
 
@@ -101,7 +56,7 @@ export default ({
                 const arrayBuffer = await response.arrayBuffer();
 
                 return {
-                    name: `${uuidv4()}.${file.getExtensionByMimeType(contentType)?.toLowerCase()}`,
+                    name: `${uuidv4()}.${container.file.getExtensionByMimeType(contentType)?.toLowerCase()}`,
                     data: Buffer.from(arrayBuffer),
                     mimetype: contentType,
                     size: Number(contentLength),
@@ -115,7 +70,7 @@ export default ({
             req.body.map(async (body) => {
                 const fetchResponse = await Promise.all([fetchAsset(body.photo), fetchAsset(body.video)]);
 
-                return exerciseService.createExercise({
+                return container.exerciseService.createExercise({
                     name: body.name,
                     categoryId: 2,
                     sets: body.sets,
@@ -170,7 +125,7 @@ export default ({
 
                                 const email = row.Email;
 
-                                const emailExist = await userService.isEmailExist(email);
+                                const emailExist = await container.userService.isEmailExist(email);
 
                                 let registered = false;
 
@@ -178,7 +133,7 @@ export default ({
 
                                 if (!emailExist) {
                                     processed += 1;
-                                    const user = await userService.createUserAccount({
+                                    const user = await container.userService.createUserAccount({
                                         email: email,
                                         name: `${row['First Name']} ${row.Lastname}`,
                                         birthdate: row?.DOB,
@@ -186,9 +141,9 @@ export default ({
                                         statusId: ACTIVE_STATUS_ID,
                                     });
 
-                                    const token = authService.generateSession(user);
+                                    const token = container.authService.generateSession(user);
 
-                                    invited = await emailService.sendInviteEmail({
+                                    invited = await container.emailService.sendInviteEmail({
                                         link: `${APP_SETUP_ACCOUNT_URL}${token.access}`,
                                         receiver: {
                                             address: user.email,
@@ -216,52 +171,24 @@ export default ({
             });
     });
 
-    router.use(
-        middlewares.apiLogger({
-            logger: apiLogger,
-            loggerService: loggerService,
-        }),
-    );
+    router.use(middlewares.apiLogger(container));
 
     router.use(
         '/v1/auths',
         routeV1Auth({
-            authController: authController,
-            userService: userService,
-            password: password,
-            authService: authService,
+            ...container,
             verifyAuth: verifyAuth,
         }),
     );
 
-    router.use(
-        '/v1/verifications',
-        routeV1Verifications({
-            verificationController: verificationController,
-            verificationService: verificationService,
-            authService: authService,
-            userController: userController,
-            userService: userService,
-        }),
-    );
+    router.use('/v1/verifications', routeV1Verifications(container));
 
-    router.use(
-        '/v1/forgot-password',
-        routeV1ForgotPassword({
-            forgotPasswordController: forgotPasswordController,
-            userService: userService,
-            verificationService: verificationService,
-            authService: authService,
-            password: password,
-        }),
-    );
+    router.use('/v1/forgot-password', routeV1ForgotPassword(container));
 
     router.use(
         '/v1/misc',
         routeV1Miscellaneous({
-            miscellaneousController: miscellaneousController,
-            miscellaneousService: miscellaneousService,
-            revenuecat: revenuecat,
+            ...container,
             verifyAuth: verifyAuth,
         }),
     );
@@ -270,42 +197,25 @@ export default ({
 
     router.use(
         '/scripts',
-        routeScripts({ verifyAdmin: middlewares.verifyAdmin, database, helper, fireStore, chatAiService, keyManager, repositories }),
-    );
-
-    router.use(
-        '/v1/chat/ai',
-        routeV1ChatAi({
-            chatAiController: chatAiController,
+        routeScripts({
+            verifyAdmin: middlewares.verifyAdmin,
+            ...container,
         }),
     );
 
-    router.use(
-        '/v1/chats/ai',
-        routeV1ChatAi({
-            chatAiController: chatAiController,
-        }),
-    );
+    router.use('/v1/chat/ai', routeV1ChatAi(container));
 
-    router.use(
-        '/v1/chats/providers',
-        routeV1ChatProvider({
-            chatProviderController: chatProviderController,
-        }),
-    );
+    router.use('/v1/chats/ai', routeV1ChatAi(container));
 
-    router.use(
-        '/v1/chats/groups',
-        routeV1ChatGroup({
-            chatGroupController: chatGroupController,
-        }),
-    );
+    router.use('/v1/chats/providers', routeV1ChatProvider(container));
+
+    router.use('/v1/chats/groups', routeV1ChatGroup(container));
 
     router.use(
         '/v1/stats',
         routeV1Stats({
             verifyAdmin: middlewares.verifyAdmin,
-            statsController: statsController,
+            ...container,
         }),
     );
 
@@ -313,7 +223,7 @@ export default ({
         '/v1/settings',
         routeV1Settings({
             verifyAdmin: middlewares.verifyAdmin,
-            settingsController: settingsController,
+            ...container,
         }),
     );
 
@@ -321,9 +231,7 @@ export default ({
         '/v1/selections',
         routeV1Selections({
             verifyAdmin: middlewares.verifyAdmin,
-            selectionController: selectionController,
-            selectionService: selectionService,
-            miscellaneousService: miscellaneousService,
+            ...container,
         }),
     );
 
@@ -332,18 +240,8 @@ export default ({
         routeV1Users({
             verifyAdmin: middlewares.verifyAdmin,
             verifyUser: middlewares.verifyUser,
-            userController: userController,
-            userService: userService,
-            selectionService: selectionService,
-            file: file,
-            verificationService: verificationService,
-            authService: authService,
-            password: password,
-            pfPlanService: pfPlanService,
-            miscellaneousService: miscellaneousService,
             verifyPremiumUser: verifyPremiumUser,
-            educationService: educationService,
-            exerciseService: exerciseService,
+            ...container,
         }),
     );
 
@@ -351,10 +249,7 @@ export default ({
         '/v1/exercises',
         routeV1Exercises({
             verifyAdmin: middlewares.verifyAdmin,
-            exerciseController: exerciseController,
-            exerciseService: exerciseService,
-            selectionService: selectionService,
-            file: file,
+            ...container,
         }),
     );
 
@@ -363,12 +258,8 @@ export default ({
         routeV1Workouts({
             verifyAdmin: middlewares.verifyAdmin,
             verifyUser: middlewares.verifyUser,
-            workoutController: workoutController,
-            workoutService: workoutService,
-            exerciseService: exerciseService,
-            selectionService: selectionService,
-            file: file,
             verifyPremiumUser: verifyPremiumUser,
+            ...container,
         }),
     );
 
@@ -377,13 +268,8 @@ export default ({
         routeV1PfPlans({
             verifyAdmin: middlewares.verifyAdmin,
             verifyUser: middlewares.verifyUser,
-            pfPlanController: pfPlanController,
-            pfPlanService: pfPlanService,
-            exerciseService: exerciseService,
-            selectionService: selectionService,
-            file: file,
-            educationService: educationService,
             verifyPremiumUser: verifyPremiumUser,
+            ...container,
         }),
     );
 
@@ -392,12 +278,8 @@ export default ({
         routeV1Educations({
             verifyAdmin: middlewares.verifyAdmin,
             verifyUser: middlewares.verifyUser,
-            educationController: educationController,
-            educationService: educationService,
-            selectionService: selectionService,
-            file: file,
-            pfPlanService: pfPlanService,
             verifyPremiumUser: verifyPremiumUser,
+            ...container,
         }),
     );
 
@@ -406,8 +288,8 @@ export default ({
         routeV1Notifications({
             verifyUser: middlewares.verifyUser,
             verifyAdmin: middlewares.verifyAdmin,
-            notificationController: notificationController,
             verifyPremiumUser: verifyPremiumUser,
+            ...container,
         }),
     );
 
@@ -415,9 +297,7 @@ export default ({
         '/v1/schedules',
         routeV1Schedules({
             verifyAdmin: middlewares.verifyAdmin,
-            scheduleController: scheduleController,
-            scheduleService: scheduleService,
-            meetingService: meetingService,
+            ...container,
         }),
     );
 
@@ -425,21 +305,16 @@ export default ({
         '/v1/meetings',
         routeV1Meetings({
             verifyAdmin: middlewares.verifyAdmin,
-            meetingController: meetingController,
-            meetingService: meetingService,
-            scheduleService: scheduleService,
-            paymentService: paymentService,
+            ...container,
         }),
     );
 
     router.use(
         '/v1/payments',
         routeV1Payments({
-            paymentController: paymentController,
-            paymentService: paymentService,
-            meetingService: meetingService,
             verifyAdmin: middlewares.verifyAdmin,
             verifyUser: middlewares.verifyUser,
+            ...container,
         }),
     );
 

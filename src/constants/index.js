@@ -288,3 +288,12 @@ export const COMPLETE_STATUS_ID = 8;
 export const CANCELED_STATUS_ID = 9;
 
 export const MEETING_AUDIO_PATH = `${process.env.APP_ENV}/meeting-audio`;
+
+export const INVITE_CREDIT_TYPE = {
+    DISCOVERY_CALL: 'discovery_call',
+    DISCOUNT: 'discount',
+};
+
+export const VISIT_PRODUCT_SETTING_KEY = 'visit_product_id';
+
+export const VISIT_DISCOUNT_SETTING_KEY = 'discount_coupon_id';

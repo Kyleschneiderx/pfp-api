@@ -119,6 +119,18 @@ export default ({
     //     userController.handleGetUserStreakRoute.bind(userController),
     // );
 
+    router.get(
+        '/:user_id/discovery-call',
+        [validateInput([commonValidations.userIdValidation({ userService })])],
+        userController.handleGetUserDiscoveryCallRoute.bind(userController),
+    );
+
+    router.get(
+        '/:user_id/visit-discount',
+        [validateInput([commonValidations.userIdValidation({ userService })])],
+        userController.handleGetUserVisitDiscountRoute.bind(userController),
+    );
+
     router.use(verifyPremiumUser);
 
     router.get(

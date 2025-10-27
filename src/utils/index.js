@@ -7,3 +7,5 @@ export { default as Helper } from './helper.js';
 export { default as Scheduler } from './scheduler.js';
 export { default as InAppPurchase } from './in-app-purchase.js';
 export { default as KeyManager } from './key-manager.js';
+export { default as QueryBuilder } from './query-builder.js';
+export { default as ResourceResolver } from './resource-resolver.js';
