@@ -26,43 +26,5 @@ export default ({ meetingController, scheduleService, meetingService, verifyAdmi
         meetingController.handleCreateMeetingRoute.bind(meetingController),
     );
 
-    router.use(verifyAdmin);
-
-    router.put(
-        '/:id/complete',
-        validateInput([commonValidations.meetingIdValidation({ meetingService })]),
-        meetingController.handleCompleteMeetingRoute.bind(meetingController),
-    );
-
-    router.put(
-        '/:id/draft',
-        validateInput([commonValidations.meetingIdValidation({ meetingService })]),
-        meetingController.handleDraftMeetingRoute.bind(meetingController),
-    );
-
-    router.post(
-        '/:id/transcribe',
-        validateInput([commonValidations.meetingIdValidation({ meetingService })]),
-        meetingController.handleTranscribeMeetingRoute.bind(meetingController),
-    );
-
-    router.post(
-        '/:id/generate-soap-notes',
-        validateInput([commonValidations.meetingIdValidation({ meetingService })]),
-        meetingController.handleGenerateNotesRoute.bind(meetingController),
-    );
-
-    router.delete(
-        '/:id',
-        validateInput([commonValidations.meetingIdValidation({ meetingService })]),
-        meetingController.handleRemoveMeetingRoute.bind(meetingController),
-    );
-
-    router.put(
-        '/:id',
-        validateInput([commonValidations.meetingIdValidation({ meetingService })]),
-        meetingController.handleUpdateMeetingRoute.bind(meetingController),
-    );
-
     return router;
 };

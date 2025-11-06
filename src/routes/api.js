@@ -9,7 +9,6 @@ import routeV1Users from './v1/users.js';
 import routeV1Selections from './v1/selections.js';
 import routeV1Verifications from './v1/verifications.js';
 import routeV1ForgotPassword from './v1/forgot-password.js';
-import routeV1Exercises from './v1/exercises.js';
 import routeV1Workouts from './v1/workouts.js';
 import routeV1PfPlans from './v1/pf-plans.js';
 import routeV1Educations from './v1/educations.js';
@@ -18,13 +17,12 @@ import routeV1Notifications from './v1/notifications.js';
 import routeV1ChatAi from './v1/chat-ai.js';
 import routeV1ChatProvider from './v1/chat-providers.js';
 import routeV1ChatGroup from './v1/chat-groups.js';
-import routeV1Settings from './v1/settings.js';
-import routeV1Stats from './v1/stats.js';
 import routeV1Schedules from './v1/schedules.js';
 import routeV1Meetings from './v1/meetings.js';
 import routeV1Payments from './v1/payments.js';
 import routeAsset from './assets.js';
 import routeScripts from './scripts.js';
+import routeAdmin from './admin/index.js';
 import * as middlewares from '../middlewares/index.js';
 import { ACTIVE_STATUS_ID, APP_SETUP_ACCOUNT_URL, PREMIUM_USER_TYPE_ID } from '../constants/index.js';
 
@@ -193,6 +191,8 @@ export default (container) => {
         }),
     );
 
+    router.use('/admin', routeAdmin(container));
+
     router.use(verifyAuth);
 
     router.use(
@@ -212,22 +212,6 @@ export default (container) => {
     router.use('/v1/chats/groups', routeV1ChatGroup(container));
 
     router.use(
-        '/v1/stats',
-        routeV1Stats({
-            verifyAdmin: middlewares.verifyAdmin,
-            ...container,
-        }),
-    );
-
-    router.use(
-        '/v1/settings',
-        routeV1Settings({
-            verifyAdmin: middlewares.verifyAdmin,
-            ...container,
-        }),
-    );
-
-    router.use(
         '/v1/selections',
         routeV1Selections({
             verifyAdmin: middlewares.verifyAdmin,
@@ -241,14 +225,6 @@ export default (container) => {
             verifyAdmin: middlewares.verifyAdmin,
             verifyUser: middlewares.verifyUser,
             verifyPremiumUser: verifyPremiumUser,
-            ...container,
-        }),
-    );
-
-    router.use(
-        '/v1/exercises',
-        routeV1Exercises({
-            verifyAdmin: middlewares.verifyAdmin,
             ...container,
         }),
     );

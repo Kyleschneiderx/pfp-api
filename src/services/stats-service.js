@@ -29,8 +29,8 @@ export default class StatsService {
      * Get user summary
      *
      * @param {object} filter
-     * @param {string=} filter.dateFrom Start date
-     * @param {string=} filter.dateTo End date
+     * @param {string=} filter.date_from Start date
+     * @param {string=} filter.date_to End date
      * @returns {Promise<{
      * total_users: number,
      * periodic_summary: {
@@ -59,9 +59,9 @@ export default class StatsService {
                 periodLabelFormat = WEEKLY_PERIOD_LABEL_FORMAT;
             }
 
-            const endDate = new Date(dateFns.format(filter.dateTo, DATE_FORMAT));
+            const endDate = new Date(dateFns.format(filter.date_to, DATE_FORMAT));
 
-            const startDate = new Date(dateFns.format(filter.dateFrom, DATE_FORMAT));
+            const startDate = new Date(dateFns.format(filter.date_from, DATE_FORMAT));
 
             const summaryDate = [];
 
@@ -140,8 +140,8 @@ export default class StatsService {
      * Get page visits statistics
      *
      * @param {object} filter
-     * @param {string=} filter.dateFrom Start date
-     * @param {string=} filter.dateTo End date
+     * @param {string=} filter.date_from Start date
+     * @param {string=} filter.date_to End date
      * @returns {<Promise<{
      *  total: number,
      *  pages: {
@@ -160,8 +160,8 @@ export default class StatsService {
                 attributes: ['page', [Sequelize.fn('COUNT', '1'), 'total']],
                 where: {
                     created_at: {
-                        [Sequelize.Op.gte]: dateFns.format(new Date(`${filter.dateFrom}T00:00:00.000Z`), DATETIME_FORMAT),
-                        [Sequelize.Op.lte]: dateFns.format(new Date(`${filter.dateTo}T23:59:59.000Z`), DATETIME_FORMAT),
+                        [Sequelize.Op.gte]: dateFns.format(new Date(`${filter.date_from}T00:00:00.000Z`), DATETIME_FORMAT),
+                        [Sequelize.Op.lte]: dateFns.format(new Date(`${filter.date_to}T23:59:59.000Z`), DATETIME_FORMAT),
                     },
                 },
                 group: ['page'],
@@ -206,8 +206,8 @@ export default class StatsService {
      * Get user message on ai coach statistics
      *
      * @param {object} filter
-     * @param {string=} filter.dateFrom Start date
-     * @param {string=} filter.dateTo End date
+     * @param {string=} filter.date_from Start date
+     * @param {string=} filter.date_to End date
      * @returns {<Promise<{
      *  total: number,
      *  pages: {
@@ -223,8 +223,8 @@ export default class StatsService {
     async getAiUserMessage(filter) {
         try {
             const dateRanges = this.helper.splitDateRangeIntoChunks(
-                new Date(`${filter.dateFrom}T00:00:00.000Z`),
-                new Date(`${filter.dateTo}T23:59:59.000Z`),
+                new Date(`${filter.date_from}T00:00:00.000Z`),
+                new Date(`${filter.date_to}T23:59:59.000Z`),
                 7,
             );
 

@@ -11,10 +11,10 @@ export { default as MiscellaneousController } from './miscellaneous-controller.j
 export { default as NotificationController } from './notification-controller.js';
 export { default as ChatAiController } from './chat-ai-controller.js';
 export { default as SettingsController } from './settings-controller.js';
-export { default as StatsController } from './stats-controller.js';
 export { default as ChatProviderController } from './chat-provider-controller.js';
 export { default as ChatGroupController } from './chat-group-controller.js';
 export { default as ScheduleController } from './schedule-controller.js';
 export { default as MeetingController } from './meeting-controller.js';
 export { default as PaymentController } from './payment-controller.js';
 export * as socket from './socket/index.js';
+export * as admin from './admin/index.js';

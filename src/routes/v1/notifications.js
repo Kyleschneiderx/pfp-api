@@ -3,7 +3,7 @@ import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/notifications/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ notificationController, verifyUser, verifyAdmin }) => {
+export default ({ notificationController, verifyUser }) => {
     const router = express.Router();
 
     router.get(
@@ -21,14 +21,6 @@ export default ({ notificationController, verifyUser, verifyAdmin }) => {
     );
 
     router.get('/settings', [verifyUser], notificationController.handleGetNotificationSettingsRoute.bind(notificationController));
-
-    router.use(verifyAdmin);
-
-    router.post(
-        '/push-notifications',
-        validateInput(validations.sendPushNotificationValidation()),
-        notificationController.handleSendPushNotificationRoute.bind(notificationController),
-    );
 
     return router;
 };

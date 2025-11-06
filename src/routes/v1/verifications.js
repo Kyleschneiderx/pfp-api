@@ -14,12 +14,6 @@ export default ({ verificationController, verificationService, authService, user
 
     router.post('/otp', validateInput([commonValidations.emailValidation()]), verificationController.handleSendOtpRoute.bind(verificationController));
 
-    router.post(
-        '/token',
-        validateInput([commonValidations.tokenValidation({ authService })]),
-        verificationController.handleVerifyTokenRoute.bind(verificationController),
-    );
-
     router.get(
         '/exist/email/:email',
         validateInput([validations.emailExistValidation({ userService })]),

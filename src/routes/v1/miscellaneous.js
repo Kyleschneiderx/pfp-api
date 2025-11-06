@@ -19,8 +19,6 @@ export default ({ miscellaneousController, verifyAuth }) => {
 
     router.post('/contact-support', miscellaneousController.handleSendContactSupportRoute.bind(miscellaneousController));
 
-    router.get('/page-tracking/stats', miscellaneousController.handlePageTrackingStatsRoute.bind(miscellaneousController));
-
     router.post(
         '/feedback',
         validateInput(validations.sendFeedback()),

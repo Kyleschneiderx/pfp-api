@@ -2,9 +2,10 @@ import { Sequelize } from 'sequelize';
 import * as exceptions from '../exceptions/index.js';
 
 export default class SelectionService {
-    constructor({ logger, database }) {
+    constructor({ logger, database, queryBuilder }) {
         this.database = database;
         this.logger = logger;
+        this.queryBuilder = queryBuilder;
     }
 
     /**
@@ -225,6 +226,53 @@ export default class SelectionService {
     }
 
     /**
+     * Get permissions list
+     *
+     * @param {object=} filter
+     * @returns {Promise<Permissions[]>} Permissions
+     * @throws {InternalServerError} If failed to get permissions
+     */
+    async getPermissions(filter) {
+        try {
+            return this.database.models.Permissions.findAll({
+                nest: true,
+                attributes: { exclude: [] },
+                order: [['name', 'ASC']],
+                where: {},
+            });
+        } catch (error) {
+            this.logger.error('Failed to get permissions', error);
+
+            throw new exceptions.InternalServerError('Failed to get permissions', error);
+        }
+    }
+
+    /**
+     * Get role permissions
+     *
+     * @param {number} role Role id
+     * @returns {Promise<RolePermissions[]>} Account types model
+     * @throws {InternalServerError} If failed to get role permissions
+     */
+    async getRolePermissions(role) {
+        try {
+            const builder = this.queryBuilder.init({ role_id: role });
+
+            return this.database.models.RolePermissions.findAll({
+                nest: true,
+                subQuery: false,
+                where: {
+                    ...builder.allowedFilter('role_id'),
+                },
+            });
+        } catch (error) {
+            this.logger.error('Failed to get role permissions', error);
+
+            throw new exceptions.InternalServerError('Failed to get role permissions', error);
+        }
+    }
+
+    /**
      * Get overall selections
      * @param {object=} filter
      * @param {Array<string>=} filter.select Selections to return
@@ -245,27 +293,32 @@ export default class SelectionService {
             filter.select = filter.select.filter((item) => item !== '');
         }
 
+        const toInclude = (selection) => filter.select?.includes(selection) || filter.select?.length === 0 || filter.select === undefined;
+
         return {
-            ...((filter.select?.includes('account_type') || filter.select?.length === 0 || filter.select === undefined) && {
+            ...(toInclude('account_type') && {
                 account_type: await this.getAccountTypes(filter?.account_type),
             }),
-            ...((filter.select?.includes('user_type') || filter.select?.length === 0 || filter.select === undefined) && {
+            ...(toInclude('user_type') && {
                 user_type: await this.getUserTypes(filter?.user_type),
             }),
-            ...((filter.select?.includes('status') || filter.select?.length === 0 || filter.select === undefined) && {
+            ...(toInclude('status') && {
                 status: await this.getStatuses(filter?.status),
             }),
-            ...((filter.select?.includes('exercise_category') || filter.select?.length === 0 || filter.select === undefined) && {
+            ...(toInclude('exercise_category') && {
                 exercise_category: await this.getExerciseCategories(filter?.exercise_category),
             }),
-            ...((filter.select?.includes('survey_group') || filter.select?.length === 0 || filter.select === undefined) && {
+            ...(toInclude('survey_group') && {
                 survey_group: await this.getSurveyGroups(filter?.survey_group),
             }),
-            ...((filter.select?.includes('icd_codes') || filter.select?.length === 0 || filter.select === undefined) && {
+            ...(toInclude('icd_codes') && {
                 icd_codes: await this.getIcdCodes(filter?.icd_codes),
             }),
-            ...((filter.select?.includes('cpt_codes') || filter.select?.length === 0 || filter.select === undefined) && {
+            ...(toInclude('cpt_codes') && {
                 cpt_codes: await this.getCptCodes(filter?.cpt_codes),
+            }),
+            ...(toInclude('permissions') && {
+                permissions: await this.getPermissions(filter?.permissions),
             }),
         };
     }
@@ -565,6 +618,47 @@ export default class SelectionService {
             this.logger.error('Failed to remove content category', error);
 
             throw new exceptions.InternalServerError('Failed to remove content category', error);
+        }
+    }
+
+    /**
+     * Update role permission
+     *
+     * @param {object} data
+     * @param {number} data.role_id Role id
+     * @param {number} data.permission_id Permission id
+     * @param {boolean} data.is_active Permission state
+     * @returns {Promise<RolePermissions>}
+     * @throws {InternalServerError} If failed to update role permission
+     */
+    async updateRolePermission(data) {
+        const t = await this.database.transaction();
+        try {
+            const [rolePermission, isCreated] = await this.database.models.RolePermissions.findOrCreate({
+                where: { role_id: data.role_id, permission_id: data.permission_id },
+                defaults: {
+                    permission_id: data.permission_id,
+                    is_active: data.is_active,
+                    role_id: data.role_id,
+                },
+                transaction: t,
+                lock: t.LOCK.UPDATE,
+            });
+
+            if (!isCreated) {
+                rolePermission.is_active = data.is_active;
+                await rolePermission.save({ transaction: t });
+            }
+
+            await t.commit();
+
+            return rolePermission;
+        } catch (error) {
+            await t.rollback();
+
+            this.logger.error('Failed to update role permission', error);
+
+            throw new exceptions.InternalServerError('Failed to update role permission', error);
         }
     }
 }

@@ -3,12 +3,13 @@ import { EXERCISE_VIDEO_PATH, EXERCISE_PHOTO_PATH, ASSET_URL, S3_OBJECT_URL, CON
 import * as exceptions from '../exceptions/index.js';
 
 export default class ExerciseService {
-    constructor({ logger, database, storage, helper, file }) {
+    constructor({ logger, database, storage, helper, file, queryBuilder }) {
         this.database = database;
         this.logger = logger;
         this.storage = storage;
         this.helper = helper;
         this.file = file;
+        this.queryBuilder = queryBuilder;
     }
 
     /**
@@ -77,53 +78,36 @@ export default class ExerciseService {
      * Create exercise
      * @param {object} data
      * @param {string} data.name Exercise name
-     * @param {number} data.categoryId Exercise category
+     * @param {number} data.category_id Exercise category
      * @param {number} data.sets Exercise number of sets
      * @param {number} data.reps Exercise number of reps
      * @param {numbe=} data.hold Exercise hold time
      * @param {number} data.rest Exercise rest time
      * @param {string} data.description Exercise description
-     * @param {string} data.howTo Exercise how to
+     * @param {string} data.how_to Exercise how to
      * @param {object} data.photo Exercise photo
      * @param {object} data.video Exercise video
      * @returns {Promise<Exercises>} Exercises model instance
      * @throws {InternalServerError} If failed to create exercise
      */
     async createExercise(data) {
-        let s3UploadResponse;
+        const t = await this.database.transaction();
 
         try {
-            s3UploadResponse = await this._uploadFilesToS3({
-                photo: data.photo,
-                video: data.video,
-            });
+            const exercise = await this.database.models.Exercises.create(
+                {
+                    ...data,
+                    photo: JSON.stringify(data.photo),
+                    video: JSON.stringify(data.video),
+                },
+                { transaction: t },
+            );
 
-            const { photo: photoStoreResponse, video: videoStoreResponse } = s3UploadResponse;
-
-            const exercise = await this.database.models.Exercises.create({
-                name: data.name,
-                category_id: data.categoryId,
-                sets: data.sets,
-                reps: data.reps,
-                hold: data.hold ?? 0,
-                rest: data.rest,
-                description: data.description,
-                how_to: data.howTo,
-                photo: photoStoreResponse?.path ? photoStoreResponse?.path : null,
-                video: videoStoreResponse?.path ? videoStoreResponse?.path : null,
-            });
-
-            exercise.photo = this.helper.generateAssetUrl(exercise.photo);
-
-            exercise.video = this.helper.generateAssetUrl(exercise.video);
+            await t.commit();
 
             return exercise;
         } catch (error) {
-            if (s3UploadResponse?.uploadedFilePaths) {
-                await this.storage.delete(s3UploadResponse.uploadedFilePaths, {
-                    s3: { bucket: process.env.S3_BUCKET_NAME },
-                });
-            }
+            await t.rollback();
 
             this.logger.error('Failed to create exercise.', error);
 
@@ -135,16 +119,17 @@ export default class ExerciseService {
      * Retrieve user account information
      * @param {object} filter
      * @param {number=} filter.id Exercise id
+     * @param {string=} filter.search Exercise name
      * @param {string=} filter.name Exercise name
-     * @param {(number|number[])=} filter.categoryId Exercise category id
-     * @param {number=} filter.setsFrom Exercise sets start
-     * @param {number=} filter.setsTo Exercise sets end
-     * @param {number=} filter.repsFrom Exercise sets start
-     * @param {number=} filter.repsTo Exercise sets end
+     * @param {(number|number[])=} filter.category_id Exercise category id
+     * @param {number=} filter.sets_from Exercise sets start
+     * @param {number=} filter.sets_to Exercise sets end
+     * @param {number=} filter.reps_from Exercise sets start
+     * @param {number=} filter.reps_to Exercise sets end
      * @param {Array=} filter.sort Field and order to be use for sorting
      * @example [ [ {field}:{order} ] ]
      * @param {number=} filter.page Page for list to navigate
-     * @param {number=} filter.pageItems Number of items return per page
+     * @param {number=} filter.page_items Number of items return per page
      * @returns {Promise<{
      * data: Exercises[],
      * page: number,
@@ -155,34 +140,35 @@ export default class ExerciseService {
      * @throws {NotFoundError} If no records found
      */
     async getExercises(filter) {
+        const builder = this.queryBuilder.init(filter);
         const options = {
             nest: true,
             subQuery: false,
-            limit: filter.pageItems,
-            offset: filter.page * filter.pageItems - filter.pageItems,
-            attributes: {
-                exclude: ['deleted_at', 'category_id'],
-            },
-            include: [
-                {
-                    model: this.database.models.ExerciseCategories,
-                    as: 'exercise_category',
-                    attributes: ['id', 'value'],
-                    where: {},
-                },
-            ],
-            order: [['id', 'DESC']],
+            ...builder.allowedPaginate(),
+            ...builder.allowedInclude(['exercise_category']),
             where: {
-                ...(filter.id && { id: filter.id }),
-                ...(filter.categoryId && { category_id: filter.categoryId }),
-                ...(filter.setsFrom && {
-                    sets: { [Sequelize.Op.gte]: filter.setsFrom, ...(filter.setsTo && { [Sequelize.Op.lte]: filter.setsTo }) },
+                ...builder.allowedFilter('id'),
+                ...builder.allowedFilter({ field: 'name', op: 'substring' }),
+                ...builder.allowedSearch(['name', 'description']),
+                ...builder.allowedFilter('category_id'),
+                ...builder.allowedFilter({
+                    field: 'sets_from',
+                    column: 'sets',
+                    callback: (value, { sequelize }) => ({
+                        [Sequelize.Op.gte]: value,
+                        ...(filter.sets_to && { [sequelize.Op.lte]: filter.sets_to }),
+                    }),
                 }),
-                ...(filter.repsFrom && {
-                    reps: { [Sequelize.Op.gte]: filter.repsFrom, ...(filter.repsTo && { [Sequelize.Op.lte]: filter.repsTo }) },
+                ...builder.allowedFilter({
+                    field: 'reps_from',
+                    column: 'reps',
+                    callback: (value, { sequelize }) => ({
+                        [sequelize.Op.gte]: value,
+                        ...(filter.sets_to && { [sequelize.Op.lte]: filter.sets_to }),
+                    }),
                 }),
-                ...(filter.name && { name: { [Sequelize.Op.like]: `%${filter.name}%` } }),
             },
+            order: [['id', 'DESC']],
         };
 
         if (filter.sort !== undefined) {
@@ -196,45 +182,30 @@ export default class ExerciseService {
             );
         }
 
-        let count;
-        let rows;
         try {
-            ({ count, rows } = await this.database.models.Exercises.findAndCountAll(options));
+            const list = builder.paginateResult(await this.database.models.Exercises.findAndCountAll(options));
+
+            if (!list.data.length) throw new exceptions.NotFound('No records found.');
+
+            return list;
         } catch (error) {
+            if (error instanceof exceptions.NotFound) throw error;
+
             this.logger.error(error.message, error);
 
             throw new exceptions.InternalServerError('Failed to get exercises', error);
         }
-
-        if (!rows.length) throw new exceptions.NotFound('No records found.');
-
-        rows = rows.map((row) => {
-            row.photo = this.helper.generateAssetUrl(row.photo);
-
-            row.video = this.helper.generateAssetUrl(row.video);
-
-            return row;
-        });
-
-        return {
-            data: rows,
-            page: filter.page,
-            page_items: filter.pageItems,
-            max_page: Math.ceil(count / filter.pageItems),
-        };
     }
 
     /**
      * Remove exercise
      *
-     * @param {number} id Exercise id
+     * @param {Exercises} exercise Exercise instance
      * @returns {boolean}
      * @throws {InternalServerError} If failed to remove exercise
      */
-    async removeExercise(id) {
+    async removeExercise(exercise) {
         try {
-            const exercise = await this.database.models.Exercises.findOne({ where: { id: id } });
-
             const toRemoveFiles = [
                 ...((exercise.photo && [exercise.photo.replace(ASSET_URL, S3_OBJECT_URL)]) ?? []),
                 ...((exercise.video && [exercise.video.replace(ASSET_URL, S3_OBJECT_URL)]) ?? []),
@@ -244,11 +215,7 @@ export default class ExerciseService {
                 s3: { bucket: process.env.S3_BUCKET_NAME },
             });
 
-            return await this.database.models.Exercises.destroy({
-                where: {
-                    id: id,
-                },
-            });
+            return await exercise.destroy();
         } catch (error) {
             this.logger.error(error.message, error);
 
@@ -258,8 +225,9 @@ export default class ExerciseService {
 
     /**
      * Update exercise
+     *
+     * @param {Exercises} exercise Exercise instance
      * @param {object} data
-     * @param {number} data.id Exercise id
      * @param {string=} data.name Exercise name
      * @param {number=} data.categoryId Exercise category
      * @param {number=} data.sets Exercise number of sets
@@ -273,58 +241,23 @@ export default class ExerciseService {
      * @returns {Promise<Exercises>} Exercises model instance
      * @throws {InternalServerError} If failed to update exercise
      */
-    async updateExercise(data) {
-        let s3UploadResponse;
+    async updateExercise(exercise, data) {
+        const t = await this.database.transaction();
         try {
-            const exercise = await this.database.models.Exercises.findOne({ where: { id: data.id } });
+            await exercise.update(
+                {
+                    ...data,
+                    photo: JSON.stringify(data.photo),
+                    video: JSON.stringify(data.video),
+                },
+                { transaction: t },
+            );
 
-            s3UploadResponse = await this._uploadFilesToS3({
-                photo: data.photo,
-                video: data.video,
-            });
-
-            const { photo: photoStoreResponse, video: videoStoreResponse } = s3UploadResponse;
-
-            const toRemoveFiles = [];
-
-            if (photoStoreResponse && exercise.photo) toRemoveFiles.push(exercise.photo.replace(ASSET_URL, S3_OBJECT_URL));
-
-            if (videoStoreResponse && exercise.video) toRemoveFiles.push(exercise.video.replace(ASSET_URL, S3_OBJECT_URL));
-
-            exercise.name = data.name;
-            exercise.category_id = data.categoryId;
-            exercise.sets = data.sets;
-            exercise.reps = data.reps;
-            exercise.hold = data.hold;
-            exercise.rest = data.rest;
-            exercise.description = data.description;
-            exercise.how_to = data.howTo;
-            exercise.photo = photoStoreResponse?.path ? photoStoreResponse?.path : undefined;
-            exercise.video = videoStoreResponse?.path ? videoStoreResponse?.path : undefined;
-
-            await exercise.save();
-
-            await exercise.reload();
-
-            exercise.photo = this.helper.generateAssetUrl(exercise.photo);
-
-            exercise.video = this.helper.generateAssetUrl(exercise.video);
-
-            if (toRemoveFiles.length !== 0) {
-                await this.storage.delete(toRemoveFiles, {
-                    s3: { bucket: process.env.S3_BUCKET_NAME },
-                });
-            }
-
-            delete exercise.dataValues.deleted_at;
+            await t.commit();
 
             return exercise;
         } catch (error) {
-            if (s3UploadResponse?.uploadedFilePaths !== undefined) {
-                await this.storage.delete(s3UploadResponse.uploadedFilePaths, {
-                    s3: { bucket: process.env.S3_BUCKET_NAME },
-                });
-            }
+            await t.rollback();
 
             this.logger.error('Failed to update exercise.', error);
 
