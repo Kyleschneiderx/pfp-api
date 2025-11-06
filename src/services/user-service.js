@@ -30,7 +30,7 @@ import {
 import * as exceptions from '../exceptions/index.js';
 
 export default class UserService {
-    constructor({ logger, database, password, storage, file, helper, notificationService, facebookPixel }) {
+    constructor({ logger, database, password, storage, file, helper, notificationService, facebookPixel, queryBuilder }) {
         this.database = database;
         this.logger = logger;
         this.password = password;
@@ -39,6 +39,7 @@ export default class UserService {
         this.helper = helper;
         this.notificationService = notificationService;
         this.facebookPixel = facebookPixel;
+        this.queryBuilder = queryBuilder;
     }
 
     /**
@@ -88,28 +89,19 @@ export default class UserService {
      */
     async getUser(filter) {
         try {
+            const builder = this.queryBuilder.init(filter);
             const user = await this.database.models.Users.findOne({
                 attributes: {
                     exclude: ['deleted_at'],
                 },
                 where: {
-                    ...(filter.email && { email: filter.email }),
-                    ...(filter.userId && { id: filter.userId }),
-                    ...(filter.googleId && { google_id: filter.googleId }),
-                    ...(filter.appleId && { apple_id: filter.appleId }),
-                    ...(filter.accountTypeId && { account_type_id: filter.accountTypeId }),
+                    ...builder.allowedFilter('email'),
+                    ...builder.allowedFilter({ field: 'userId', column: 'id' }),
+                    ...builder.allowedFilter({ field: 'googleId', column: 'google_id' }),
+                    ...builder.allowedFilter({ field: 'appleId', column: 'apple_id' }),
+                    ...builder.allowedFilter({ field: 'accountTypeId', column: 'account_type_id' }),
                 },
-                include: [
-                    ...((filter.withProfile && [
-                        {
-                            model: this.database.models.UserProfiles,
-                            as: 'user_profile',
-                            attributes: ['name', 'birthdate', 'contact_number', 'description', 'photo'],
-                            where: {},
-                        },
-                    ]) ??
-                        []),
-                ],
+                ...builder.allowedInclude(['user_profile']),
             });
 
             if (user?.user_profile) {
@@ -574,7 +566,7 @@ export default class UserService {
                 ...(storeResponse?.path && { photo: storeResponse?.path }),
             };
 
-            const user = await this.getUser({ userId: data.userId, withProfile: true });
+            const user = await this.getUser({ userId: data.userId, include: ['user_profile'] });
 
             await this.database.transaction(async (transaction) => {
                 await this.database.models.Users.update(
@@ -631,7 +623,7 @@ export default class UserService {
      */
     async removeUserAccount(userId) {
         try {
-            const user = await this.getUser({ userId: userId, withProfile: true });
+            const user = await this.getUser({ userId: userId, include: ['user_profile'] });
 
             if (user.user_profile.photo) {
                 await this.storage.delete(user.user_profile.photo.replace(ASSET_URL, S3_OBJECT_URL), { s3: { bucket: process.env.S3_BUCKET_NAME } });
@@ -657,7 +649,7 @@ export default class UserService {
      */
     async removeUserAccountViaApp(userId) {
         try {
-            const user = await this.getUser({ userId: userId, withProfile: true });
+            const user = await this.getUser({ userId: userId, include: ['user_profile'] });
 
             if (user.user_profile.photo) {
                 await this.storage.delete(user.user_profile.photo.replace(ASSET_URL, S3_OBJECT_URL), { s3: { bucket: process.env.S3_BUCKET_NAME } });
