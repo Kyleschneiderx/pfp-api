@@ -3,7 +3,7 @@ import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/workouts/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ verifyAdmin, verifyUser, verifyPremiumUser, workoutController, workoutService, exerciseService, selectionService, file }) => {
+export default ({ verifyUser, verifyPremiumUser, workoutController, workoutService }) => {
     const router = express.Router();
 
     router.get('/', [validateInput(validations.getWorkoutsValidation())], workoutController.handleGetWorkoutsRoute.bind(workoutController));
@@ -30,26 +30,6 @@ export default ({ verifyAdmin, verifyUser, verifyPremiumUser, workoutController,
         '/:id/favorite',
         [validateInput([validations.updateFavoriteWorkoutValidation({ workoutService, isUnfavorite: true })]), verifyUser, verifyPremiumUser],
         workoutController.handleRemoveFavoriteWorkoutRoute.bind(workoutController),
-    );
-
-    router.use(verifyAdmin);
-
-    router.post(
-        '/',
-        validateInput(validations.createWorkoutValidation({ workoutService, exerciseService, selectionService, file })),
-        workoutController.handleCreateWorkoutRoute.bind(workoutController),
-    );
-
-    router.put(
-        '/:id',
-        validateInput(validations.updateWorkoutValidation({ workoutService, exerciseService, selectionService, file })),
-        workoutController.handleUpdateWorkoutRoute.bind(workoutController),
-    );
-
-    router.delete(
-        '/:id',
-        validateInput(validations.removeWorkoutValidation({ workoutService })),
-        workoutController.handleRemoveWorkoutRoute.bind(workoutController),
     );
 
     return router;

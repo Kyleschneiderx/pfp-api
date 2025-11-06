@@ -6,7 +6,7 @@ export default ({ userService }) => {
 
     rules
         .customSanitizer(async (value, { req }) => {
-            req.user = await userService.getUser({ userId: value, accountTypeId: USER_ACCOUNT_TYPE_ID, withProfile: true });
+            req.user = await userService.getUser({ userId: value, accountTypeId: USER_ACCOUNT_TYPE_ID, include: ['user_profile'] });
 
             return value;
         })

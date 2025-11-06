@@ -1,9 +1,7 @@
 import express from 'express';
 
-export default ({ verifyAdmin, settingsController }) => {
+export default ({ settingsController }) => {
     const router = express.Router();
-
-    router.use(verifyAdmin);
 
     router.get('/ai-coach', settingsController.handleGetAiCoachSettingsRoute.bind(settingsController));
 

@@ -78,6 +78,12 @@ export const USER_PHOTO_HEIGHT = 200;
 
 export const USER_PHOTO_WIDTH = 200;
 
+export const PRACTICE_PHOTO_PATH = `${process.env.APP_ENV}/practice-photo`;
+
+export const PRACTICE_PHOTO_HEIGHT = 200;
+
+export const PRACTICE_PHOTO_WIDTH = 200;
+
 export const ASSET_URL = `${process.env.APP_URL}/api/assets`;
 
 export const S3_OBJECT_URL = `https://${process.env.S3_BUCKET_NAME}.s3.${process.env.S3_REGION}.amazonaws.com`;
@@ -297,3 +303,9 @@ export const INVITE_CREDIT_TYPE = {
 export const VISIT_PRODUCT_SETTING_KEY = 'visit_product_id';
 
 export const VISIT_DISCOUNT_SETTING_KEY = 'discount_coupon_id';
+
+export const ROLES = {
+    ADMIN: 1,
+    USER: 2,
+    PROVIDER: 3,
+};

@@ -10,7 +10,7 @@ export default ({ userService }) => [
                 req.user = await userService.getUser({
                     email: value,
                     accountTypeId: USER_ACCOUNT_TYPE_ID,
-                    withProfile: true,
+                    include: ['user_profile'],
                 });
             } catch (error) {
                 throw new Error(JSON.parse(error.message));

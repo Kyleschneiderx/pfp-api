@@ -9,7 +9,7 @@ export default ({ userService }) => [
             req.user = await userService.getUser({
                 email: value,
                 accountTypeId: ADMIN_ACCOUNT_TYPE_ID,
-                withProfile: true,
+                include: ['user_profile'],
             });
 
             if (!req.user) {

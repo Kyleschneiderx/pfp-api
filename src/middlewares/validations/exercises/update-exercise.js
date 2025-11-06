@@ -2,7 +2,6 @@ import { body } from 'express-validator';
 import * as commonValidation from '../common/index.js';
 
 export default ({ selectionService, file, exerciseService }) => [
-    commonValidation.exerciseIdValidation({ exerciseService }),
     body('name')
         .trim()
         .optional()
