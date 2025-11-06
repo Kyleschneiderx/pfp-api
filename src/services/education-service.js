@@ -219,7 +219,7 @@ export default class EducationService {
                 where: { content_id: education.id, content_type: CONTENT_CATEGORIES_TYPE.EDUCATION },
             });
 
-            if (data.categoryId.length > 0) {
+            if (data.categoryId?.length > 0) {
                 await this.database.models.ContentCategories.bulkCreate(
                     data.categoryId.map((id) => ({ category_id: id, content_id: education.id, content_type: CONTENT_CATEGORIES_TYPE.EDUCATION })),
                 );

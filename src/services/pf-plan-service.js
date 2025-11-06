@@ -469,7 +469,7 @@ export default class PfPlanService {
                 where: { content_id: pfPlan.id, content_type: CONTENT_CATEGORIES_TYPE.PF_PLAN },
             });
 
-            if (data.categoryId.length > 0) {
+            if (data.categoryId?.length > 0) {
                 await this.database.models.ContentCategories.bulkCreate(
                     data.categoryId.map((id) => ({ category_id: id, content_id: pfPlan.id, content_type: CONTENT_CATEGORIES_TYPE.PF_PLAN })),
                 );
