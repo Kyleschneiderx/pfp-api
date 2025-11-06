@@ -1,4 +1,4 @@
-import { Op } from 'sequelize';
+import { Sequelize, Op } from 'sequelize';
 
 export default class QueryBuilder {
     constructor(filter) {
@@ -32,15 +32,25 @@ export default class QueryBuilder {
      * @param {string} field.field
      * @param {string=} field.column
      * @param {string=} field.op
-     * @param {(value: any) => any=} field.callback
+     * @param {(value: any, {sequelize: Sequelize}) => any=} field.callback
      * @returns {{[p: string]: { [p: string]: any }}
      */
     allowedFilter(field) {
+        if (typeof field === 'string' && field.includes(':')) {
+            field = { field: field.split(':')[0], op: field.split(':')[1] };
+        }
+
         if (typeof field === 'object') {
+            if (!field.op && !field.callback) {
+                return {
+                    ...(this.filter?.[field.field] && { [field.column ?? field.field]: this.filter[field.field] }),
+                };
+            }
+
             if (field.op && field.callback) {
                 return {
                     ...(this.filter?.[field.field] && {
-                        [field.column ?? field.field]: { [Op[field.op]]: field.callback(this.filter[field.field]) },
+                        [field.column ?? field.field]: { [Op[field.op]]: field.callback(this.filter[field.field], { sequelize: Sequelize }) },
                     }),
                 };
             }
@@ -52,7 +62,7 @@ export default class QueryBuilder {
                               [Op[field.op]]:
                                   field.op === 'like' || field.io === 'notLike' ? `%${this.filter[field.field]}%` : this.filter[field.field],
                           }
-                        : { [Op.eq]: field.callback(this.filter[field.field]) },
+                        : { [Op.eq]: field.callback(this.filter[field.field], { sequelize: Sequelize }) },
                 }),
             };
         }
@@ -87,6 +97,34 @@ export default class QueryBuilder {
         return {
             limit: items,
             offset: page * items - items,
+        };
+    }
+
+    /**
+     * Create metadata for magination based on the result's count
+     * @param {number} count
+     * @returns {{page: number, page_items: number, max_page: number}}
+     */
+    paginateMetadata(count) {
+        const { page = 1, page_items: items = 50 } = this.filter;
+        return {
+            page: page,
+            page_items: items,
+            max_page: count ? Math.ceil(count / items) : 0,
+        };
+    }
+
+    /**
+     * Paginate result of sequelize query
+     * @param {object} result
+     * @param {number} count Result count
+     * @param {Model[]} rows Result data
+     * @returns {{data: any[], page: number, page_items: number, max_page: number}}
+     */
+    paginateResult({ count, rows }) {
+        return {
+            data: rows,
+            ...this.paginateMetadata(count),
         };
     }
 }
