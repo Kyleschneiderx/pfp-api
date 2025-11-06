@@ -1,0 +1,17 @@
+export default class BaseResource {
+    constructor(resource) {
+        this.resource = resource;
+    }
+
+    toJSON() {}
+
+    static collection(resources) {
+        if (!resources) return [];
+
+        return resources.map((resource) => new this(resource).toJSON());
+    }
+
+    when(condition, value, fallback = undefined) {
+        return condition ? value : fallback;
+    }
+}
