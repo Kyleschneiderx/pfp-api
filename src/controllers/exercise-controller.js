@@ -38,6 +38,7 @@ export default class ExerciseController {
             sort: req.query.sort,
             page: req.query.page ?? REPORT_DEFAULT_PAGE,
             pageItems: req.query.page_items ?? REPORT_DEFAULT_ITEMS,
+            include: ['exercise_category'],
         });
         return res.json(list);
     }
@@ -47,6 +48,7 @@ export default class ExerciseController {
             id: req.params.id,
             page: req.query.page ?? REPORT_DEFAULT_PAGE,
             pageItems: req.query.page_items ?? REPORT_DEFAULT_ITEMS,
+            include: ['exercise_category'],
         });
         return res.json(exercise.data[0]);
     }
