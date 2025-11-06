@@ -5,8 +5,9 @@ import newNonSubscriberUsersReminder from './new-non-subscriber-users-reminder.j
 import newSubscriberUsersReminder from './new-subscriber-users-reminder.js';
 import encryptKeyRotation from './encrypt-key-rotation.js';
 import meetingReminder from './meeting-reminder.js';
+import cleanupApiLogs from './cleanup-api-logs.js';
 
-export default ({ logger, userService, pfPlanService, notificationService, keyManager, meetingService } = {}) => [
+export default ({ logger, userService, pfPlanService, notificationService, keyManager, meetingService, loggerService } = {}) => [
     deactivateInactiveAccounts({ logger, userService, notificationService }),
     // scanPfPlanRetentionPeriod({ logger, pfPlanService }),
     dailyPfPlanReminder({ logger, pfPlanService, notificationService }),
@@ -15,4 +16,5 @@ export default ({ logger, userService, pfPlanService, notificationService, keyMa
     newSubscriberUsersReminder({ logger, userService, notificationService }),
     encryptKeyRotation({ logger, keyManager }),
     meetingReminder({ logger, meetingService, notificationService }),
+    cleanupApiLogs({ logger, loggerService }),
 ];
