@@ -71,7 +71,11 @@ export default async () => {
     };
 
     Object.assign(serviceContainer, {
-        selectionService: new services.SelectionService({ database: serviceContainer.database, logger: serviceContainer.logger }),
+        selectionService: new services.SelectionService({
+            database: serviceContainer.database,
+            logger: serviceContainer.logger,
+            queryBuilder: serviceContainer.queryBuilder,
+        }),
         loggerService: new services.LoggerService({ logger: serviceContainer.logger, database: serviceContainer.database }),
         emailService: new services.EmailService({
             logger: serviceContainer.logger,
@@ -126,6 +130,7 @@ export default async () => {
             notificationService: serviceContainer.notificationService,
             inAppPurchase: serviceContainer.inAppPurchase,
             facebookPixel: serviceContainer.facebookPixel,
+            queryBuilder: serviceContainer.queryBuilder,
         }),
         authService: new services.AuthService({
             database: serviceContainer.database,
@@ -149,6 +154,7 @@ export default async () => {
             storage: serviceContainer.storage,
             helper: serviceContainer.helper,
             file: serviceContainer.file,
+            queryBuilder: serviceContainer.queryBuilder,
         }),
         workoutService: new services.WorkoutService({
             logger: serviceContainer.logger,
@@ -212,6 +218,54 @@ export default async () => {
             helper: serviceContainer.helper,
             stripe: serviceContainer.stripe,
         }),
+        accountService: new services.AccountService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            helper: serviceContainer.helper,
+            password: serviceContainer.password,
+            queryBuilder: serviceContainer.queryBuilder,
+        }),
+        practiceService: new services.PracticeService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            helper: serviceContainer.helper,
+            queryBuilder: serviceContainer.queryBuilder,
+        }),
+    });
+
+    Object.assign(serviceContainer, {
+        authControllerAdmin: new controllers.admin.AuthController({
+            logger: serviceContainer.logger,
+            userService: serviceContainer.userService,
+            authService: serviceContainer.authService,
+            loggerService: serviceContainer.loggerService,
+            accountService: serviceContainer.accountService,
+        }),
+        exerciseControllerAdmin: new controllers.admin.ExerciseController({
+            logger: serviceContainer.logger,
+            exerciseService: serviceContainer.exerciseService,
+            loggerService: serviceContainer.loggerService,
+            storage: serviceContainer.storage,
+            awsStorage: serviceContainer.awsStorage,
+        }),
+        accountControllerAdmin: new controllers.admin.AccountController({
+            logger: serviceContainer.logger,
+            accountService: serviceContainer.accountService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        practiceControllerAdmin: new controllers.admin.PracticeController({
+            logger: serviceContainer.logger,
+            practiceService: serviceContainer.practiceService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        statsControllerAdmin: new controllers.admin.StatsController({
+            logger: serviceContainer.logger,
+            statsService: serviceContainer.statsService,
+        }),
+        selectionControllerAdmin: new controllers.admin.SelectionController({
+            logger: serviceContainer.logger,
+            selectionService: serviceContainer.selectionService,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -241,6 +295,7 @@ export default async () => {
         selectionController: new controllers.SelectionController({
             logger: serviceContainer.logger,
             selectionService: serviceContainer.selectionService,
+            queryBuilder: serviceContainer.queryBuilder,
         }),
         verificationController: new controllers.VerificationController({
             logger: serviceContainer.logger,
@@ -298,10 +353,7 @@ export default async () => {
             logger: serviceContainer.logger,
             settingsService: serviceContainer.settingsService,
         }),
-        statsController: new controllers.StatsController({
-            logger: serviceContainer.logger,
-            statsService: serviceContainer.statsService,
-        }),
+
         socketChatAiController: new controllers.socket.ChatAiController({
             logger: serviceContainer.logger,
             chatAiService: serviceContainer.chatAiService,
