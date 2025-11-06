@@ -31,7 +31,7 @@ export default class MiscellaneousController {
     }
 
     async handleSendContactSupportRoute(req, res) {
-        const user = await this.userService.getUser({ userId: req.auth.user_id, withProfile: true });
+        const user = await this.userService.getUser({ userId: req.auth.user_id, include: ['user_profile'] });
 
         await this.emailService.sendContactSupportEmail({
             receiver: {
@@ -69,7 +69,7 @@ export default class MiscellaneousController {
     }
 
     async handleSendFeedbackRoute(req, res) {
-        const user = await this.userService.getUser({ userId: req.auth.user_id, withProfile: true });
+        const user = await this.userService.getUser({ userId: req.auth.user_id, include: ['user_profile'] });
 
         await this.emailService.sendFeedbackEmail({
             receiver: {

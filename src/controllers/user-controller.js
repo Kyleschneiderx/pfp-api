@@ -260,7 +260,7 @@ export default class UserController {
     async handleSetupPasswordRoute(req, res) {
         const user = await this.userService.getUser({
             userId: req.auth.user_id,
-            withProfile: true,
+            include: ['user_profile'],
         });
 
         await this.userService.resetUserPassword(req.auth.user_id, req.body.password);
