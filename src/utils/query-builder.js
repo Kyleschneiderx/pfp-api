@@ -102,6 +102,30 @@ export default class QueryBuilder {
     }
 
     /**
+     * Generate sequelize order
+     *
+     * @param {string|[string, string]} includes
+     * @returns {{include: any[]}}
+     */
+    allowedSort(fields) {
+        if (!this.filter.sort || this.filter.sort?.length === 0) {
+            return { order: [['id', 'DESC']] };
+        }
+
+        const fieldMap = Object.fromEntries(fields.map((f) => (Array.isArray(f) ? f : [f, f])));
+
+        let order = this.filter.sort.filter((s) => fieldMap[s[0]]).map((s) => [fieldMap[s[0]], s[1]]);
+
+        if (order.length === 0) {
+            order = [['id', 'DESC']];
+        }
+
+        return {
+            order: order,
+        };
+    }
+
+    /**
      * Create metadata for magination based on the result's count
      * @param {number} count
      * @returns {{page: number, page_items: number, max_page: number}}
