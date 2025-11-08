@@ -24,6 +24,8 @@ export default async () => {
 
     const database = sequelize;
 
+    const resourceResolver = new utils.ResourceResolver({ logger: logger, database: database });
+
     const serviceContainer = {
         database: sequelize,
         repositories: repositories(fireStore),
@@ -67,7 +69,8 @@ export default async () => {
         awsStorage: awsStorage,
         openai: openai,
         queryBuilder: utils.QueryBuilder,
-        resourceResolver: new utils.ResourceResolver({ logger: logger, database: database }),
+        resourceResolver: resourceResolver,
+        routeResolver: utils.RouteResolver.init({ resourceResolver: resourceResolver }),
     };
 
     Object.assign(serviceContainer, {
