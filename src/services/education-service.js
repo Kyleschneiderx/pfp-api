@@ -393,11 +393,11 @@ export default class EducationService {
      * Get list of educations
      *
      * @param {object} filter
+     * @param {object} filter.auth Authenticated payload
      * @param {string=} filter.id Education id
      * @param {string=} filter.title Education title
      * @param {string=} filter.status_id Education status id
-     * @param {object=} filter.favorite
-     * @param {number} filter.favorite.userId User account id
+     * @param {boolean=} filter.favorite Educations in favorite list
      * @param {Array=} filter.sort Field and order to be use for sorting
      * @example [ [ {field}:{order} ] ]
      * @param {number=} filter.page Page for list to navigate
@@ -415,36 +415,34 @@ export default class EducationService {
         const builder = this.queryBuilder.init(filter);
         try {
             const list = builder.paginateResult(
-                await this.database.models.Educations.scope([
-                    {
-                        method: [
-                            'defaultOrder',
-                            filter.sort &&
-                                this.helper.parseSortList(
-                                    filter.sort,
-                                    {
-                                        id: undefined,
-                                        title: undefined,
-                                    },
-                                    this.database,
-                                ),
-                        ],
-                    },
-                ]).findAndCountAll({
+                await this.database.models.Educations.findAndCountAll({
                     nest: true,
                     subQuery: false,
                     distinct: true,
                     attributes: {
                         exclude: ['content'],
                     },
-                    order: [],
-                    ...builder.allowedPaginate(),
-                    ...builder.allowedInclude(['status', ['categories', () => ({ through: { as: 'content_categories' } })]]),
+                    ...builder.allowedInclude([
+                        'status',
+                        ['categories', () => ({ through: { as: 'content_categories' } })],
+                        [
+                            'user_favorite_educations',
+                            () => ({
+                                where: {
+                                    user_id: filter.auth.user_id,
+                                    ...(filter.favorite ? filter.favorite : {}),
+                                },
+                                required: !!filter.favorite,
+                            }),
+                        ],
+                    ]),
                     where: {
                         ...builder.allowedFilter('id'),
                         ...builder.allowedFilter({ field: 'title', op: 'substring' }),
                         ...builder.allowedFilter('status_id'),
                     },
+                    ...builder.allowedSort(['id', 'title']),
+                    ...builder.allowedPaginate(),
                 }),
             );
 
@@ -566,6 +564,44 @@ export default class EducationService {
     /**
      * Get education details
      *
+     * @param {Educations} education Education model instance
+     * @returns {Promise<Educations>} Educations model instance
+     * @throws {InternalServerError} If failed to get educations
+     */
+    async detail(education) {
+        try {
+            education.shareInfo = async (userId) => {
+                const [user, selectPfPlan] = await Promise.all([
+                    this.database.models.Users.findOne({
+                        where: {
+                            id: userId,
+                        },
+                    }),
+                    this.database.models.UserPfPlans.findOne({
+                        where: {
+                            user_id: userId,
+                        },
+                    }),
+                ]);
+
+                return {
+                    user_type_id: user?.type_id ?? null,
+                    selected_pf_plan_id: selectPfPlan?.pf_plan_id ?? null,
+                };
+            };
+
+            return education;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get education details', error);
+        }
+    }
+
+    /**
+     * Get education details
+     *
+     * @deprecated
      * @param {number} id Education id
      * @param {object} filter
      * @param {number=} filter.statusId Education status id
@@ -744,7 +780,7 @@ export default class EducationService {
      */
     async updateUserFavoriteEducations(userId, educationId, favoriteStatus) {
         try {
-            const [userEducationFavorite, createdUserEducationFavorite] = await this.database.models.UserFavoriteEducations.findOrCreate({
+            const [favorite] = await this.database.models.UserFavoriteEducations.findOrCreate({
                 where: {
                     user_id: userId,
                     education_id: educationId,
@@ -756,13 +792,13 @@ export default class EducationService {
                 },
             });
 
-            if (userEducationFavorite) {
-                userEducationFavorite.is_favorite = favoriteStatus;
+            if (favorite) {
+                favorite.is_favorite = favoriteStatus;
 
-                await userEducationFavorite.save();
+                await favorite.save();
             }
 
-            return userEducationFavorite ?? createdUserEducationFavorite;
+            return favorite;
         } catch (error) {
             this.logger.error('Failed to update favorite educations.', error);
 
