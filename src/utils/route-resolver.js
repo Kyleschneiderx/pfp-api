@@ -50,6 +50,8 @@ export default class RouteResolver {
     }
 
     resolve(method) {
+        const middlewares = this._middlewares;
+        this._middlewares = [];
         return [
             async (req, _, next) => {
                 this._resources = await Promise.all(
@@ -59,10 +61,8 @@ export default class RouteResolver {
                 );
                 next();
             },
-            ...this._middlewares,
+            ...middlewares,
             async (req, res, next) => {
-                this._middlewares = [];
-
                 try {
                     await this._controller[method].call(this._controller, { req, res, next, ...Object.fromEntries(this._resources) });
                 } catch (err) {

@@ -35,6 +35,8 @@ export default (container) => {
         userService: container.userService,
     });
 
+    const verifyUser = middlewares.verifyUser(container);
+
     const verifyPremiumUser = middlewares.verifyPremiumUser({ userService: container.userService });
 
     router.use('/assets', routeAsset({ helper: container.helper }));
@@ -211,19 +213,12 @@ export default (container) => {
 
     router.use('/v1/chats/groups', routeV1ChatGroup(container));
 
-    router.use(
-        '/v1/selections',
-        routeV1Selections({
-            verifyAdmin: middlewares.verifyAdmin,
-            ...container,
-        }),
-    );
+    router.use('/v1/selections', routeV1Selections(container));
 
     router.use(
         '/v1/users',
         routeV1Users({
-            verifyAdmin: middlewares.verifyAdmin,
-            verifyUser: middlewares.verifyUser,
+            verifyUser: verifyUser,
             verifyPremiumUser: verifyPremiumUser,
             ...container,
         }),
@@ -232,8 +227,7 @@ export default (container) => {
     router.use(
         '/v1/workouts',
         routeV1Workouts({
-            verifyAdmin: middlewares.verifyAdmin,
-            verifyUser: middlewares.verifyUser,
+            verifyUser: verifyUser,
             verifyPremiumUser: verifyPremiumUser,
             ...container,
         }),
@@ -242,8 +236,7 @@ export default (container) => {
     router.use(
         '/v1/pf-plans',
         routeV1PfPlans({
-            verifyAdmin: middlewares.verifyAdmin,
-            verifyUser: middlewares.verifyUser,
+            verifyUser: verifyUser,
             verifyPremiumUser: verifyPremiumUser,
             ...container,
         }),
@@ -252,8 +245,7 @@ export default (container) => {
     router.use(
         '/v1/educations',
         routeV1Educations({
-            verifyAdmin: middlewares.verifyAdmin,
-            verifyUser: middlewares.verifyUser,
+            verifyUser: verifyUser,
             verifyPremiumUser: verifyPremiumUser,
             ...container,
         }),
@@ -262,34 +254,20 @@ export default (container) => {
     router.use(
         '/v1/notifications',
         routeV1Notifications({
-            verifyUser: middlewares.verifyUser,
-            verifyAdmin: middlewares.verifyAdmin,
+            verifyUser: verifyUser,
             verifyPremiumUser: verifyPremiumUser,
             ...container,
         }),
     );
 
-    router.use(
-        '/v1/schedules',
-        routeV1Schedules({
-            verifyAdmin: middlewares.verifyAdmin,
-            ...container,
-        }),
-    );
+    router.use('/v1/schedules', routeV1Schedules(container));
 
-    router.use(
-        '/v1/meetings',
-        routeV1Meetings({
-            verifyAdmin: middlewares.verifyAdmin,
-            ...container,
-        }),
-    );
+    router.use('/v1/meetings', routeV1Meetings(container));
 
     router.use(
         '/v1/payments',
         routeV1Payments({
-            verifyAdmin: middlewares.verifyAdmin,
-            verifyUser: middlewares.verifyUser,
+            verifyUser: verifyUser,
             ...container,
         }),
     );
