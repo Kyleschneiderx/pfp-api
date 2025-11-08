@@ -12,7 +12,7 @@ export default class QueryBuilder {
     /**
      * Generate sequelize include using association alias or using callback for customizable include
      *
-     * @param {string|[string, () => void]} includes
+     * @param {string|[string, () => object]} includes
      * @returns {{include: any[]}}
      */
     allowedInclude(includes) {
@@ -94,6 +94,7 @@ export default class QueryBuilder {
      */
     allowedPaginate() {
         const { page = 1, page_items: items = 50 } = this.filter;
+
         return {
             limit: items,
             offset: page * items - items,
