@@ -1,35 +1,35 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/workouts/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ verifyUser, verifyPremiumUser, workoutController, workoutService }) => {
+export default ({ workoutController, routeResolver, verifyPremiumUser, ...container }) => {
     const router = express.Router();
 
-    router.get('/', [validateInput(validations.getWorkoutsValidation())], workoutController.handleGetWorkoutsRoute.bind(workoutController));
+    const resolver = routeResolver.create(workoutController);
+
+    router.get('/', resolver.validate(validations.getWorkoutsValidation()).resolve('handleGetWorkoutsRoute'));
 
     router.get(
         '/favorites',
-        [validateInput(validations.getFavoriteWorkoutsValidation()), verifyUser, verifyPremiumUser],
-        workoutController.handleGetFavoriteWorkoutsRoute.bind(workoutController),
+        resolver.middleware(verifyPremiumUser).validate(validations.getFavoriteWorkoutsValidation()).resolve('handleGetFavoriteWorkoutsRoute'),
     );
 
-    router.get(
-        '/:id',
-        [validateInput([commonValidations.workoutIdValidation({ workoutService })])],
-        workoutController.handleGetWorkoutRoute.bind(workoutController),
-    );
+    router.get('/:id', resolver.validate(commonValidations.workoutIdValidation(container)).resolve('handleGetWorkoutRoute'));
 
     router.post(
         '/:id/favorite',
-        [validateInput([validations.updateFavoriteWorkoutValidation({ workoutService, isFavorite: true })]), verifyUser, verifyPremiumUser],
-        workoutController.handleAddFavoriteWorkoutRoute.bind(workoutController),
+        resolver
+            .middleware(verifyPremiumUser)
+            .validate(validations.updateFavoriteWorkoutValidation({ ...container, isFavorite: true }))
+            .resolve('updateFavoriteWorkoutValidation'),
     );
 
     router.delete(
         '/:id/favorite',
-        [validateInput([validations.updateFavoriteWorkoutValidation({ workoutService, isUnfavorite: true })]), verifyUser, verifyPremiumUser],
-        workoutController.handleRemoveFavoriteWorkoutRoute.bind(workoutController),
+        resolver
+            .middleware(verifyPremiumUser)
+            .validate(validations.updateFavoriteWorkoutValidation({ ...container, isUnfavorite: true }))
+            .resolve('handleRemoveFavoriteWorkoutRoute'),
     );
 
     return router;

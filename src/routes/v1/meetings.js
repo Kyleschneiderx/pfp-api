@@ -1,30 +1,19 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/meetings/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ meetingController, scheduleService, meetingService, verifyAdmin, paymentService }) => {
+export default ({ meetingController, routeResolver, ...container }) => {
     const router = express.Router();
 
-    router.get('/', validateInput(validations.getMeetingsValidation()), meetingController.handleGetMeetingsRoute.bind(meetingController));
+    const resolver = routeResolver.create(meetingController);
 
-    router.put(
-        '/:id/cancel',
-        validateInput([commonValidations.meetingIdValidation({ meetingService })]),
-        meetingController.handleCancelMeetingRoute.bind(meetingController),
-    );
+    router.get('/', resolver.validate(validations.getMeetingsValidation()).resolve('handleGetMeetingsRoute'));
 
-    router.get(
-        '/:id',
-        validateInput([commonValidations.meetingIdValidation({ meetingService })]),
-        meetingController.handleGetMeetingRoute.bind(meetingController),
-    );
+    router.put('/:id/cancel', resolver.validate(commonValidations.meetingIdValidation(container)).resolve('handleCancelMeetingRoute'));
 
-    router.post(
-        '/',
-        validateInput(validations.createMeetingValidation({ meetingService, scheduleService, paymentService })),
-        meetingController.handleCreateMeetingRoute.bind(meetingController),
-    );
+    router.get('/:id', resolver.validate(commonValidations.meetingIdValidation(container)).resolve('handleGetMeetingRoute'));
+
+    router.post('/', resolver.validate(validations.createMeetingValidation(container)).resolve('handleCreateMeetingRoute'));
 
     return router;
 };

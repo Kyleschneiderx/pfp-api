@@ -1,42 +1,23 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/pf-plans/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ pfPlanController, pfPlanService, exerciseService, selectionService, file, educationService }) => {
+export default ({ pfPlanController, routeResolver, ...container }) => {
     const router = express.Router();
 
-    router.get('/', [validateInput(validations.getPfPlansValidation())], pfPlanController.handleGetPfPlansRoute.bind(pfPlanController));
+    const resolver = routeResolver.create(pfPlanController);
 
-    router.get(
-        '/:id',
-        [validateInput([commonValidations.pfPlanIdValidation({ pfPlanService })])],
-        pfPlanController.handleGetPfPlanRoute.bind(pfPlanController),
-    );
+    router.get('/', resolver.validate(validations.getPfPlansValidation()).resolve('handleGetPfPlansRoute'));
 
-    router.post(
-        '/',
-        validateInput(validations.createPfPlanValidation({ pfPlanService, exerciseService, selectionService, file, educationService })),
-        pfPlanController.handleCreatePfPlanRoute.bind(pfPlanController),
-    );
+    router.get('/:id', resolver.validate(commonValidations.pfPlanIdValidation(container)).resolve('handleGetPfPlanRoute'));
 
-    router.post(
-        '/:id/duplicate',
-        validateInput([commonValidations.pfPlanIdValidation({ pfPlanService })]),
-        pfPlanController.handleDuplicatePfPlanRoute.bind(pfPlanController),
-    );
+    router.post('/', resolver.validate(validations.createPfPlanValidation(container)).resolve('handleCreatePfPlanRoute'));
 
-    router.put(
-        '/:id',
-        validateInput(validations.updatePfPlanValidation({ pfPlanService, exerciseService, educationService, selectionService, file })),
-        pfPlanController.handleUpdatePfPlanRoute.bind(pfPlanController),
-    );
+    router.post('/:id/duplicate', resolver.validate(commonValidations.pfPlanIdValidation(container)).resolve('handleDuplicatePfPlanRoute'));
 
-    router.delete(
-        '/:id',
-        validateInput([commonValidations.pfPlanIdValidation({ pfPlanService })]),
-        pfPlanController.handleRemovePfPlanRoute.bind(pfPlanController),
-    );
+    router.put('/:id', resolver.validate(validations.updatePfPlanValidation(container)).resolve('handleUpdatePfPlanRoute'));
+
+    router.delete('/:id', resolver.validate(commonValidations.pfPlanIdValidation(container)).resolve('handleRemovePfPlanRoute'));
 
     return router;
 };

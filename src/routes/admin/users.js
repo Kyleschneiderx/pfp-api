@@ -1,94 +1,46 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/users/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ userController, userService, file, selectionService, password, pfPlanService, exerciseService, educationService }) => {
+export default ({ userController, routeResolver, ...container }) => {
     const router = express.Router();
 
-    router.get(
-        '/:user_id',
-        validateInput([commonValidations.userAccessUserIdValidation({ userService })]),
-        userController.handleGetUserRoute.bind(userController),
-    );
+    const resolver = routeResolver.create(userController);
+
+    router.get('/:user_id', resolver.validate(commonValidations.userAccessUserIdValidation(container)).resolve('handleGetUserRoute'));
 
     router.get(
         '/:user_id/pf-plan-progress',
-        [validateInput(validations.getUserPfPlanProgressValidation({ userService, pfPlanService }))],
-        userController.handleGetUserPfPlanProgressRoute.bind(userController),
+        resolver.validate(validations.getUserPfPlanProgressValidation(container)).resolve('handleGetUserPfPlanProgressRoute'),
     );
 
-    // router.put(
-    //     '/:user_id/password',
-    //     [validateInput(validations.changePasswordValidation({ userService, password })), verifyUser],
-    //     userController.handleChangePasswordRoute.bind(userController),
-    // );
+    router.get('/:user_id/survey', resolver.validate(commonValidations.userIdValidation(container)).resolve('handleGetUserSurveyRoute'));
 
-    router.get(
-        '/:user_id/survey',
-        [validateInput([commonValidations.userIdValidation({ userService })])],
-        userController.handleGetUserSurveyRoute.bind(userController),
-    );
-
-    router.get(
-        '/:user_id/schedule',
-        validateInput([commonValidations.userIdValidation({ userService })]),
-        userController.handleGetUserScheduleRoute.bind(userController),
-    );
+    router.get('/:user_id/schedule', resolver.validate(commonValidations.userIdValidation(container)).resolve('handleGetUserScheduleRoute'));
 
     router.put(
         '/:user_id/pf-plan/:id',
-        validateInput(
-            validations.updatePersonalizedPfPlanValidation({ pfPlanService, exerciseService, selectionService, file, educationService, userService }),
-        ),
-        userController.handleUpdatePersonalizedPfPlan.bind(userController),
+        resolver.validate(validations.updatePersonalizedPfPlanValidation(container)).resolve('handleUpdatePersonalizedPfPlan'),
     );
 
-    router.get(
-        '/:user_id/pf-plan',
-        validateInput([commonValidations.userIdValidation({ userService })]),
-        userController.handleGetPersonalizedPfPlan.bind(userController),
-    );
+    router.get('/:user_id/pf-plan', resolver.validate(commonValidations.userIdValidation(container)).resolve('handleGetPersonalizedPfPlan'));
 
     router.post(
         '/:user_id/pf-plan',
-        validateInput(
-            validations.createPersonalizedPfPlanValidation({ pfPlanService, exerciseService, selectionService, file, educationService, userService }),
-        ),
-        userController.handleCreatePersonalizedPfPlan.bind(userController),
+        resolver.validate(validations.createPersonalizedPfPlanValidation(container)).resolve('handleCreatePersonalizedPfPlan'),
     );
 
-    router.post(
-        '/:user_id/invite',
-        validateInput([validations.sendInviteValidation({ userService })]),
-        userController.handleSendUserInviteRoute.bind(userController),
-    );
+    router.post('/:user_id/invite', resolver.validate(validations.sendInviteValidation(container)).resolve('handleSendUserInviteRoute'));
 
-    router.post(
-        '/',
-        validateInput(validations.createUserValidation({ userService, file, selectionService })),
-        userController.handleCreateUserRoute.bind(userController),
-    );
+    router.post('/', resolver.validate(validations.createUserValidation(container)).resolve('handleCreateUserRoute'));
 
-    router.put(
-        '/:user_id',
-        validateInput(validations.updateUserValidation({ userService, file, selectionService })),
-        userController.handleUpdateUserRoute.bind(userController),
-    );
+    router.put('/:user_id', resolver.validate(validations.updateUserValidation(container)).resolve('handleUpdateUserRoute'));
 
-    router.delete(
-        '/:user_id',
-        validateInput(validations.removeUserValidation({ userService })),
-        userController.handleRemoveUserRoute.bind(userController),
-    );
+    router.delete('/:user_id', resolver.validate(validations.removeUserValidation(container)).resolve('handleRemoveUserRoute'));
 
-    router.get('/', validateInput(validations.getUsersValidation()), userController.handleGetUsersRoute.bind(userController));
+    router.get('/', resolver.validate(validations.getUsersValidation()).resolve('handleGetUsersRoute'));
 
-    router.delete(
-        '/:user_id/photo',
-        validateInput([commonValidations.userIdValidation({ userService })]),
-        userController.handleRemoveUserPhotoRoute.bind(userController),
-    );
+    router.delete('/:user_id/photo', resolver.validate(commonValidations.userIdValidation(container)).resolve('handleRemoveUserPhotoRoute'));
 
     return router;
 };

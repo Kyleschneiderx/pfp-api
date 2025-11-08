@@ -6,7 +6,7 @@ export default class ChatAiController {
         this.loggerService = loggerService;
     }
 
-    async handlePostMessage(req, res) {
+    async handlePostMessage({ req, res }) {
         const response = await this.chatAiService.postMessageToAiCoach({
             userId: req.auth.user_id,
             message: req.body.message,
@@ -18,7 +18,7 @@ export default class ChatAiController {
         });
     }
 
-    async handleGetMessages(req, res) {
+    async handleGetMessages({ req, res }) {
         const response = await this.chatAiService.getAiCoachMessages({
             userId: req.auth.user_id,
             nextPageId: req.query.next_page_id,
@@ -28,7 +28,7 @@ export default class ChatAiController {
         return res.json(response);
     }
 
-    async handleDeleteConversation(req, res) {
+    async handleDeleteConversation({ req, res }) {
         await this.chatAiService.deleteAiCoachConversation(req.params.id);
 
         return res.status(204).send('');

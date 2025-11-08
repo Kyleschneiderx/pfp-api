@@ -17,7 +17,7 @@ export default class WorkoutController {
         this.loggerService = loggerService;
     }
 
-    async handleCreateWorkoutRoute(req, res) {
+    async handleCreateWorkoutRoute({ req, res }) {
         const workout = await this.workoutService.createWorkout({
             name: req.body.name,
             description: req.body.description,
@@ -32,7 +32,7 @@ export default class WorkoutController {
         return res.status(201).json(workout);
     }
 
-    async handleGetWorkoutsRoute(req, res) {
+    async handleGetWorkoutsRoute({ req, res }) {
         const list = await this.workoutService.getWorkouts({
             id: req.query.id,
             name: req.query.name,
@@ -47,7 +47,7 @@ export default class WorkoutController {
         return res.json(list);
     }
 
-    async handleGetWorkoutRoute(req, res) {
+    async handleGetWorkoutRoute({ req, res }) {
         const user = await this.userService.getUser({ userId: req.auth.user_id });
 
         const workout = await this.workoutService.getWorkoutDetails(req.params.id, {
@@ -64,7 +64,7 @@ export default class WorkoutController {
         return res.json(workout);
     }
 
-    async handleRemoveWorkoutRoute(req, res) {
+    async handleRemoveWorkoutRoute({ req, res }) {
         await this.workoutService.removeWorkout(req.params.id);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_WORKOUT);
@@ -72,7 +72,7 @@ export default class WorkoutController {
         return res.json({ msg: 'Successfully removed workout.' });
     }
 
-    async handleUpdateWorkoutRoute(req, res) {
+    async handleUpdateWorkoutRoute({ req, res }) {
         const workout = await this.workoutService.updateWorkout({
             id: req.params.id,
             name: req.body.name,
@@ -88,7 +88,7 @@ export default class WorkoutController {
         return res.json(workout);
     }
 
-    async handleAddFavoriteWorkoutRoute(req, res) {
+    async handleAddFavoriteWorkoutRoute({ req, res }) {
         const userWorkoutFavorite = await this.workoutService.updateUserFavoriteWorkouts(req.auth.user_id, req.params.id, FAVORITE_WORKOUT_STATUS);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.ADD_FAVORITE_WORKOUT);
@@ -96,7 +96,7 @@ export default class WorkoutController {
         return res.json(userWorkoutFavorite);
     }
 
-    async handleRemoveFavoriteWorkoutRoute(req, res) {
+    async handleRemoveFavoriteWorkoutRoute({ req, res }) {
         await this.workoutService.updateUserFavoriteWorkouts(req.auth.user_id, req.params.id, UNFAVORITE_WORKOUT_STATUS);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_FAVORITE_WORKOUT);
@@ -104,7 +104,7 @@ export default class WorkoutController {
         return res.json({ msg: 'Successfully removed workout to favorites.' });
     }
 
-    async handleGetFavoriteWorkoutsRoute(req, res) {
+    async handleGetFavoriteWorkoutsRoute({ req, res }) {
         const list = await this.workoutService.getWorkouts({
             id: req.query.id,
             name: req.query.name,

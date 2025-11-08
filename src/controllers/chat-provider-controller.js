@@ -6,7 +6,7 @@ export default class ChatProviderController {
         this.loggerService = loggerService;
     }
 
-    async handlePostMessageRoute(req, res) {
+    async handlePostMessageRoute({ req, res }) {
         const group = await this.chatService.postMessage({
             userId: req.auth.user_id,
             conversationId: req.params.conversationId,
@@ -16,7 +16,7 @@ export default class ChatProviderController {
         return res.status(201).json(group);
     }
 
-    async handleGetConversationsRoute(req, res) {
+    async handleGetConversationsRoute({ req, res }) {
         const conversations = await this.chatService.getConversations({
             userId: req.auth.account_type_id !== ADMIN_ACCOUNT_TYPE_ID ? req.auth.user_id : null,
             isGroup: false,
@@ -27,13 +27,13 @@ export default class ChatProviderController {
         return res.json(conversations);
     }
 
-    async handleGetConversationRoute(req, res) {
+    async handleGetConversationRoute({ req, res }) {
         const conversation = await this.chatService.getConversation(req.params.conversationId);
 
         return res.json(conversation);
     }
 
-    async handleGetMessagesRoute(req, res) {
+    async handleGetMessagesRoute({ req, res }) {
         const messages = await this.chatService.getMessages({
             conversationId: req.params.conversationId,
             nextPageId: req.query.next_page_id,

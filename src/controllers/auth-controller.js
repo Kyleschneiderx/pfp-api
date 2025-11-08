@@ -8,7 +8,7 @@ export default class AuthController {
         this.loggerService = loggerService;
     }
 
-    async handleLoginRoute(req, res) {
+    async handleLoginRoute({ req, res }) {
         const token = this.authService.generateSession(req.user);
 
         await this.userService.updateUserLastLogin(req.user.id);
@@ -35,7 +35,7 @@ export default class AuthController {
         });
     }
 
-    async handleRefreshTokenRoute(req, res) {
+    async handleRefreshTokenRoute({ req, res }) {
         const user = this.userService.getUser({ userId: req.user });
 
         const token = this.authService.generateSession(user);

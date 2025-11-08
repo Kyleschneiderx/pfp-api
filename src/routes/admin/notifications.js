@@ -1,15 +1,12 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/notifications/index.js';
 
-export default ({ notificationController }) => {
+export default ({ notificationController, routeResolver }) => {
     const router = express.Router();
 
-    router.post(
-        '/push-notifications',
-        validateInput(validations.sendPushNotificationValidation()),
-        notificationController.handleSendPushNotificationRoute.bind(notificationController),
-    );
+    const resolver = routeResolver.create(notificationController);
+
+    router.post('/push-notifications', resolver.validate(validations.sendPushNotificationValidation()).resolve('handleSendPushNotificationRoute'));
 
     return router;
 };

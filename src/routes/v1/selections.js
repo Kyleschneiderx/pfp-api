@@ -1,9 +1,11 @@
 import express from 'express';
 
-export default ({ selectionController }) => {
+export default ({ selectionController, routeResolver }) => {
     const router = express.Router();
 
-    router.get('/', selectionController.handleSelectionsRoute.bind(selectionController));
+    const resolver = routeResolver.create(selectionController);
+
+    router.get('/', resolver.resolve('handleSelectionsRoute'));
 
     return router;
 };

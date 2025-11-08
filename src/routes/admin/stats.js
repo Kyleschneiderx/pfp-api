@@ -1,14 +1,15 @@
 import express from 'express';
-import resolveRoute from '../../middlewares/resolve-route.js';
 
-export default ({ statsControllerAdmin, resourceResolver }) => {
+export default ({ statsControllerAdmin, routeResolver }) => {
     const router = express.Router();
 
-    router.get('/user-summary', resolveRoute(resourceResolver, statsControllerAdmin.handleGetUserSummaryRoute.bind(statsControllerAdmin)));
+    const resolver = routeResolver.create(statsControllerAdmin);
 
-    router.get('/page-tracking', resolveRoute(resourceResolver, statsControllerAdmin.handlePageTrackingStatsRoute.bind(statsControllerAdmin)));
+    router.get('/user-summary', resolver.resolve('handleGetUserSummaryRoute'));
 
-    router.get('/user-coach-prompt', resolveRoute(resourceResolver, statsControllerAdmin.handleAiMessageStatsRoute.bind(statsControllerAdmin)));
+    router.get('/page-tracking', resolver.resolve('handlePageTrackingStatsRoute'));
+
+    router.get('/user-coach-prompt', resolver.resolve('handleAiMessageStatsRoute'));
 
     return router;
 };

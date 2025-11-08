@@ -17,7 +17,7 @@ export default class PfPlanController {
         this.loggerService = loggerService;
     }
 
-    async handleCreatePfPlanRoute(req, res) {
+    async handleCreatePfPlanRoute({ req, res }) {
         const pfPlan = await this.pfPlanService.createPfPlan({
             name: req.body.name,
             description: req.body.description,
@@ -34,7 +34,7 @@ export default class PfPlanController {
         return res.status(201).json(pfPlan);
     }
 
-    async handleGetPfPlansRoute(req, res) {
+    async handleGetPfPlansRoute({ req, res }) {
         let withArchive = false;
 
         try {
@@ -60,7 +60,7 @@ export default class PfPlanController {
         return res.json(list);
     }
 
-    async handleGetPfPlanRoute(req, res) {
+    async handleGetPfPlanRoute({ req, res }) {
         let withArchive = false;
 
         try {
@@ -82,7 +82,7 @@ export default class PfPlanController {
         return res.json(workout);
     }
 
-    async handleRemovePfPlanRoute(req, res) {
+    async handleRemovePfPlanRoute({ req, res }) {
         await this.pfPlanService.removePfPlan(req.params.id);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_PF_PLAN);
@@ -90,7 +90,7 @@ export default class PfPlanController {
         return res.json({ msg: 'Successfully removed PF plan.' });
     }
 
-    async handleUpdatePfPlanRoute(req, res) {
+    async handleUpdatePfPlanRoute({ req, res }) {
         const workout = await this.pfPlanService.updatePfPlan({
             id: req.params.id,
             name: req.body.name,
@@ -108,7 +108,7 @@ export default class PfPlanController {
         return res.json(workout);
     }
 
-    async handleDuplicatePfPlanRoute(req, res) {
+    async handleDuplicatePfPlanRoute({ req, res }) {
         const pfPlan = await this.pfPlanService.duplicatePfPlan(req.params.id);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.DUPLICATE_PF_PLAN);
@@ -116,7 +116,7 @@ export default class PfPlanController {
         return res.status(201).json(pfPlan);
     }
 
-    async handleAddFavoritePfPlanRoute(req, res) {
+    async handleAddFavoritePfPlanRoute({ req, res }) {
         const userWorkoutFavorite = await this.pfPlanService.updateUserFavoritePfPlans(req.auth.user_id, req.params.id, FAVORITE_PF_PLAN_STATUS);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.ADD_FAVORITE_PF_PLAN);
@@ -124,7 +124,7 @@ export default class PfPlanController {
         return res.json(userWorkoutFavorite);
     }
 
-    async handleRemoveFavoritePfPlanRoute(req, res) {
+    async handleRemoveFavoritePfPlanRoute({ req, res }) {
         await this.pfPlanService.updateUserFavoritePfPlans(req.auth.user_id, req.params.id, UNFAVORITE_PF_PLAN_STATUS);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_FAVORITE_PF_PLAN);
@@ -132,7 +132,7 @@ export default class PfPlanController {
         return res.json({ msg: 'Successfully removed PF plan to favorites.' });
     }
 
-    async handleGetFavoritePfPlansRoute(req, res) {
+    async handleGetFavoritePfPlansRoute({ req, res }) {
         const favorites = await this.pfPlanService.getPfPlans({
             authenticatedUser: req.auth,
             id: req.query.id,
@@ -148,7 +148,7 @@ export default class PfPlanController {
         return res.json(favorites);
     }
 
-    async handleSelectPfPlanRoute(req, res) {
+    async handleSelectPfPlanRoute({ req, res }) {
         const user = await this.userService.getUser({ userId: req.auth.user_id });
 
         const pfPlanList = await this.pfPlanService.getPfPlans({
@@ -170,7 +170,7 @@ export default class PfPlanController {
         return res.json({ msg: 'Successfully selected PF plan.' });
     }
 
-    async handleDeselectPfPlanRoute(req, res) {
+    async handleDeselectPfPlanRoute({ req, res }) {
         await this.pfPlanService.deselectPfPlan(req.params.id, req.auth.user_id);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.DESELECT_PF_PLAN);
@@ -178,7 +178,7 @@ export default class PfPlanController {
         return res.json({ msg: 'Successfully deselected PF plan.' });
     }
 
-    async handleUpdatePfPlanProgressRoute(req, res) {
+    async handleUpdatePfPlanProgressRoute({ req, res }) {
         const pfPlanProgress = await this.pfPlanService.updatePfPlanProgress(req.params.id, {
             userId: req.auth.user_id,
             content: req.pfPlanContent,

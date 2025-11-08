@@ -38,7 +38,7 @@ export default class AuthController {
         });
     }
 
-    async handleRefreshTokenRoute(req, res) {
+    async handleRefreshTokenRoute({ req, res }) {
         const user = this.userService.getUser({ userId: req.user });
 
         const token = this.authService.generateSession(user);

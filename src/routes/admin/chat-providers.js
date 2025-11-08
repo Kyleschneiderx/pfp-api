@@ -1,15 +1,17 @@
 import express from 'express';
 
-export default ({ chatProviderController }) => {
+export default ({ chatProviderController, routeResolver }) => {
     const router = express.Router();
 
-    router.get('/', chatProviderController.handleGetConversationsRoute.bind(chatProviderController));
+    const resolver = routeResolver.create(chatProviderController);
 
-    router.get('/:conversationId', chatProviderController.handleGetConversationRoute.bind(chatProviderController));
+    router.get('/', resolver.resolve('handleGetConversationsRoute'));
 
-    router.get('/:conversationId/messages', chatProviderController.handleGetMessagesRoute.bind(chatProviderController));
+    router.get('/:conversationId', resolver.resolve('handleGetConversationRoute'));
 
-    router.post('/:conversationId/messages', chatProviderController.handlePostMessageRoute.bind(chatProviderController));
+    router.get('/:conversationId/messages', resolver.resolve('handleGetMessagesRoute'));
+
+    router.post('/:conversationId/messages', resolver.resolve('handlePostMessageRoute'));
 
     return router;
 };

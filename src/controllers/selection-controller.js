@@ -3,13 +3,13 @@ export default class SelectionController {
         this.selectionService = selectionService;
     }
 
-    async handleSelectionsRoute(req, res) {
+    async handleSelectionsRoute({ req, res }) {
         return res.json({
             data: await this.selectionService.getSelections(req.query),
         });
     }
 
-    async handleCreateExerciseCategoryRoute(req, res) {
+    async handleCreateExerciseCategoryRoute({ req, res }) {
         const category = await this.selectionService.createExerciseCategory({
             value: req.body.name,
         });
@@ -17,7 +17,7 @@ export default class SelectionController {
         return res.status(201).json(category);
     }
 
-    async handleUpdateExerciseCategoryRoute(req, res) {
+    async handleUpdateExerciseCategoryRoute({ req, res }) {
         const category = await this.selectionService.updateExerciseCategory(req.params.id, {
             value: req.body.name,
         });
@@ -25,13 +25,13 @@ export default class SelectionController {
         return res.json(category);
     }
 
-    async handleRemoveExerciseCategoryRoute(req, res) {
+    async handleRemoveExerciseCategoryRoute({ req, res }) {
         await this.selectionService.removeExerciseCategory(req.params.id);
 
         return res.json({ msg: 'Successfully removed category.' });
     }
 
-    async handleCreateContentCategoryRoute(req, res) {
+    async handleCreateContentCategoryRoute({ req, res }) {
         const category = await this.selectionService.createContentCategory({
             description: req.body.description,
             questionId: req.body.question_id,
@@ -40,7 +40,7 @@ export default class SelectionController {
         return res.status(201).json(category);
     }
 
-    async handleUpdateContentCategoryRoute(req, res) {
+    async handleUpdateContentCategoryRoute({ req, res }) {
         const category = await this.selectionService.updateContentCategory(req.params.id, {
             description: req.body.description,
             questionId: req.body.question_id,
@@ -49,7 +49,7 @@ export default class SelectionController {
         return res.json(category);
     }
 
-    async handleRemoveContentCategoryRoute(req, res) {
+    async handleRemoveContentCategoryRoute({ req, res }) {
         await this.selectionService.removeContentCategory(req.params.id);
 
         return res.json({ msg: 'Successfully removed category.' });
