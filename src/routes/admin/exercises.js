@@ -1,43 +1,22 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/exercises/index.js';
-import resolveRoute from '../../middlewares/resolve-route.js';
 
-export default ({ exerciseControllerAdmin, exerciseService, selectionService, file, resourceResolver }) => {
+export default ({ exerciseControllerAdmin, routeResolver, ...container }) => {
     const router = express.Router();
 
-    router.post(
-        '/',
-        validateInput(validations.createExerciseValidation({ exerciseService, file, selectionService })),
-        resolveRoute(resourceResolver, exerciseControllerAdmin.handleCreateExerciseRoute.bind(exerciseControllerAdmin)),
-    );
+    const resolver = routeResolver.create(exerciseControllerAdmin);
 
-    router.get(
-        '/',
-        validateInput(validations.getExercisesValidation()),
-        resolveRoute(resourceResolver, exerciseControllerAdmin.handleGetExercisesRoute.bind(exerciseControllerAdmin)),
-    );
+    router.post('/', resolver.validate(validations.createExerciseValidation(container)).resolve('handleCreateExerciseRoute'));
 
-    router.get(
-        '/:exercise',
-        resolveRoute(resourceResolver, exerciseControllerAdmin.handleGetExerciseRoute.bind(exerciseControllerAdmin), 'exercise'),
-    );
+    router.get('/', resolver.validate(validations.getExercisesValidation()).resolve('handleGetExercisesRoute'));
 
-    router.get(
-        '/:exercise/videos/download',
-        resolveRoute(resourceResolver, exerciseControllerAdmin.handleDownloadExerciseVideoRoute.bind(exerciseControllerAdmin), 'exercise'),
-    );
+    router.get('/:exercise', resolver.resolve('handleGetExerciseRoute'));
 
-    router.delete(
-        '/:exercise',
-        resolveRoute(resourceResolver, exerciseControllerAdmin.handleRemoveExerciseRoute.bind(exerciseControllerAdmin), 'exercise'),
-    );
+    router.get('/:exercise/videos/download', resolver.resolve('handleDownloadExerciseVideoRoute'));
 
-    router.put(
-        '/:exercise',
-        validateInput(validations.updateExerciseValidation({ exerciseService, file, selectionService })),
-        resolveRoute(resourceResolver, exerciseControllerAdmin.handleUpdateExerciseRoute.bind(exerciseControllerAdmin), 'exercise'),
-    );
+    router.delete('/:exercise', resolver.resolve('handleRemoveExerciseRoute'));
+
+    router.put('/:exercise', resolver.validate(validations.updateExerciseValidation(container)).resolve('handleUpdateExerciseRoute'));
 
     return router;
 };

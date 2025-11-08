@@ -1,60 +1,46 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/selections/index.js';
-import resolveRoute from '../../middlewares/resolve-route.js';
 
-export default ({ selectionControllerAdmin, selectionService, miscellaneousService, resourceResolver }) => {
+export default ({ selectionControllerAdmin, routeResolver, ...container }) => {
     const router = express.Router();
 
-    router.get('/', selectionControllerAdmin.handleSelectionsRoute.bind(selectionControllerAdmin));
+    const resolver = routeResolver.create(selectionControllerAdmin);
+
+    router.get('/', resolver.resolve('handleSelectionsRoute'));
 
     router.post(
         '/exercise-categories',
-        validateInput(validations.exerciseCategoryValidation({ selectionService })),
-        selectionControllerAdmin.handleCreateExerciseCategoryRoute.bind(selectionControllerAdmin),
+        resolver.validate(validations.exerciseCategoryValidation(container)).resolve('handleCreateExerciseCategoryRoute'),
     );
 
     router.put(
         '/exercise-categories/:id',
-        validateInput(validations.exerciseCategoryValidation({ selectionService, isUpdate: true })),
-        selectionControllerAdmin.handleUpdateExerciseCategoryRoute.bind(selectionControllerAdmin),
+        resolver.validate(validations.exerciseCategoryValidation({ ...container, isUpdate: true })).resolve('handleUpdateExerciseCategoryRoute'),
     );
 
     router.delete(
         '/exercise-categories/:id',
-        validateInput(validations.exerciseCategoryValidation({ selectionService, isDelete: true })),
-        selectionControllerAdmin.handleRemoveExerciseCategoryRoute.bind(selectionControllerAdmin),
+        resolver.validate(validations.exerciseCategoryValidation({ ...container, isDelete: true })).resolve('handleRemoveExerciseCategoryRoute'),
     );
 
     router.post(
         '/content-categories',
-        validateInput(validations.contentCategoryValidation({ selectionService, miscellaneousService })),
-        selectionControllerAdmin.handleCreateContentCategoryRoute.bind(selectionControllerAdmin),
+        resolver.validate(validations.contentCategoryValidation(container)).resolve('handleCreateContentCategoryRoute'),
     );
 
     router.put(
         '/content-categories/:id',
-        validateInput(validations.contentCategoryValidation({ selectionService, miscellaneousService, isUpdate: true })),
-        selectionControllerAdmin.handleUpdateContentCategoryRoute.bind(selectionControllerAdmin),
+        resolver.validate(validations.contentCategoryValidation({ ...container, isUpdate: true })).resolve('handleUpdateContentCategoryRoute'),
     );
 
     router.delete(
         '/content-categories/:id',
-        validateInput(validations.contentCategoryValidation({ selectionService, miscellaneousService, isDelete: true })),
-        selectionControllerAdmin.handleRemoveContentCategoryRoute.bind(selectionControllerAdmin),
+        resolver.validate(validations.contentCategoryValidation({ ...container, isDelete: true })).resolve('handleRemoveContentCategoryRoute'),
     );
 
-    router.get(
-        '/roles/:role/permissions',
-        // validateInput(validations.exerciseCategoryValidation({ selectionService, isUpdate: true })),
+    router.get('/roles/:role/permissions', resolver.resolve('handleGetRolePermissionsRoute'));
 
-        resolveRoute(resourceResolver, selectionControllerAdmin.handleGetRolePermissionsRoute.bind(selectionControllerAdmin)),
-    );
-
-    router.put(
-        '/roles/:role/permissions/:permission',
-        resolveRoute(resourceResolver, selectionControllerAdmin.handleUpdateRolePermissionRoute.bind(selectionControllerAdmin), 'permission'),
-    );
+    router.put('/roles/:role/permissions/:permission', resolver.resolve('handleUpdateRolePermissionRoute'));
 
     return router;
 };
