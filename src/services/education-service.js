@@ -17,13 +17,14 @@ import {
 import * as exceptions from '../exceptions/index.js';
 
 export default class EducationService {
-    constructor({ logger, database, helper, storage, notificationService, file }) {
+    constructor({ logger, database, helper, storage, notificationService, file, queryBuilder }) {
         this.database = database;
         this.logger = logger;
         this.helper = helper;
         this.storage = storage;
         this.notificationService = notificationService;
         this.file = file;
+        this.queryBuilder = queryBuilder;
     }
 
     /**
@@ -90,6 +91,64 @@ export default class EducationService {
     }
 
     /**
+     * Create education
+     *
+     * @param {object} data
+     * @param {string} data.title Education title
+     * @param {number[]=} data.category_id Category id
+     * @param {string} data.description Education description
+     * @param {string} data.content Education content
+     * @param {number} data.status_id Education status id
+     * @param {number=} data.reference_pf_plan_id Education reference PF plan id
+     * @param {object} data.photo Education photo
+     * @param {object} data.media_url Education media URL. Video/Image
+     * @param {object} data.media_upload Education media upload. Video/Image
+     * @returns {Promise<Educations>} Educations model instance
+     * @throws {InternalServerError} If failed to create education
+     */
+    async create(data) {
+        const t = await this.database.transaction();
+
+        try {
+            const education = await this.database.models.Educations.create(
+                {
+                    ...data,
+                    photo: JSON.stringify(data.photo),
+                    media_upload: JSON.stringify(data.media_upload),
+                },
+                { transaction: t },
+            );
+
+            if (data.category_id?.length > 0) {
+                await this.database.models.ContentCategories.bulkCreate(
+                    data.category_id.map((id) => ({ category_id: id, content_id: education.id, content_type: CONTENT_CATEGORIES_TYPE.EDUCATION })),
+                    { transaction: t },
+                );
+            }
+
+            if (education.status_id === PUBLISHED_EDUCATION_STATUS_ID) {
+                this.notificationService.createNotification({
+                    userId: undefined,
+                    descriptionId: NOTIFICATIONS.NEW_EDUCATION,
+                    reference: JSON.stringify({ id: String(education.id), title: education.title }),
+                });
+            }
+
+            await t.commit();
+
+            return education;
+        } catch (error) {
+            await t.rollback();
+
+            this.logger.error('Failed to create education.', error);
+
+            throw new exceptions.InternalServerError('Failed to create education', error);
+        }
+    }
+
+    /**
+     * @deprecated
+     *
      * Create education
      * @param {object} data
      * @param {string} data.title Education title
@@ -160,6 +219,77 @@ export default class EducationService {
 
     /**
      * Update education
+     *
+     * @param {Educations} education Education model instance}
+     * @param {object} data
+     * @param {string=} data.title Education title
+     * @param {number[]=} data.category_id Survey question group id
+     * @param {string=} data.description Education description
+     * @param {string=} data.content Education content
+     * @param {object=} data.photo Education photo
+     * @param {number=} data.status_id Education status id
+     * @param {number=} data.reference_pf_plan_id Education reference PF plan id
+     * @param {object=} data.media_url Education media URL. Video/Image
+     * @param {object=} data.media_upload Education media upload. Video/Image
+     * @returns {Promise<Educations>} Educations model instance
+     * @throws {InternalServerError} If failed to update education
+     */
+    async update(education, data) {
+        const t = await this.database.transaction();
+
+        try {
+            const oldStatus = education.status_id;
+
+            await education.update(
+                {
+                    ...data,
+                    photo: JSON.stringify(data.photo),
+                    media_upload: JSON.stringify(data.media_upload),
+                },
+                {
+                    transaction: t,
+                },
+            );
+
+            if (data.category_id?.length > 0) {
+                await this.database.models.ContentCategories.destroy(
+                    {
+                        force: true,
+                        where: { content_id: education.id, content_type: CONTENT_CATEGORIES_TYPE.EDUCATION },
+                    },
+                    { transaction: t },
+                );
+
+                await this.database.models.ContentCategories.bulkCreate(
+                    data.category_id.map((id) => ({ category_id: id, content_id: education.id, content_type: CONTENT_CATEGORIES_TYPE.EDUCATION })),
+                    { transaction: t },
+                );
+            }
+
+            if (oldStatus === DRAFT_EDUCATION_STATUS_ID && data.status_id === PUBLISHED_EDUCATION_STATUS_ID) {
+                this.notificationService.createNotification({
+                    userId: undefined,
+                    descriptionId: NOTIFICATIONS.NEW_EDUCATION,
+                    reference: JSON.stringify({ id: String(education.id), title: education.title }),
+                });
+            }
+
+            await t.commit();
+
+            return education;
+        } catch (error) {
+            await t.rollback();
+
+            this.logger.error('Failed to update education.', error);
+
+            throw new exceptions.InternalServerError('Failed to update education', error);
+        }
+    }
+
+    /**
+     * Update education
+     *
+     * @deprecated
      * @param {object} data
      * @param {number} data.id Education id
      * @param {string=} data.title Education title
@@ -262,6 +392,78 @@ export default class EducationService {
     /**
      * Get list of educations
      *
+     * @param {object} filter
+     * @param {string=} filter.id Education id
+     * @param {string=} filter.title Education title
+     * @param {string=} filter.status_id Education status id
+     * @param {object=} filter.favorite
+     * @param {number} filter.favorite.userId User account id
+     * @param {Array=} filter.sort Field and order to be use for sorting
+     * @example [ [ {field}:{order} ] ]
+     * @param {number=} filter.page Page for list to navigate
+     * @param {number=} filter.page_items Number of items return per page
+     * @returns {Promise<{
+     * data: Educations[],
+     * page: number,
+     * page_items: number,
+     * max_page: number
+     * }>} Educations isntance and pagination details
+     * @throws {InternalServerError} If failed to get educations
+     * @throws {NotFoundError} If no records found
+     */
+    async list(filter) {
+        const builder = this.queryBuilder.init(filter);
+        try {
+            const list = builder.paginateResult(
+                await this.database.models.Educations.scope([
+                    {
+                        method: [
+                            'defaultOrder',
+                            filter.sort &&
+                                this.helper.parseSortList(
+                                    filter.sort,
+                                    {
+                                        id: undefined,
+                                        title: undefined,
+                                    },
+                                    this.database,
+                                ),
+                        ],
+                    },
+                ]).findAndCountAll({
+                    nest: true,
+                    subQuery: false,
+                    distinct: true,
+                    attributes: {
+                        exclude: ['content'],
+                    },
+                    order: [],
+                    ...builder.allowedPaginate(),
+                    ...builder.allowedInclude(['status', ['categories', () => ({ through: { as: 'content_categories' } })]]),
+                    where: {
+                        ...builder.allowedFilter('id'),
+                        ...builder.allowedFilter({ field: 'title', op: 'substring' }),
+                        ...builder.allowedFilter('status_id'),
+                    },
+                }),
+            );
+
+            if (!list.data.length) throw new exceptions.NotFound('No records found.');
+
+            return list;
+        } catch (error) {
+            if (error instanceof exceptions.NotFound) throw error;
+
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get educations', error);
+        }
+    }
+
+    /**
+     * Get list of educations
+     *
+     * @deprecated
      * @param {object} filter
      * @param {string=} filter.id Education id
      * @param {string=} filter.title Education title
@@ -455,6 +657,24 @@ export default class EducationService {
     /**
      * Remove education
      *
+     * @param {Educations} education Education
+     * @returns {Promise<boolean>}
+     * @throws {InternalServerError} If failed to remove education
+     */
+    async remove(education) {
+        try {
+            return await education.destroy();
+        } catch (error) {
+            this.logger.error('Failed to remove education', error);
+
+            throw new exceptions.InternalServerError('Failed to remove education', error);
+        }
+    }
+
+    /**
+     * Remove education
+     *
+     * @deprecated
      * @param {number} id Education id
      * @returns {Promise<boolean>}
      * @throws {InternalServerError} If failed to remove education

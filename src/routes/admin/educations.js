@@ -2,34 +2,37 @@ import express from 'express';
 import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/educations/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
+import resolveRoute from '../../middlewares/resolve-route.js';
 
-export default ({ educationController, educationService, selectionService, file, pfPlanService }) => {
+export default ({ educationControllerAdmin, educationService, selectionService, file, pfPlanService, resourceResolver }) => {
     const router = express.Router();
 
-    router.get('/', [validateInput(validations.getEducationsValidation())], educationController.handleGetEducationsRoute.bind(educationController));
+    router.get(
+        '/',
+        [validateInput(commonValidations.paginationValidation())],
+        resolveRoute(resourceResolver, educationControllerAdmin.handleGetEducationsRoute.bind(educationControllerAdmin)),
+    );
 
     router.get(
-        '/:id',
-        [validateInput([commonValidations.educationIdValidation({ educationService })])],
-        educationController.handleGetEducationRoute.bind(educationController),
+        '/:education',
+        resolveRoute(resourceResolver, educationControllerAdmin.handleGetEducationRoute.bind(educationControllerAdmin), 'education'),
     );
 
     router.post(
         '/',
         validateInput(validations.createEducationValidation({ educationService, selectionService, file, pfPlanService })),
-        educationController.handleCreateEducationRoute.bind(educationController),
+        resolveRoute(resourceResolver, educationControllerAdmin.handleCreateEducationRoute.bind(educationControllerAdmin)),
     );
 
     router.put(
-        '/:id',
+        '/:education',
         validateInput(validations.updateEducationValidation({ educationService, selectionService, file, pfPlanService })),
-        educationController.handleUpdateEducationRoute.bind(educationController),
+        resolveRoute(resourceResolver, educationControllerAdmin.handleUpdateEducationRoute.bind(educationControllerAdmin), 'education'),
     );
 
     router.delete(
-        '/:id',
-        validateInput(validations.removeEducationValidation({ educationService })),
-        educationController.handleRemoveEducationRoute.bind(educationController),
+        '/:education',
+        resolveRoute(resourceResolver, educationControllerAdmin.handleRemoveEducationRoute.bind(educationControllerAdmin), 'education'),
     );
 
     return router;

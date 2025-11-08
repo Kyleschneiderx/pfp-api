@@ -179,6 +179,7 @@ export default async () => {
             storage: serviceContainer.storage,
             notificationService: serviceContainer.notificationService,
             file: serviceContainer.file,
+            queryBuilder: serviceContainer.queryBuilder,
         }),
         miscellaneousService: new services.MiscellaneousService({
             logger: serviceContainer.logger,
@@ -266,6 +267,12 @@ export default async () => {
             logger: serviceContainer.logger,
             selectionService: serviceContainer.selectionService,
         }),
+        educationControllerAdmin: new controllers.admin.EducationController({
+            logger: serviceContainer.logger,
+            educationService: serviceContainer.educationService,
+            userService: serviceContainer.userService,
+            loggerService: serviceContainer.loggerService,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -309,12 +316,6 @@ export default async () => {
             emailService: serviceContainer.emailService,
             verificationService: serviceContainer.verificationService,
             loggerService: serviceContainer.loggerService,
-        }),
-        exerciseController: new controllers.ExerciseController({
-            logger: serviceContainer.logger,
-            exerciseService: serviceContainer.exerciseService,
-            loggerService: serviceContainer.loggerService,
-            storage: serviceContainer.storage,
         }),
         workoutController: new controllers.WorkoutController({
             logger: serviceContainer.logger,

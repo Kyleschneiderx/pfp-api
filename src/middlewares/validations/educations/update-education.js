@@ -3,7 +3,6 @@ import * as commonValidation from '../common/index.js';
 import { DRAFT_EDUCATION_STATUS_ID, PUBLISHED_EDUCATION_STATUS_ID } from '../../../constants/index.js';
 
 export default ({ educationService, selectionService, file, pfPlanService }) => [
-    commonValidation.educationIdValidation({ educationService, field: 'id' }),
     body('title')
         .trim()
         .optional()
