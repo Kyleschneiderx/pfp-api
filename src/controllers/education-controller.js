@@ -1,12 +1,5 @@
-import {
-    REPORT_DEFAULT_PAGE,
-    REPORT_DEFAULT_ITEMS,
-    ADMIN_ACCOUNT_TYPE_ID,
-    FAVORITE_EDUCATION_STATUS,
-    UNFAVORITE_EDUCATION_STATUS,
-    PUBLISHED_EDUCATION_STATUS_ID,
-    SYSTEM_AUDITS,
-} from '../constants/index.js';
+import { FAVORITE_EDUCATION_STATUS, UNFAVORITE_EDUCATION_STATUS, PUBLISHED_EDUCATION_STATUS_ID, SYSTEM_AUDITS } from '../constants/index.js';
+import EducationResource from '../resources/education-resource.js';
 
 export default class EducationController {
     constructor({ educationService, userService, notificationService, loggerService }) {
@@ -17,23 +10,38 @@ export default class EducationController {
     }
 
     async handleGetEducationsRoute({ req, res }) {
-        const list = await this.educationService.getEducations({
-            id: req.query.id,
-            title: req.query.title,
-            sort: req.query.sort,
-            page: Number(req.query.page ?? REPORT_DEFAULT_PAGE),
-            pageItems: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),
-            statusId: PUBLISHED_EDUCATION_STATUS_ID,
+        const list = await this.educationService.list({
+            auth: req.auth,
+            ...req.query,
+            include: ['status', 'user_favorite_educations'],
+            status_id: PUBLISHED_EDUCATION_STATUS_ID,
         });
-        return res.json(list);
+
+        const { data, ...metadata } = list;
+
+        return res.json({
+            data: EducationResource.collection(data),
+            ...metadata,
+        });
     }
 
-    async handleGetEducationRoute({ req, res }) {
-        const education = await this.educationService.getEducationDetails(req.params.id, {
-            authenticatedUser: req.auth,
+    async handleGetEducationRoute({ req, res, education }) {
+        await education.reload({
+            include: [
+                { association: 'status' },
+                { association: 'reference_pf_plan' },
+                { association: 'user_favorite_educations', where: { user_id: req.auth.user_id }, required: false },
+            ],
         });
 
-        return res.json(education);
+        education = await this.educationService.detail(education);
+
+        const neededInfoFromShare = await education.shareInfo(req.auth.user_id);
+
+        education.setDataValue('selected_pf_plan_id', neededInfoFromShare.selected_pf_plan_id);
+        education.setDataValue('user_type_id', neededInfoFromShare.user_type_id);
+
+        return res.json(new EducationResource(education));
     }
 
     async handleAddFavoriteEducationRoute({ req, res }) {
@@ -57,17 +65,16 @@ export default class EducationController {
     }
 
     async handleGetFavoriteEducationsRoute({ req, res }) {
-        const favorites = await this.educationService.getEducations({
-            id: req.query.id,
-            title: req.query.title,
-            statusId: PUBLISHED_EDUCATION_STATUS_ID,
-            favorite: {
-                userId: req.auth.user_id,
-            },
-            page: req.query.page ?? REPORT_DEFAULT_PAGE,
-            pageItems: req.query.page_items ?? REPORT_DEFAULT_ITEMS,
+        const favorites = await this.educationService.list({
+            auth: req.auth,
+            ...req.query,
+            include: ['status', 'categories', 'user_favorite_educations'],
+            status_id: PUBLISHED_EDUCATION_STATUS_ID,
+            favorite: true,
         });
 
-        return res.json(favorites);
+        const { data, ...metadata } = favorites;
+
+        return res.json({ data: EducationResource.collection(data), ...metadata });
     }
 }
