@@ -3,7 +3,7 @@ export default class SettingsController {
         this.settingsService = settingsService;
     }
 
-    async handleGetAiCoachSettingsRoute({ req, res }) {
+    async handleGetAiCoachSettingsRoute({ res }) {
         return res.json({
             data: await this.settingsService.getAiCoachSettings(),
         });

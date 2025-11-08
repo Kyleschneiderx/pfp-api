@@ -13,11 +13,11 @@ export default class VerificationController {
         });
     }
 
-    async handleVerifyOtp({ req, res }) {
+    async handleVerifyOtp({ res }) {
         return res.status(204).json();
     }
 
-    async handleVerifyTokenRoute({ req, res }) {
+    async handleVerifyTokenRoute({ res }) {
         return res.status(204).json();
     }
 }
