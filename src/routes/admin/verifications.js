@@ -1,15 +1,12 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ verificationController, authService }) => {
+export default ({ verificationController, routeResolver, ...container }) => {
     const router = express.Router();
 
-    router.post(
-        '/token',
-        validateInput([commonValidations.tokenValidation({ authService })]),
-        verificationController.handleVerifyTokenRoute.bind(verificationController),
-    );
+    const resolver = routeResolver.create(verificationController);
+
+    router.post('/token', resolver.validate(commonValidations.tokenValidation(container)).resolve('handleVerifyTokenRoute'));
 
     return router;
 };

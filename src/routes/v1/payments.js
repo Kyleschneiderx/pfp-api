@@ -1,19 +1,19 @@
 import express from 'express';
 
-export default ({ paymentController, verifyUser, verifyAdmin }) => {
+export default ({ paymentController, routeResolver }) => {
     const router = express.Router();
 
-    router.get('/cards', [verifyUser], paymentController.handleGetCardsRoute.bind(paymentController));
+    const resolver = routeResolver.create(paymentController);
 
-    router.post('/cards', [verifyUser], paymentController.handleSetupCardRoute.bind(paymentController));
+    router.get('/cards', resolver.resolve('handleGetCardsRoute'));
 
-    router.get('/cards/default', [verifyUser], paymentController.handleGetDefaultCardRoute.bind(paymentController));
+    router.post('/cards', resolver.resolve('handleSetupCardRoute'));
 
-    router.put('/cards/default', [verifyUser], paymentController.handleUpdateDefaultCardRoute.bind(paymentController));
+    router.get('/cards/default', resolver.resolve('handleGetDefaultCardRoute'));
 
-    router.get('/prices/visit', paymentController.handleGetVisitPricesRoute.bind(paymentController));
+    router.put('/cards/default', resolver.resolve('handleUpdateDefaultCardRoute'));
 
-    router.use(verifyAdmin);
+    router.get('/prices/visit', resolver.resolve('handleGetVisitPricesRoute'));
 
     return router;
 };

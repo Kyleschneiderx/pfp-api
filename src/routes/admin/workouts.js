@@ -1,36 +1,21 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/workouts/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ workoutController, workoutService, exerciseService, selectionService, file }) => {
+export default ({ workoutController, routeResolver, ...container }) => {
     const router = express.Router();
 
-    router.get('/', [validateInput(validations.getWorkoutsValidation())], workoutController.handleGetWorkoutsRoute.bind(workoutController));
+    const resolver = routeResolver.create(workoutController);
 
-    router.get(
-        '/:id',
-        [validateInput([commonValidations.workoutIdValidation({ workoutService })])],
-        workoutController.handleGetWorkoutRoute.bind(workoutController),
-    );
+    router.get('/', resolver.validate(validations.getWorkoutsValidation()).resolve('handleGetWorkoutsRoute'));
 
-    router.post(
-        '/',
-        validateInput(validations.createWorkoutValidation({ workoutService, exerciseService, selectionService, file })),
-        workoutController.handleCreateWorkoutRoute.bind(workoutController),
-    );
+    router.get('/:id', resolver.validate(commonValidations.workoutIdValidation(container)).resolve('handleGetWorkoutRoute'));
 
-    router.put(
-        '/:id',
-        validateInput(validations.updateWorkoutValidation({ workoutService, exerciseService, selectionService, file })),
-        workoutController.handleUpdateWorkoutRoute.bind(workoutController),
-    );
+    router.post('/', resolver.validate(validations.createWorkoutValidation(container)).resolve('handleCreateWorkoutRoute'));
 
-    router.delete(
-        '/:id',
-        validateInput(validations.removeWorkoutValidation({ workoutService })),
-        workoutController.handleRemoveWorkoutRoute.bind(workoutController),
-    );
+    router.put('/:id', resolver.validate(validations.updateWorkoutValidation(container)).resolve('handleUpdateWorkoutRoute'));
+
+    router.delete('/:id', resolver.validate(validations.removeWorkoutValidation(container)).resolve('handleRemoveWorkoutRoute'));
 
     return router;
 };

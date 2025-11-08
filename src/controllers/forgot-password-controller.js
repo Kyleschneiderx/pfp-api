@@ -16,7 +16,7 @@ export default class ForgotPasswordController {
         this.loggerService = loggerService;
     }
 
-    async handleForgotPasswordWebRoute(req, res) {
+    async handleForgotPasswordWebRoute({ req, res }) {
         const token = await this.authService.generateResetPasswordToken(req.user);
 
         await this.emailService.sendForgotPasswordEmail({
@@ -35,7 +35,7 @@ export default class ForgotPasswordController {
         });
     }
 
-    async handleForgotPasswordAppRoute(req, res) {
+    async handleForgotPasswordAppRoute({ req, res }) {
         const verificationCode = await this.verificationService.sendOtp(req.body.email);
 
         await this.authService.createResetPasswordRequest({
@@ -52,7 +52,7 @@ export default class ForgotPasswordController {
         });
     }
 
-    async handleResetPasswordRoute(req, res) {
+    async handleResetPasswordRoute({ req, res }) {
         await this.userService.resetUserPassword(req.user.id, req.body.password);
 
         await this.authService.updateResetPasswordRequestStatus(req.resetRequest.id, USED_RESET_PASSWORD_REQUEST_STATUS_ID);

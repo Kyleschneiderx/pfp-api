@@ -1,23 +1,22 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/schedules/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ scheduleController, scheduleService }) => {
+export default ({ scheduleController, routeResolver, ...container }) => {
     const router = express.Router();
 
-    router.get('/', validateInput(validations.getSchedulesValidation()), scheduleController.handleGetSchedulesRoute.bind(scheduleController));
+    const resolver = routeResolver.create(scheduleController);
 
-    router.get(
-        '/:id/meetings',
-        validateInput([commonValidations.scheduleIdValidation({ scheduleService })]),
-        scheduleController.handleGetScheduleMeetingsRoute.bind(scheduleController),
-    );
+    router.get('/', resolver.validate(validations.getSchedulesValidation()).resolve('handleGetSchedulesRoute'));
+
+    router.get('/:id/meetings', resolver.validate(commonValidations.scheduleIdValidation(container)).resolve('handleGetScheduleMeetingsRoute'));
 
     router.get(
         '/:id',
-        [validateInput([commonValidations.scheduleIdValidation({ scheduleService })]), validateInput(validations.getScheduleMeetingsValidation())],
-        scheduleController.handleGetScheduleRoute.bind(scheduleController),
+        resolver
+            .validate(commonValidations.scheduleIdValidation(container))
+            .validate(validations.getScheduleMeetingsValidation())
+            .resolve('handleGetScheduleRoute'),
     );
 
     return router;

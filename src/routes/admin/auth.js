@@ -1,22 +1,18 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/auth/index.js';
-import resolveRoute from '../../middlewares/resolve-route.js';
 
-export default ({ authControllerAdmin, userService, password, authService, verifyAuth, resourceResolver }) => {
+export default ({ authControllerAdmin, routeResolver, verifyAuth, ...container }) => {
     const router = express.Router();
 
-    router.post(
-        '/login',
-        validateInput(validations.loginValidation({ userService: userService, password: password, isAdmin: true, authService: authService })),
-        resolveRoute(resourceResolver, authControllerAdmin.handleLoginRoute.bind(authControllerAdmin)),
-    );
+    const resolver = routeResolver.create(authControllerAdmin);
+
+    router.post('/login', resolver.validate(validations.loginValidation({ isAdmin: true, ...container })).resolve('handleLoginRoute'));
 
     router.use(verifyAuth);
 
-    router.get('/profile', resolveRoute(resourceResolver, authControllerAdmin.handleGetProfileRoute.bind(authControllerAdmin)));
+    router.get('/profile', resolver.resolve('handleGetProfileRoute'));
 
-    router.get('/refresh', authControllerAdmin.handleRefreshTokenRoute.bind(authControllerAdmin));
+    router.get('/refresh', resolver.resolve('handleRefreshTokenRoute'));
 
     return router;
 };

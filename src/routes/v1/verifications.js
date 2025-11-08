@@ -1,30 +1,19 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 import * as validations from '../../middlewares/validations/verifications/index.js';
 
-export default ({ verificationController, verificationService, authService, userService, userController }) => {
+export default ({ verificationController, routeResolver, ...container }) => {
     const router = express.Router();
 
-    router.post(
-        '/otp/verify',
-        validateInput([commonValidations.oneTimePinValidation({ verificationService })]),
-        verificationController.handleVerifyOtp.bind(verificationController),
-    );
+    const resolver = routeResolver.create(verificationController);
 
-    router.post('/otp', validateInput([commonValidations.emailValidation()]), verificationController.handleSendOtpRoute.bind(verificationController));
+    router.post('/otp/verify', resolver.validate(commonValidations.oneTimePinValidation(container)).resolve('handleVerifyOtp'));
 
-    router.get(
-        '/exist/email/:email',
-        validateInput([validations.emailExistValidation({ userService })]),
-        userController.handleVerifyEmailExist.bind(verificationController),
-    );
+    router.post('/otp', resolver.validate(commonValidations.emailValidation()).resolve('handleSendOtpRoute'));
 
-    router.get(
-        '/exist/sso/:token',
-        validateInput([validations.ssoExistValidation({ userService, authService })]),
-        userController.handleVerifySsoExist.bind(verificationController),
-    );
+    router.get('/exist/email/:email', resolver.validate(validations.emailExistValidation(container)).resolve('handleVerifyEmailExist'));
+
+    router.get('/exist/sso/:token', resolver.validate(validations.ssoExistValidation(container)).resolve('handleVerifySsoExist'));
 
     return router;
 };

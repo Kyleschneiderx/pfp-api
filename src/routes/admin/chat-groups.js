@@ -1,25 +1,27 @@
 import express from 'express';
 
-export default ({ chatGroupController }) => {
+export default ({ chatGroupController, routeResolver }) => {
     const router = express.Router();
 
-    router.post('/', chatGroupController.handleCreateGroupRoute.bind(chatGroupController));
+    const resolver = routeResolver.create(chatGroupController);
 
-    router.get('/', chatGroupController.handleGetGroupsRoute.bind(chatGroupController));
+    router.post('/', resolver.resolve('handleCreateGroupRoute'));
 
-    router.get('/:conversationId', chatGroupController.handleGetGroupRoute.bind(chatGroupController));
+    router.get('/', resolver.resolve('handleGetGroupsRoute'));
 
-    router.delete('/:conversationId', chatGroupController.handleDeleteGroupRoute.bind(chatGroupController));
+    router.get('/:conversationId', resolver.resolve('handleGetGroupRoute'));
 
-    router.post('/:conversationId/participants/:participantId', chatGroupController.handleJoinGroupRoute.bind(chatGroupController));
+    router.delete('/:conversationId', resolver.resolve('handleDeleteGroupRoute'));
 
-    router.delete('/:conversationId/participants/:participantId', chatGroupController.handleKickGroupParticipantRoute.bind(chatGroupController));
+    router.post('/:conversationId/participants/:participantId', resolver.resolve('handleJoinGroupRoute'));
 
-    router.post('/:conversationId/messages', chatGroupController.handlePostGroupMessageRoute.bind(chatGroupController));
+    router.delete('/:conversationId/participants/:participantId', resolver.resolve('handleKickGroupParticipantRoute'));
 
-    router.get('/:conversationId/messages', chatGroupController.handleGetMessagesRoute.bind(chatGroupController));
+    router.post('/:conversationId/messages', resolver.resolve('handlePostGroupMessageRoute'));
 
-    router.delete('/:conversationId/messages/:messageId', chatGroupController.handleDeleteGroupMessageRoute.bind(chatGroupController));
+    router.get('/:conversationId/messages', resolver.resolve('handleGetMessagesRoute'));
+
+    router.delete('/:conversationId/messages/:messageId', resolver.resolve('handleDeleteGroupMessageRoute'));
 
     return router;
 };

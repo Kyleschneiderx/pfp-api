@@ -8,19 +8,19 @@ export default class MiscellaneousController {
         this.userService = userService;
     }
 
-    async handleGetPrivacyPolicyRoute(req, res) {
+    async handleGetPrivacyPolicyRoute({ req, res }) {
         return res.json(await this.miscellaneousService.getPrivacyPolicy());
     }
 
-    async handleGetAboutAppRoute(req, res) {
+    async handleGetAboutAppRoute({ req, res }) {
         return res.json(await this.miscellaneousService.getAboutApp());
     }
 
-    async handleGetSurveyQuestionsRoute(req, res) {
+    async handleGetSurveyQuestionsRoute({ req, res }) {
         return res.json(await this.miscellaneousService.getSurveyQuestions());
     }
 
-    async handleCreatePaymentRoute(req, res) {
+    async handleCreatePaymentRoute({ req, res }) {
         const payment = await this.miscellaneousService.createPayment({
             userId: req.auth.user_id,
         });
@@ -30,7 +30,7 @@ export default class MiscellaneousController {
         return res.status(201).json(payment);
     }
 
-    async handleSendContactSupportRoute(req, res) {
+    async handleSendContactSupportRoute({ req, res }) {
         const user = await this.userService.getUser({ userId: req.auth.user_id, include: ['user_profile'] });
 
         await this.emailService.sendContactSupportEmail({
@@ -48,7 +48,7 @@ export default class MiscellaneousController {
         });
     }
 
-    async handlePageTrackingRoute(req, res) {
+    async handlePageTrackingRoute({ req, res }) {
         await this.miscellaneousService.createPageVisit({
             deviceId: req.body.device_id,
             page: req.body.page,
@@ -59,7 +59,7 @@ export default class MiscellaneousController {
         });
     }
 
-    async handlePageTrackingStatsRoute(req, res) {
+    async handlePageTrackingStatsRoute({ req, res }) {
         const stats = await this.miscellaneousService.getPageVisitStats({
             dateFrom: req.query.date_from,
             dateTo: req.query.date_to,
@@ -68,7 +68,7 @@ export default class MiscellaneousController {
         return res.json(stats);
     }
 
-    async handleSendFeedbackRoute(req, res) {
+    async handleSendFeedbackRoute({ req, res }) {
         const user = await this.userService.getUser({ userId: req.auth.user_id, include: ['user_profile'] });
 
         await this.emailService.sendFeedbackEmail({
@@ -89,7 +89,7 @@ export default class MiscellaneousController {
         });
     }
 
-    async handleJoinWaitlistRoute(req, res) {
+    async handleJoinWaitlistRoute({ req, res }) {
         const waitlist = await this.miscellaneousService.joinWaitlist(req.auth.user_id);
 
         await this.emailService.sendJoinWaitlist({
@@ -102,7 +102,7 @@ export default class MiscellaneousController {
         return res.status(204).send('');
     }
 
-    async handleRevenuecatWebhookRoute(req, res) {
+    async handleRevenuecatWebhookRoute({ req, res }) {
         await this.miscellaneousService.processRevenuecatWebhook(req.body);
 
         return res.json({ msg: 'Successfully processed webhook.' });

@@ -39,7 +39,7 @@ export default class UserController {
         this.inviteService = inviteService;
     }
 
-    async handleUserSignupRoute(req, res) {
+    async handleUserSignupRoute({ req, res }) {
         const createUserPayload = {
             email: req.body.email,
             password: req.body.password,
@@ -87,7 +87,7 @@ export default class UserController {
         });
     }
 
-    async handleCreateUserRoute(req, res) {
+    async handleCreateUserRoute({ req, res }) {
         const user = await this.userService.createUserAccount({
             email: req.body.email,
             name: req.body.name,
@@ -106,7 +106,7 @@ export default class UserController {
         return res.status(201).json(user);
     }
 
-    async handleUpdateUserRoute(req, res) {
+    async handleUpdateUserRoute({ req, res }) {
         const user = await this.userService.updateUserAccount({
             userId: req.params.user_id,
             email: req.body.email,
@@ -123,7 +123,7 @@ export default class UserController {
         return res.json(user);
     }
 
-    async handleRemoveUserRoute(req, res) {
+    async handleRemoveUserRoute({ req, res }) {
         await this.userService.removeUserAccount(req.params.user_id);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_ACCOUNT);
@@ -131,7 +131,7 @@ export default class UserController {
         return res.json({ msg: 'Successfully removed patient.' });
     }
 
-    async handleGetUsersRoute(req, res) {
+    async handleGetUsersRoute({ req, res }) {
         const users = await this.userService.getUsers({
             email: req.query.email,
             userId: req.query.id,
@@ -146,23 +146,23 @@ export default class UserController {
         return res.json(users);
     }
 
-    async handleGetUserRoute(req, res) {
+    async handleGetUserRoute({ req, res }) {
         const user = await this.userService.getUserDetails(req.params.user_id);
 
         return res.json(user);
     }
 
-    async handleRemoveUserPhotoRoute(req, res) {
+    async handleRemoveUserPhotoRoute({ req, res }) {
         await this.userService.removeUserPhoto(req.params.user_id);
 
         return res.json({ msg: 'Successfully removed patient photo.' });
     }
 
-    async handleVerifyEmailExist(req, res) {
+    async handleVerifyEmailExist({ req, res }) {
         return res.status(204).send();
     }
 
-    async handleChangePasswordRoute(req, res) {
+    async handleChangePasswordRoute({ req, res }) {
         await this.userService.resetUserPassword(req.params.user_id, req.body.password);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CHANGE_PASSWORD);
@@ -170,7 +170,7 @@ export default class UserController {
         return res.json({ msg: 'Password successfully changed.' });
     }
 
-    async handleUploadUserPhotoRoute(req, res) {
+    async handleUploadUserPhotoRoute({ req, res }) {
         const user = await this.userService.updateUserAccount({
             userId: req.params.user_id,
             photo: req.files?.photo,
@@ -181,7 +181,7 @@ export default class UserController {
         return res.json({ photo: user.user_profile.photo });
     }
 
-    async handleGetUserSummaryRoute(req, res) {
+    async handleGetUserSummaryRoute({ req, res }) {
         return res.json(
             await this.userService.getUserSummary({
                 period: req.query.period,
@@ -191,17 +191,17 @@ export default class UserController {
         );
     }
 
-    async handleGetUserPfPlanProgressRoute(req, res) {
+    async handleGetUserPfPlanProgressRoute({ req, res }) {
         const progress = await this.pfPlanService.getPfPlanProgress(req.selectedPlan, { authenticatedUser: req.auth });
 
         return res.json(progress);
     }
 
-    async handleGetUserPfPlanProgressStatisticsRoute(req, res) {
+    async handleGetUserPfPlanProgressStatisticsRoute({ req, res }) {
         return res.json(await this.pfPlanService.getPfPlanProgressStatistics(req.selectedPlan));
     }
 
-    async handleUpdateUserSurveyRoute(req, res) {
+    async handleUpdateUserSurveyRoute({ req, res }) {
         await this.miscellaneousService.updateUserSurveyAnswer(req.params.user_id, req.body.answers);
 
         this.chatAiService.initiateAiCoach(req.params.user_id);
@@ -211,7 +211,7 @@ export default class UserController {
         return res.json({ msg: 'Survey successfully submitted' });
     }
 
-    async handleGetUserSurveyRoute(req, res) {
+    async handleGetUserSurveyRoute({ req, res }) {
         if (req.auth.account_type_id === ADMIN_ACCOUNT_TYPE_ID) {
             const surveyAnswers = await this.miscellaneousService.getUserSurveyAnswers(req.params.user_id);
 
@@ -223,11 +223,11 @@ export default class UserController {
         return res.json(surveyScore);
     }
 
-    async handleVerifySsoExist(req, res) {
+    async handleVerifySsoExist({ req, res }) {
         return res.status(204).send();
     }
 
-    async handleRemoveUserSubscriptionRoute(req, res) {
+    async handleRemoveUserSubscriptionRoute({ req, res }) {
         if (!(await this.userService.isUserPremium(req.params.user_id))) {
             throw new exceptions.Forbidden('You cannot access this content.');
         }
@@ -239,7 +239,7 @@ export default class UserController {
         return res.json({ msg: 'Subscription successfully removed' });
     }
 
-    async handleSendUserInviteRoute(req, res) {
+    async handleSendUserInviteRoute({ req, res }) {
         const user = req.params.user_id;
 
         const token = this.authService.generateSession(user);
@@ -257,7 +257,7 @@ export default class UserController {
         return res.json({ msg: 'Invite email successfully sent.' });
     }
 
-    async handleSetupPasswordRoute(req, res) {
+    async handleSetupPasswordRoute({ req, res }) {
         const user = await this.userService.getUser({
             userId: req.auth.user_id,
             include: ['user_profile'],
@@ -284,7 +284,7 @@ export default class UserController {
         return res.json({ msg: 'Password successfully set.', user: user });
     }
 
-    async handleVerifyUserType(req, res) {
+    async handleVerifyUserType({ req, res }) {
         const user = await this.userService.getUser({
             userId: req.auth.user_id,
         });
@@ -292,7 +292,7 @@ export default class UserController {
         return res.json({ type_id: user.type_id });
     }
 
-    async handleRemoveUserViaAppRoute(req, res) {
+    async handleRemoveUserViaAppRoute({ req, res }) {
         await this.userService.removeUserAccountViaApp(req.auth.user_id);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_ACCOUNT);
@@ -300,13 +300,13 @@ export default class UserController {
         return res.json({ msg: 'Successfully removed account.' });
     }
 
-    async handleVerifySubscription(req, res) {
+    async handleVerifySubscription({ req, res }) {
         const subscription = await this.miscellaneousService.getPaymentByUserId(req.auth.user_id);
 
         return res.json(subscription);
     }
 
-    async handleSendOtpRoute(req, res) {
+    async handleSendOtpRoute({ req, res }) {
         const user = await this.userService.getUser({
             userId: req.auth.user_id,
         });
@@ -319,7 +319,7 @@ export default class UserController {
         });
     }
 
-    async handleVerifyOtp(req, res) {
+    async handleVerifyOtp({ req, res }) {
         await this.userService.updateUserVerifiedTime(req.auth.user_id);
 
         const user = await this.userService.getUserDetails(req.auth.user_id);
@@ -327,7 +327,7 @@ export default class UserController {
         return res.json(user);
     }
 
-    async handleCreatePersonalizedPfPlan(req, res) {
+    async handleCreatePersonalizedPfPlan({ req, res }) {
         const pfPlan = await this.pfPlanService.createPfPlan({
             userId: req.params.user_id,
             name: req.body.name,
@@ -345,7 +345,7 @@ export default class UserController {
         return res.status(201).json(pfPlan);
     }
 
-    async handleUpdatePersonalizedPfPlan(req, res) {
+    async handleUpdatePersonalizedPfPlan({ req, res }) {
         const pfPlan = await this.pfPlanService.updatePfPlan({
             id: req.params.id,
             userId: req.params.user_id,
@@ -364,13 +364,13 @@ export default class UserController {
         return res.json(pfPlan);
     }
 
-    async handleGetPersonalizedPfPlan(req, res) {
+    async handleGetPersonalizedPfPlan({ req, res }) {
         const pfPlan = await this.pfPlanService.getPfPlanByUserId(req.params.user_id);
 
         return res.json(pfPlan);
     }
 
-    async handleGetPfPlanRecommended(req, res) {
+    async handleGetPfPlanRecommended({ req, res }) {
         const recommendedPfPlan = await this.userService.getUserRecommendedPfPlan(req.params.user_id);
         if (!recommendedPfPlan) {
             throw new exceptions.NotFound('No Recommended PF plan found.');
@@ -383,25 +383,25 @@ export default class UserController {
         return res.json(pfPlan);
     }
 
-    async handleGetUserScheduleRoute(req, res) {
+    async handleGetUserScheduleRoute({ req, res }) {
         const schedule = await this.scheduleService.getScheduleByUserId(req.params.user_id);
 
         return res.json(schedule);
     }
 
-    async handleLinkStripeRoute(req, res) {
+    async handleLinkStripeRoute({ req, res }) {
         const user = await this.userService.linkStripe(req.params.user_id, req.body.stripe_id);
 
         return res.json(user);
     }
 
-    async handleGetUserDiscoveryCallRoute(req, res) {
+    async handleGetUserDiscoveryCallRoute({ req, res }) {
         const discoveryCall = await this.inviteService.getUserDiscoveryCall(req.params.user_id);
 
         return res.json(discoveryCall);
     }
 
-    async handleGetUserVisitDiscountRoute(req, res) {
+    async handleGetUserVisitDiscountRoute({ req, res }) {
         const visitDiscount = await this.inviteService.getUserVisitDiscount(req.params.user_id);
 
         return res.json({ data: visitDiscount });

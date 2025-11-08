@@ -5,7 +5,7 @@ export default class NotificationController {
         this.notificationService = notificationService;
     }
 
-    async handleGetNotificationsRoute(req, res) {
+    async handleGetNotificationsRoute({ req, res }) {
         return res.json(
             await this.notificationService.getNotifications({
                 userId: req.auth.user_id,
@@ -16,13 +16,13 @@ export default class NotificationController {
         );
     }
 
-    async handleRemoveNotificationRoute(req, res) {
+    async handleRemoveNotificationRoute({ req, res }) {
         await this.notificationService.removeUserNotifications(req.auth.user_id);
 
         return res.json({ msg: 'Notifications successfully removed' });
     }
 
-    async handleUpdateNotificationSettingsRoute(req, res) {
+    async handleUpdateNotificationSettingsRoute({ req, res }) {
         return res.json(
             await this.notificationService.updateUserNotificationSettings(req.auth.user_id, {
                 isEnable: req.body.is_enable,
@@ -32,11 +32,11 @@ export default class NotificationController {
         );
     }
 
-    async handleGetNotificationSettingsRoute(req, res) {
+    async handleGetNotificationSettingsRoute({ req, res }) {
         return res.json(await this.notificationService.getUserNotificationSettings(req.auth.user_id));
     }
 
-    async handleSendPushNotificationRoute(req, res) {
+    async handleSendPushNotificationRoute({ req, res }) {
         await this.notificationService.sendPushNotification([
             {
                 title: req.body.title,

@@ -1,30 +1,25 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/schedules/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ scheduleController, scheduleService }) => {
+export default ({ scheduleController, routeResolver, ...container }) => {
     const router = express.Router();
+
+    const resolver = routeResolver.create(scheduleController);
 
     router.get(
         '/:id',
-        [validateInput([commonValidations.scheduleIdValidation({ scheduleService })]), validateInput(validations.getScheduleMeetingsValidation())],
-        scheduleController.handleGetScheduleRoute.bind(scheduleController),
+        resolver
+            .validate(commonValidations.scheduleIdValidation(container))
+            .validate(validations.getScheduleMeetingsValidation())
+            .resolve('handleGetScheduleRoute'),
     );
 
-    router.post('/', validateInput(validations.createScheduleValidation()), scheduleController.handleCreateScheduleRoute.bind(scheduleController));
+    router.post('/', resolver.validate(validations.createScheduleValidation()).resolve('handleCreateScheduleRoute'));
 
-    router.delete(
-        '/:id',
-        validateInput([commonValidations.scheduleIdValidation({ scheduleService })]),
-        scheduleController.handleRemoveScheduleRoute.bind(scheduleController),
-    );
+    router.delete('/:id', resolver.validate(commonValidations.scheduleIdValidation(container)).resolve('handleRemoveScheduleRoute'));
 
-    router.put(
-        '/:id',
-        validateInput(validations.updateScheduleValidation({ scheduleService })),
-        scheduleController.handleUpdateScheduleRoute.bind(scheduleController),
-    );
+    router.put('/:id', resolver.validate(validations.updateScheduleValidation(container)).resolve('handleUpdateScheduleRoute'));
 
     return router;
 };

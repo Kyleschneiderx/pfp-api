@@ -1,14 +1,16 @@
 import express from 'express';
 
-export default ({ chatAiController }) => {
+export default ({ chatAiController, routeResolver }) => {
     const router = express.Router();
 
-    router.post('/', chatAiController.handlePostMessage.bind(chatAiController));
+    const resolver = routeResolver.create(chatAiController);
 
-    router.get('/', chatAiController.handleGetMessages.bind(chatAiController));
+    router.post('/', resolver.resolve('handlePostMessage'));
+
+    router.get('/', resolver.resolve('handleGetMessages'));
 
     if (process.env.APP_ENV !== 'production') {
-        router.delete('/user/:id', chatAiController.handleDeleteConversation.bind(chatAiController));
+        router.delete('/user/:id', resolver.resolve('handleDeleteConversation'));
     }
 
     return router;
