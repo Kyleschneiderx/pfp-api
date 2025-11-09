@@ -21,7 +21,7 @@ export default ({ workoutController, routeResolver, verifyPremiumUser, ...contai
         resolver
             .middleware(verifyPremiumUser)
             .validate(validations.updateFavoriteWorkoutValidation({ ...container, isFavorite: true }))
-            .resolve('updateFavoriteWorkoutValidation'),
+            .resolve('handleAddFavoriteWorkoutRoute'),
     );
 
     router.delete(

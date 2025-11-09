@@ -29,7 +29,7 @@ export default ({ exerciseService }) => [
     body('exercises.*.rest')
         .trim()
         .exists({ values: 'falsy' })
-        .withMessage('Number of hold is required.')
+        .withMessage('Number of rest is required.')
         .customSanitizer((value) => Number(value))
         .isNumeric()
         .withMessage('Rest should be numeric')

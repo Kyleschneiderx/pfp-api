@@ -15,7 +15,7 @@ export default class EducationResource extends BaseResource {
             content: this.resource.content,
             status_id: this.resource.status_id,
             status: this.when(this.resource.status, this.resource.status),
-            is_favorite: this.when(this.resource.user_favorite_educations.length, !!this.resource.user_favorite_educations, false),
+            is_favorite: this.when(this.resource.user_favorite_educations?.length, !!this.resource.user_favorite_educations, false),
             reference_pf_plan_id: this.resource.reference_pf_plan_id,
             media_url: this.resource.media_url || null,
             photo: this.resource.photo,

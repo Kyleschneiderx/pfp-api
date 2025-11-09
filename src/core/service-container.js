@@ -166,6 +166,7 @@ export default async () => {
             storage: serviceContainer.storage,
             notificationService: serviceContainer.notificationService,
             file: serviceContainer.file,
+            queryBuilder: serviceContainer.queryBuilder,
         }),
         pfPlanService: new services.PfPlanService({
             logger: serviceContainer.logger,
@@ -276,6 +277,12 @@ export default async () => {
             userService: serviceContainer.userService,
             loggerService: serviceContainer.loggerService,
         }),
+        workoutControllerAdmin: new controllers.admin.WorkoutController({
+            logger: serviceContainer.logger,
+            workoutService: serviceContainer.workoutService,
+            userService: serviceContainer.userService,
+            loggerService: serviceContainer.loggerService,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -305,7 +312,6 @@ export default async () => {
         selectionController: new controllers.SelectionController({
             logger: serviceContainer.logger,
             selectionService: serviceContainer.selectionService,
-            queryBuilder: serviceContainer.queryBuilder,
         }),
         verificationController: new controllers.VerificationController({
             logger: serviceContainer.logger,

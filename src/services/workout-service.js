@@ -14,17 +14,91 @@ import {
 import * as exceptions from '../exceptions/index.js';
 
 export default class WorkoutService {
-    constructor({ logger, database, helper, storage, notificationService, file }) {
+    constructor({ logger, database, helper, storage, notificationService, file, queryBuilder }) {
         this.database = database;
         this.logger = logger;
         this.helper = helper;
         this.storage = storage;
         this.notificationService = notificationService;
         this.file = file;
+        this.queryBuilder = queryBuilder;
     }
 
     /**
      * Create workout
+     * @param {object} data
+     * @param {string} data.name Workout name
+     * @param {string} data.description Workout description
+     * @param {number} data.status_id Workout status id
+     * @param {object} data.photo Workout photo
+     * @param {boolean} data.is_premium Workout premium indicator
+     * @param {object[]=} data.exercises Workout exercises
+     * @param {number} data.exercises[].exercise_id Workout exercise name
+     * @param {number} data.exercises[].sets Workout exercise number of sets
+     * @param {number} data.exercises[].reps Workout exercise number of reps
+     * @param {number} data.exercises[].hold Workout exercise hold time
+     * @returns {Promise<Workouts>} Workouts model instance
+     * @throws {InternalServerError} If failed to create workout
+     */
+    async create(data) {
+        const t = await this.database.transaction();
+
+        try {
+            const { exercises, ...details } = data;
+
+            const workout = await this.database.models.Workouts.create(
+                {
+                    ...details,
+                    photo: JSON.stringify(details.photo),
+                },
+                { transaction: t },
+            );
+
+            if (exercises) {
+                let arrangement = 0;
+                await this.database.models.WorkoutExercises.bulkCreate(
+                    exercises.map((exercise) => {
+                        arrangement += 1;
+
+                        return {
+                            workout_id: workout.id,
+                            exercise_id: exercise.exercise_id,
+                            sets: exercise.sets,
+                            reps: exercise.reps,
+                            hold: exercise.hold,
+                            rest: exercise.rest,
+                            arrangement: arrangement,
+                        };
+                    }),
+                    {
+                        transaction: t,
+                    },
+                );
+            }
+
+            if (workout.status_id === PUBLISHED_WORKOUT_STATUS_ID) {
+                this.notificationService.createNotification({
+                    userId: undefined,
+                    descriptionId: NOTIFICATIONS.NEW_WORKOUT,
+                    reference: JSON.stringify({ id: String(workout.id), name: workout.name }),
+                });
+            }
+
+            await t.commit();
+
+            return workout;
+        } catch (error) {
+            await t.rollback();
+
+            this.logger.error('Failed to create workout.', error);
+
+            throw new exceptions.InternalServerError('Failed to create workout', error);
+        }
+    }
+
+    /**
+     * Create workout
+     * @deprecated
      * @param {object} data
      * @param {string} data.name Workout name
      * @param {string} data.description Workout description
@@ -106,6 +180,101 @@ export default class WorkoutService {
 
     /**
      * Update workout
+     *
+     * @param {Workouts} workout Workout instance
+     * @param {object} data
+     * @param {string=} data.name Workout name
+     * @param {string=} data.description Workout description
+     * @param {object=} data.photo Workout photo
+     * @param {number=} data.status_id Workout status id
+     * @param {boolean=} data.is_premium Workout premium indicator
+     * @param {object[]=} data.exercises Workout exercises
+     * @param {number} data.exercises[].exercise_id Workout exercise name
+     * @param {number} data.exercises[].sets Workout exercise number of sets
+     * @param {number} data.exercises[].reps Workout exercise number of reps
+     * @param {number} data.exercises[].hold Workout exercise hold time
+     * @returns {Promise<Workouts>} Workouts model instance
+     * @throws {InternalServerError} If failed to update exercise
+     */
+    async update(workout, data) {
+        const t = await this.database.transaction();
+        try {
+            const oldStatus = workout.status_id;
+
+            const { exercises, ...details } = data;
+
+            await workout.update(
+                {
+                    details,
+                    photo: JSON.stringify(details.photo),
+                },
+                { transaction: t },
+            );
+
+            if (exercises) {
+                let arrangement = 0;
+
+                const toRemove = [];
+
+                await workout.reload({ include: [{ association: 'workout_exercises' }] });
+
+                const toUpdate = exercises.map((exercise) => Number(exercise.workout_exercise_id));
+
+                workout.workout_exercises.forEach((workoutExercise) => {
+                    if (!toUpdate.includes(workoutExercise.id)) {
+                        toRemove.push(workoutExercise.id);
+                    }
+                });
+
+                await Promise.all([
+                    this.database.models.WorkoutExercises.destroy({ where: { id: toRemove }, transaction: t }),
+                    ...exercises.map(async (exercise) => {
+                        arrangement += 1;
+
+                        return this.database.models.WorkoutExercises.upsert(
+                            {
+                                id: exercise.workout_exercise_id,
+                                workout_id: workout.id,
+                                exercise_id: exercise.exercise_id,
+                                sets: exercise.sets,
+                                reps: exercise.reps,
+                                hold: exercise.hold,
+                                rest: exercise.rest,
+                                arrangement: arrangement,
+                            },
+                            {
+                                transaction: t,
+                            },
+                        );
+                    }),
+                ]);
+            }
+
+            if (oldStatus === DRAFT_WORKOUT_STATUS_ID && data.status_id === PUBLISHED_WORKOUT_STATUS_ID) {
+                this.notificationService.createNotification({
+                    userId: undefined,
+                    descriptionId: NOTIFICATIONS.NEW_WORKOUT,
+                    reference: JSON.stringify({ id: String(workout.id), name: workout.name }),
+                });
+            }
+
+            await t.commit();
+
+            delete workout.workout_exercises;
+
+            return workout;
+        } catch (error) {
+            await t.rollback();
+
+            this.logger.error('Failed to update workout.', error);
+
+            throw new exceptions.InternalServerError('Failed to update workout', error);
+        }
+    }
+
+    /**
+     * Update workout
+     * @deprecated
      * @param {object} data
      * @param {number} data.id Workout id
      * @param {string=} data.name Workout name
@@ -226,6 +395,71 @@ export default class WorkoutService {
      * Get list of workouts
      *
      * @param {object} filter
+     * @param {object} filter.auth Authenticated payload
+     * @param {string=} filter.id Workout id
+     * @param {string=} filter.name Workout name
+     * @param {string=} filter.status_id Workout status id
+     * @param {object=} filter.favorite
+     * @param {Array=} filter.sort Field and order to be use for sorting
+     * @example [ [ {field}:{order} ] ]
+     * @param {number=} filter.page Page for list to navigate
+     * @param {number=} filter.page_items Number of items return per page
+     * @returns {Promise<{
+     * data: Workouts[],
+     * page: number,
+     * page_items: number,
+     * max_page: number
+     * }>} Workouts isntance and pagination details
+     * @throws {InternalServerError} If failed to get workouts
+     * @throws {NotFoundError} If no records found
+     */
+    async list(filter) {
+        const builder = this.queryBuilder.init(filter);
+        try {
+            const list = builder.paginateResult(
+                await this.database.models.Workouts.findAndCountAll({
+                    nest: true,
+                    subQuery: false,
+                    ...builder.allowedInclude([
+                        'status',
+                        [
+                            'user_favorite_workouts',
+                            () => ({
+                                where: {
+                                    user_id: filter.auth.user_id,
+                                    ...(filter.favorite ? { is_favorite: filter.favorite } : {}),
+                                },
+                                required: !!filter.favorite,
+                            }),
+                        ],
+                    ]),
+                    where: {
+                        ...builder.allowedFilter('id'),
+                        ...builder.allowedFilter('status_id'),
+                        ...builder.allowedFilter({ field: 'name', op: 'substring' }),
+                    },
+                    ...builder.allowedSort(['id', 'name', 'is_premium']),
+                    ...builder.allowedPaginate(),
+                }),
+            );
+
+            if (!list.data.length) throw new exceptions.NotFound('No records found.');
+
+            return list;
+        } catch (error) {
+            if (error instanceof exceptions.NotFound) throw error;
+
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get workouts', error);
+        }
+    }
+
+    /**
+     * Get list of workouts
+     *
+     * @deprecated
+     * @param {object} filter
      * @param {string=} filter.id Workout id
      * @param {string=} filter.name Workout name
      * @param {string=} filter.statusId Workout status id
@@ -320,6 +554,7 @@ export default class WorkoutService {
     /**
      * Get workout details including all exercises in it
      *
+     * @deprecated
      * @param {number} id Workout id
      * @param {object} filter
      * @param {number=} filter.statusId Workout status id
@@ -430,6 +665,28 @@ export default class WorkoutService {
     /**
      * Remove workout
      *
+     * @param {Workouts} workout Workout instance
+     * @returns {boolean}
+     * @throws {InternalServerError} If failed to remove workout
+     */
+    async remove(workout) {
+        try {
+            await workout.destroy();
+
+            await this.database.models.WorkoutExercises.destroy({ where: { workout_id: workout.id } });
+
+            return await workout.destroy();
+        } catch (error) {
+            this.logger.error('Failed to remove workout', error);
+
+            throw new exceptions.InternalServerError('Failed to remove workout', error);
+        }
+    }
+
+    /**
+     * Remove workout
+     *
+     * @deprecated
      * @param {number} id workout id
      * @returns {boolean}
      * @throws {InternalServerError} If failed to remove workout
