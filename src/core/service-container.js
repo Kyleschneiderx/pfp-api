@@ -175,6 +175,8 @@ export default async () => {
             storage: serviceContainer.storage,
             notificationService: serviceContainer.notificationService,
             file: serviceContainer.file,
+            queryBuilder: serviceContainer.queryBuilder,
+            awsStorage: serviceContainer.awsStorage,
         }),
         educationService: new services.EducationService({
             logger: serviceContainer.logger,

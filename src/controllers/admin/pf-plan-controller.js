@@ -1,14 +1,5 @@
-import {
-    REPORT_DEFAULT_PAGE,
-    REPORT_DEFAULT_ITEMS,
-    ADMIN_ACCOUNT_TYPE_ID,
-    PUBLISHED_PF_PLAN_STATUS_ID,
-    FAVORITE_PF_PLAN_STATUS,
-    UNFAVORITE_PF_PLAN_STATUS,
-    PREMIUM_USER_TYPE_ID,
-    SYSTEM_AUDITS,
-} from '../../constants/index.js';
-import * as exceptions from '../../exceptions/index.js';
+import { SYSTEM_AUDITS } from '../../constants/index.js';
+import PfPlanResource from '../../resources/pf-plan-resource.js';
 
 export default class PfPlanController {
     constructor({ pfPlanService, userService, loggerService }) {
@@ -18,20 +9,14 @@ export default class PfPlanController {
     }
 
     async handleCreatePfPlanRoute({ req, res }) {
-        const pfPlan = await this.pfPlanService.createPfPlan({
-            name: req.body.name,
-            description: req.body.description,
-            categoryId: req.body.category_id,
-            isCustom: req.body.is_custom,
-            content: req.body.content,
-            statusId: req.body.status_id,
-            photo: req?.files?.photo,
-            dailies: req.body.dailies,
+        const pfPlan = await this.pfPlanService.create({
+            ...req.body,
+            ...req.files,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PF_PLAN);
 
-        return res.status(201).json(pfPlan);
+        return res.status(201).json(new PfPlanResource(pfPlan));
     }
 
     async handleGetPfPlansRoute({ req, res }) {
@@ -43,76 +28,62 @@ export default class PfPlanController {
             /** empty */
         }
 
-        const list = await this.pfPlanService.getPfPlans({
-            authenticatedUser: req.auth,
-            id: req.query.id,
-            userId: req.query.user_id,
-            name: req.query.name,
-            sort: req.query.sort,
-            page: Number(req.query.page ?? REPORT_DEFAULT_PAGE),
-            pageItems: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),
-            ...(ADMIN_ACCOUNT_TYPE_ID !== req.auth.account_type_id && {
-                statusId: PUBLISHED_PF_PLAN_STATUS_ID,
-            }),
-            withArchive: withArchive,
+        const list = await this.pfPlanService.list({
+            auth: req.auth,
+            ...req.query,
+            user_id: req.query.user_id ?? null,
+            include: ['status'],
+            with_archive: withArchive,
         });
 
-        return res.json(list);
+        const { data, ...metadata } = list;
+
+        return res.json({ data: PfPlanResource.collection(data), ...metadata });
     }
 
-    async handleGetPfPlanRoute({ req, res }) {
-        let withArchive = false;
-
-        try {
-            withArchive = JSON.parse(req.query.with_archive);
-        } catch (e) {
-            /** empty */
-        }
-
-        const workout = await this.pfPlanService.getPfPlanDetails(req.params.id, {
-            authenticatedUser: req.auth,
-            ...(ADMIN_ACCOUNT_TYPE_ID !== req.auth.account_type_id && {
-                statusId: PUBLISHED_PF_PLAN_STATUS_ID,
-            }),
-            ...(ADMIN_ACCOUNT_TYPE_ID === req.auth.account_type_id && {
-                withArchive: withArchive,
-            }),
+    async handleGetPfPlanRoute({ res, pfPlan }) {
+        await pfPlan.reload({
+            include: [
+                { association: 'status' },
+                { association: 'categories', through: { association: 'content_categories' } },
+                {
+                    association: 'pf_plan_dailies',
+                    include: [{ association: 'pf_plan_daily_contents', include: [{ association: 'exercise' }, { association: 'education' }] }],
+                },
+            ],
+            order: [
+                ['pf_plan_dailies', 'day', 'ASC'],
+                ['pf_plan_dailies', 'pf_plan_daily_contents', 'arrangement', 'DESC'],
+            ],
         });
 
-        return res.json(workout);
+        return res.json(new PfPlanResource(pfPlan));
     }
 
-    async handleRemovePfPlanRoute({ req, res }) {
-        await this.pfPlanService.removePfPlan(req.params.id);
+    async handleRemovePfPlanRoute({ req, res, pfPlan }) {
+        await this.pfPlanService.remove(pfPlan);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_PF_PLAN);
 
         return res.json({ msg: 'Successfully removed PF plan.' });
     }
 
-    async handleUpdatePfPlanRoute({ req, res }) {
-        const workout = await this.pfPlanService.updatePfPlan({
-            id: req.params.id,
-            name: req.body.name,
-            description: req.body.description,
-            categoryId: req.body.category_id,
-            isCustom: req.body.is_custom,
-            content: req.body.content,
-            statusId: req.body.status_id,
-            photo: req?.files?.photo,
-            dailies: req.body.dailies,
+    async handleUpdatePfPlanRoute({ req, res, pfPlan }) {
+        pfPlan = await this.pfPlanService.update(pfPlan, {
+            ...req.body,
+            ...req.files,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PF_PLAN);
 
-        return res.json(workout);
+        return res.json(new PfPlanResource(pfPlan));
     }
 
-    async handleDuplicatePfPlanRoute({ req, res }) {
-        const pfPlan = await this.pfPlanService.duplicatePfPlan(req.params.id);
+    async handleDuplicatePfPlanRoute({ req, res, pfPlan }) {
+        pfPlan = await this.pfPlanService.duplicate(pfPlan);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.DUPLICATE_PF_PLAN);
 
-        return res.status(201).json(pfPlan);
+        return res.status(201).json(new PfPlanResource(pfPlan));
     }
 }

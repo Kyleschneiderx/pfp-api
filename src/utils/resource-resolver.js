@@ -14,8 +14,8 @@ export default class ResourceResolver {
         return req.params?.[field] ?? req.body?.[field];
     }
 
-    async _findResource(model, value) {
-        const resource = await model.findByPk(value);
+    async _findResource(model, value, options) {
+        const resource = await model.findByPk(value, options);
 
         if (!resource) throw new exceptions.NotFound('No record found');
 
@@ -67,7 +67,7 @@ export default class ResourceResolver {
 
         if (!fieldValue) return null;
 
-        const resource = await this._findResource(this.database.models.PfPlans, fieldValue);
+        const resource = await this._findResource(this.database.models.PfPlans, fieldValue, { paranoid: false });
 
         return ['pfPlan', resource];
     }

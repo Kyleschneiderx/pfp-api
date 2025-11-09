@@ -38,7 +38,7 @@ export default class QueryBuilder {
     allowedFilter(field) {
         const columnOrField = (f, c) => c ?? f;
 
-        const whenHasField = (f, value, fallback) => (this.filter?.[f] ? value : fallback);
+        const whenHasField = (f, value, fallback) => (this.filter?.[f] !== undefined ? value : fallback);
 
         if (typeof field === 'object') {
             if (!field.op && !field.callback) {

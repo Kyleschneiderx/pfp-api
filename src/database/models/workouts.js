@@ -147,21 +147,7 @@ export default (sequelize, DataTypes) => {
                     }
 
                     return {
-                        order: [
-                            ['id', 'DESC'],
-                            [
-                                {
-                                    model: sequelize.models.SurveyQuestionGroups,
-                                    as: 'categories',
-                                },
-                                {
-                                    model: sequelize.models.ContentCategories,
-                                    as: 'content_categories',
-                                },
-                                'id',
-                                'ASC',
-                            ],
-                        ],
+                        order: [['id', 'DESC']],
                     };
                 },
             },

@@ -3,7 +3,6 @@ import * as commonValidation from '../common/index.js';
 import { DRAFT_PF_PLAN_STATUS_ID, PUBLISHED_PF_PLAN_STATUS_ID } from '../../../constants/index.js';
 
 export default ({ exerciseService, educationService, pfPlanService, selectionService, file }) => [
-    commonValidation.pfPlanIdValidation({ pfPlanService, field: 'id' }),
     body('name')
         .trim()
         .optional()
@@ -14,7 +13,7 @@ export default ({ exerciseService, educationService, pfPlanService, selectionSer
         .isLength({ max: 150 })
         .withMessage('Name should not exceed 150 characters.')
         .custom(async (value, { req }) => {
-            if (await pfPlanService.isPfPlanNameExist(value, req.params.id)) {
+            if (await pfPlanService.isPfPlanNameExist(value, req.params.pfPlan)) {
                 throw new Error('PF plan name already exists.');
             }
 
@@ -58,7 +57,7 @@ export default ({ exerciseService, educationService, pfPlanService, selectionSer
         .if(body('dailies').isEmpty())
         .custom(async (value, { req }) => {
             if (value === PUBLISHED_PF_PLAN_STATUS_ID) {
-                if (!(await pfPlanService.hasDailies(req.params.id))) {
+                if (!(await pfPlanService.hasDailies(req.params.pfPlan))) {
                     throw new Error('PF plan must have daily content.');
                 }
             }
@@ -84,7 +83,7 @@ export default ({ exerciseService, educationService, pfPlanService, selectionSer
         .notEmpty()
         .withMessage('PF plan daily id is required.')
         .custom(async (value, { req }) => {
-            if (!(await pfPlanService.isPfPlanDailyExistById(value, req.params.id))) {
+            if (!(await pfPlanService.isPfPlanDailyExistById(value, req.params.pfPlan))) {
                 throw new Error('PF plan daily does not exists.');
             }
 
@@ -106,7 +105,7 @@ export default ({ exerciseService, educationService, pfPlanService, selectionSer
         .isLength({ max: 150 })
         .withMessage('Daily content name should not exceed 150 characters.')
         .custom(async (value, { req, pathValues }) => {
-            if (await pfPlanService.isPfPlanDailyNameExist(value, req.body.dailies[pathValues[0]].daily_id, req.params.id)) {
+            if (await pfPlanService.isPfPlanDailyNameExist(value, req.body.dailies[pathValues[0]].daily_id, req.params.pfPlan)) {
                 throw new Error('PF plan daily content name already exists.');
             }
 
