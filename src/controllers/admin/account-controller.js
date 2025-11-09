@@ -1,4 +1,4 @@
-import { ADMIN_ACCOUNT_TYPE_ID, SYSTEM_AUDITS } from '../../constants/index.js';
+import { ADMIN_ACCOUNT_TYPE_ID } from '../../constants/index.js';
 import UserResource from '../../resources/user-resource.js';
 
 export default class AccountController {

@@ -764,14 +764,6 @@ export default class MeetingService {
         let meeting;
         try {
             meeting = await this.database.models.Meetings.findOne({ where: { id: meetingId } });
-
-            const providerDirectoryExist = await this.awsStorage.directoryExists(`${MEETING_AUDIO_PATH}/${meeting.slug}/provider`);
-
-            const patientDirectoryExist = await this.awsStorage.directoryExists(`${MEETING_AUDIO_PATH}/${meeting.slug}/patient`);
-
-            // if (!providerDirectoryExist || !patientDirectoryExist) {
-            //     throw new exceptions.UnprocessableEntity('Captured audio not found');
-            // }
         } catch (error) {
             this.logger.error(error.message, error);
 

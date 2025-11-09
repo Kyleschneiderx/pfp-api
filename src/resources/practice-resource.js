@@ -1,6 +1,5 @@
 import Helper from '../utils/helper.js';
 import BaseResource from './base-resource.js';
-import UserResource from './user-profile-resource.js';
 
 export default class PracticeResource extends BaseResource {
     toJSON() {

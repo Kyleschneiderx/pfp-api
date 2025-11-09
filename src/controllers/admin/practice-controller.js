@@ -1,5 +1,4 @@
-import { SYSTEM_AUDITS } from '../../constants/index.js';
-import PracticeResource from '../../resources/practice.resource.js';
+import PracticeResource from '../../resources/practice-resource.js';
 
 export default class PracticeController {
     constructor({ practiceService, loggerService }) {
@@ -17,8 +16,6 @@ export default class PracticeController {
             ...req.body,
             ...req.files,
         });
-
-        // this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_EXERCISE);
 
         return res.status(201).json(new PracticeResource(practice));
     }
@@ -40,10 +37,8 @@ export default class PracticeController {
         return res.json(new PracticeResource(practice));
     }
 
-    async handleRemovePracticeRoute({ req, res, practice }) {
+    async handleRemovePracticeRoute({ res, practice }) {
         await practice.destroy();
-
-        // this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_EXERCISE);
 
         return res.json({ msg: 'Successfully removed practice.' });
     }
@@ -59,8 +54,6 @@ export default class PracticeController {
             ...req.body,
             ...req.files,
         });
-
-        // this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_EXERCISE);
 
         return res.json(new PracticeResource(practice));
     }
