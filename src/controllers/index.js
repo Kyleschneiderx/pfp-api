@@ -9,7 +9,6 @@ export { default as EducationController } from './education-controller.js';
 export { default as MiscellaneousController } from './miscellaneous-controller.js';
 export { default as NotificationController } from './notification-controller.js';
 export { default as ChatAiController } from './chat-ai-controller.js';
-export { default as SettingsController } from './settings-controller.js';
 export { default as ChatProviderController } from './chat-provider-controller.js';
 export { default as ChatGroupController } from './chat-group-controller.js';
 export { default as ScheduleController } from './schedule-controller.js';
