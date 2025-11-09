@@ -36,40 +36,41 @@ export default class QueryBuilder {
      * @returns {{[p: string]: { [p: string]: any }}
      */
     allowedFilter(field) {
-        if (typeof field === 'string' && field.includes(':')) {
-            field = { field: field.split(':')[0], op: field.split(':')[1] };
-        }
+        const columnOrField = (f, c) => c ?? f;
+
+        const whenHasField = (f, value, fallback) => (this.filter?.[f] ? value : fallback);
 
         if (typeof field === 'object') {
             if (!field.op && !field.callback) {
-                return {
-                    ...(this.filter?.[field.field] && { [field.column ?? field.field]: this.filter[field.field] }),
-                };
+                return whenHasField(field.field, { [columnOrField(field.field, field.column)]: this.filter[field.field] }, {});
             }
 
             if (field.op && field.callback) {
-                return {
-                    ...(this.filter?.[field.field] && {
-                        [field.column ?? field.field]: { [Op[field.op]]: field.callback(this.filter[field.field], { sequelize: Sequelize }) },
-                    }),
-                };
+                return whenHasField(
+                    field.field,
+                    {
+                        [columnOrField(field.field, field.column)]: {
+                            [Op[field.op]]: field.callback(this.filter[field.field], { sequelize: Sequelize }),
+                        },
+                    },
+                    {},
+                );
             }
 
-            return {
-                ...(this.filter?.[field.field] && {
-                    [field.column ?? field.field]: field.op
+            return whenHasField(
+                field.field,
+                {
+                    [columnOrField(field.field, field.column)]: field.op
                         ? {
-                              [Op[field.op]]:
-                                  field.op === 'like' || field.io === 'notLike' ? `%${this.filter[field.field]}%` : this.filter[field.field],
+                              [Op[field.op]]: this.filter[field.field],
                           }
                         : { [Op.eq]: field.callback(this.filter[field.field], { sequelize: Sequelize }) },
-                }),
-            };
+                },
+                {},
+            );
         }
 
-        return {
-            ...(this.filter?.[field] && { [field]: this.filter[field] }),
-        };
+        return whenHasField(field, { [field]: this.filter[field] }, {});
     }
 
     /**
