@@ -1,10 +1,4 @@
-import {
-    REPORT_DEFAULT_PAGE,
-    REPORT_DEFAULT_ITEMS,
-    ADMIN_ACCOUNT_TYPE_ID,
-    PUBLISHED_EDUCATION_STATUS_ID,
-    SYSTEM_AUDITS,
-} from '../../constants/index.js';
+import { SYSTEM_AUDITS } from '../../constants/index.js';
 import EducationResource from '../../resources/education-resource.js';
 import * as exceptions from '../../exceptions/index.js';
 

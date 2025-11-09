@@ -91,11 +91,7 @@ export default (sequelize, DataTypes) => {
             },
         },
     );
-    model.associate = () => {
-        const { Practices, Users } = sequelize.models;
-
-        // Practices.hasMany(Users, { as: 'users', foreignKey: 'practice_id' });
-    };
+    model.associate = () => {};
 
     return model;
 };

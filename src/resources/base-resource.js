@@ -3,7 +3,9 @@ export default class BaseResource {
         this.resource = resource;
     }
 
-    toJSON() {}
+    toJSON() {
+        // This is intentional
+    }
 
     static collection(resources) {
         if (!resources) return [];
