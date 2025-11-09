@@ -1,10 +1,10 @@
 import express from 'express';
 import * as validations from '../../middlewares/validations/forgot-password/index.js';
 
-export default ({ forgotPasswordController, routeResolver, ...container }) => {
+export default ({ forgotPasswordControllerAdmin, routeResolver, ...container }) => {
     const router = express.Router();
 
-    const resolver = routeResolver.create(forgotPasswordController);
+    const resolver = routeResolver.create(forgotPasswordControllerAdmin);
 
     router.post('/admin', resolver.validate(validations.sendForgotPasswordValidation(container)).resolve('handleForgotPasswordWebRoute'));
 

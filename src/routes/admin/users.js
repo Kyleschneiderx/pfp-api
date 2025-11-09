@@ -2,10 +2,10 @@ import express from 'express';
 import * as validations from '../../middlewares/validations/users/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ userController, routeResolver, ...container }) => {
+export default ({ userControllerAdmin, routeResolver, ...container }) => {
     const router = express.Router();
 
-    const resolver = routeResolver.create(userController);
+    const resolver = routeResolver.create(userControllerAdmin);
 
     router.get('/:user_id', resolver.validate(commonValidations.userAccessUserIdValidation(container)).resolve('handleGetUserRoute'));
 

@@ -1,9 +1,9 @@
 import express from 'express';
 
-export default ({ chatProviderController, routeResolver }) => {
+export default ({ chatProviderControllerAdmin, routeResolver }) => {
     const router = express.Router();
 
-    const resolver = routeResolver.create(chatProviderController);
+    const resolver = routeResolver.create(chatProviderControllerAdmin);
 
     router.get('/', resolver.resolve('handleGetConversationsRoute'));
 
