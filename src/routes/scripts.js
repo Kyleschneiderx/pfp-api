@@ -1,4 +1,5 @@
 import express from 'express';
+import pLimit from 'p-limit';
 import { Sequelize } from 'sequelize';
 import {
     ADMIN_ACCOUNT_TYPE_ID,
@@ -8,7 +9,6 @@ import {
     PUBLISHED_PF_PLAN_STATUS_ID,
     USER_ACCOUNT_TYPE_ID,
 } from '../constants/index.js';
-import pLimit from 'p-limit';
 
 export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyManager, repositories }) => {
     const router = express.Router();
