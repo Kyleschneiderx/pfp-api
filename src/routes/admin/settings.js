@@ -1,9 +1,9 @@
 import express from 'express';
 
-export default ({ settingsController, routeResolver }) => {
+export default ({ settingsControllerAdmin, routeResolver }) => {
     const router = express.Router();
 
-    const resolver = routeResolver.create(settingsController);
+    const resolver = routeResolver.create(settingsControllerAdmin);
 
     router.get('/ai-coach', resolver.resolve('handleGetAiCoachSettingsRoute'));
 

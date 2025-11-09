@@ -283,6 +283,10 @@ export default async () => {
             userService: serviceContainer.userService,
             loggerService: serviceContainer.loggerService,
         }),
+        settingsControllerAdmin: new controllers.admin.SettingsController({
+            logger: serviceContainer.logger,
+            settingsService: serviceContainer.settingsService,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -358,10 +362,6 @@ export default async () => {
         chatAiController: new controllers.ChatAiController({
             logger: serviceContainer.logger,
             chatAiService: serviceContainer.chatAiService,
-        }),
-        settingsController: new controllers.SettingsController({
-            logger: serviceContainer.logger,
-            settingsService: serviceContainer.settingsService,
         }),
 
         socketChatAiController: new controllers.socket.ChatAiController({
