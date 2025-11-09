@@ -30,14 +30,15 @@ export default (container) => {
     const router = express.Router();
 
     const verifyAuth = middlewares.verifyAuth({
-        jwt: container.jwt,
         exceptions: ['/api/v1/users/signup'],
-        userService: container.userService,
+        ...container,
     });
 
     const verifyUser = middlewares.verifyUser(container);
 
-    const verifyPremiumUser = middlewares.verifyPremiumUser({ userService: container.userService });
+    const verifyAdmin = middlewares.verifyAdmin();
+
+    const verifyPremiumUser = middlewares.verifyPremiumUser();
 
     router.use('/assets', routeAsset({ helper: container.helper }));
 
@@ -177,7 +178,7 @@ export default (container) => {
         '/v1/auths',
         routeV1Auth({
             ...container,
-            verifyAuth: verifyAuth,
+            verifyAuth,
         }),
     );
 
@@ -189,7 +190,7 @@ export default (container) => {
         '/v1/misc',
         routeV1Miscellaneous({
             ...container,
-            verifyAuth: verifyAuth,
+            verifyAuth,
         }),
     );
 
@@ -200,7 +201,7 @@ export default (container) => {
     router.use(
         '/scripts',
         routeScripts({
-            verifyAdmin: middlewares.verifyAdmin,
+            verifyAdmin,
             ...container,
         }),
     );

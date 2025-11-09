@@ -22,22 +22,24 @@ import verifications from './verifications.js';
 export default (container) => {
     const router = express.Router();
 
-    const verifyAuth = middlewares.verifyAuth({
-        jwt: container.jwt,
-        userService: container.userService,
-    });
+    const verifyAuth = middlewares.verifyAuth(container);
+
+    const verifyAdmin = middlewares.verifyAdmin();
 
     router.use(
         '/auths',
         auths({
             ...container,
-            verifyAuth: verifyAuth,
+            verifyAuth,
+            verifyAdmin,
         }),
     );
 
     router.use('/forgot-password', forgotPassword(container));
 
-    router.use(verifyAuth, middlewares.verifyAdmin);
+    router.use(verifyAuth);
+
+    router.use(verifyAdmin);
 
     router.use('/exercises', exercises(container));
 

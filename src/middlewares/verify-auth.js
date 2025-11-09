@@ -1,6 +1,6 @@
 import Unauthorized from '../exceptions/unauthorized.js';
 
-const verifyAuth = async ({ jwt, authorization, userService }) => {
+const verifyAuth = async ({ jwt, authorization, database }) => {
     if (authorization === undefined) {
         throw new Unauthorized('No authorization provided.');
     }
@@ -14,9 +14,17 @@ const verifyAuth = async ({ jwt, authorization, userService }) => {
     try {
         const verifyToken = jwt.verify(token, process.env.JWT_SECRET);
 
-        if (!(await userService.getUser({ userId: verifyToken.user_id }))) {
+        const [user, roles] = await Promise.all([
+            database.models.Users.findOne({ where: { id: verifyToken.user.user_id } }),
+            database.models.UserRoles.findAll({ where: { user_id: verifyToken.user.user_id } }),
+        ]);
+
+        if (!user) {
             throw new Error('User does not exist.');
         }
+
+        verifyToken.user.roles = roles?.map((r) => r.role_id);
+        verifyToken.user.type_id = user.type_id;
 
         return verifyToken;
     } catch (error) {
@@ -24,13 +32,13 @@ const verifyAuth = async ({ jwt, authorization, userService }) => {
     }
 };
 
-export default ({ jwt, exceptions = [], userService }) =>
+export default ({ jwt, exceptions = [], database }) =>
     async (req, res, next) => {
         if (exceptions.includes(req.originalUrl)) return next();
 
         const { authorization } = req.headers;
 
-        const verifiedToken = await verifyAuth({ jwt, authorization, userService });
+        const verifiedToken = await verifyAuth({ jwt, authorization, database });
 
         req.auth = verifiedToken.user;
 
@@ -38,12 +46,12 @@ export default ({ jwt, exceptions = [], userService }) =>
     };
 
 export const verifyAuthSocket =
-    ({ jwt, userService }) =>
+    ({ jwt, database }) =>
     async (socket, next) => {
         const { handshake } = socket;
         const authorization = handshake?.headers?.authorization ?? handshake?.auth?.token ?? '';
         try {
-            const verifiedToken = await verifyAuth({ jwt, authorization, userService });
+            const verifiedToken = await verifyAuth({ jwt, authorization, database });
 
             socket.auth = verifiedToken.user;
 
