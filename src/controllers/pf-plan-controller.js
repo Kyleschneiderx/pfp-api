@@ -17,23 +17,6 @@ export default class PfPlanController {
         this.loggerService = loggerService;
     }
 
-    async handleCreatePfPlanRoute({ req, res }) {
-        const pfPlan = await this.pfPlanService.createPfPlan({
-            name: req.body.name,
-            description: req.body.description,
-            categoryId: req.body.category_id,
-            isCustom: req.body.is_custom,
-            content: req.body.content,
-            statusId: req.body.status_id,
-            photo: req?.files?.photo,
-            dailies: req.body.dailies,
-        });
-
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PF_PLAN);
-
-        return res.status(201).json(pfPlan);
-    }
-
     async handleGetPfPlansRoute({ req, res }) {
         let withArchive = false;
 
@@ -80,40 +63,6 @@ export default class PfPlanController {
         });
 
         return res.json(workout);
-    }
-
-    async handleRemovePfPlanRoute({ req, res }) {
-        await this.pfPlanService.removePfPlan(req.params.id);
-
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_PF_PLAN);
-
-        return res.json({ msg: 'Successfully removed PF plan.' });
-    }
-
-    async handleUpdatePfPlanRoute({ req, res }) {
-        const workout = await this.pfPlanService.updatePfPlan({
-            id: req.params.id,
-            name: req.body.name,
-            description: req.body.description,
-            categoryId: req.body.category_id,
-            isCustom: req.body.is_custom,
-            content: req.body.content,
-            statusId: req.body.status_id,
-            photo: req?.files?.photo,
-            dailies: req.body.dailies,
-        });
-
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PF_PLAN);
-
-        return res.json(workout);
-    }
-
-    async handleDuplicatePfPlanRoute({ req, res }) {
-        const pfPlan = await this.pfPlanService.duplicatePfPlan(req.params.id);
-
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.DUPLICATE_PF_PLAN);
-
-        return res.status(201).json(pfPlan);
     }
 
     async handleAddFavoritePfPlanRoute({ req, res }) {

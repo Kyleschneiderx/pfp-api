@@ -287,6 +287,53 @@ export default async () => {
             logger: serviceContainer.logger,
             settingsService: serviceContainer.settingsService,
         }),
+        forgotPasswordControllerAdmin: new controllers.admin.ForgotPasswordController({
+            logger: serviceContainer.logger,
+            authService: serviceContainer.authService,
+            userService: serviceContainer.userService,
+            emailService: serviceContainer.emailService,
+            verificationService: serviceContainer.verificationService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        notificationControllerAdmin: new controllers.admin.NotificationController({
+            logger: serviceContainer.logger,
+            notificationService: serviceContainer.notificationService,
+        }),
+        verificationControllerAdmin: new controllers.admin.VerificationController({
+            logger: serviceContainer.logger,
+            verificationService: serviceContainer.verificationService,
+            userService: serviceContainer.userService,
+        }),
+        chatGroupControllerAdmin: new controllers.admin.ChatGroupController({
+            logger: serviceContainer.logger,
+            chatService: serviceContainer.chatService,
+        }),
+        chatProviderControllerAdmin: new controllers.admin.ChatProviderController({
+            logger: serviceContainer.logger,
+            chatService: serviceContainer.chatService,
+        }),
+        pfPlanControllerAdmin: new controllers.admin.PfPlanController({
+            logger: serviceContainer.logger,
+            pfPlanService: serviceContainer.pfPlanService,
+            userService: serviceContainer.userService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        userControllerAdmin: new controllers.admin.UserController({
+            logger: serviceContainer.logger,
+            userService: serviceContainer.userService,
+            verificationService: serviceContainer.verificationService,
+            authService: serviceContainer.authService,
+            pfPlanService: serviceContainer.pfPlanService,
+            miscellaneousService: serviceContainer.miscellaneousService,
+            notificationService: serviceContainer.notificationService,
+            emailService: serviceContainer.emailService,
+            loggerService: serviceContainer.loggerService,
+            fireStore: serviceContainer.fireStore,
+            chatAiService: serviceContainer.chatAiService,
+            chatService: serviceContainer.chatService,
+            scheduleService: serviceContainer.scheduleService,
+            inviteService: serviceContainer.inviteService,
+        }),
     });
 
     Object.assign(serviceContainer, {

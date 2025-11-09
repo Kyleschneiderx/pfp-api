@@ -1,9 +1,9 @@
 import express from 'express';
 
-export default ({ chatGroupController, routeResolver }) => {
+export default ({ chatGroupControllerAdmin, routeResolver }) => {
     const router = express.Router();
 
-    const resolver = routeResolver.create(chatGroupController);
+    const resolver = routeResolver.create(chatGroupControllerAdmin);
 
     router.post('/', resolver.resolve('handleCreateGroupRoute'));
 

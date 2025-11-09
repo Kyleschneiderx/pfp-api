@@ -35,6 +35,8 @@ export default (container) => {
         }),
     );
 
+    router.use('/forgot-password', forgotPassword(container));
+
     router.use(verifyAuth, middlewares.verifyAdmin);
 
     router.use('/exercises', exercises(container));
@@ -66,8 +68,6 @@ export default (container) => {
     router.use('/chats/groups', chatGroups(container));
 
     router.use('/chats/providers', chatProviders(container));
-
-    router.use('/forgot-password', forgotPassword(container));
 
     router.use('/verifications', verifications(container));
 
