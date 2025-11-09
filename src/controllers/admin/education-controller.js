@@ -37,7 +37,7 @@ export default class EducationController {
         return res.json({ data: EducationResource.collection(data), ...metadata });
     }
 
-    async handleGetEducationRoute({ req, res, education }) {
+    async handleGetEducationRoute({ res, education }) {
         await education.reload({ include: [{ association: 'status' }, { association: 'categories', through: { as: 'content_categories' } }] });
 
         return res.json(new EducationResource(education));

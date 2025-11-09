@@ -430,7 +430,7 @@ export default class EducationService {
                             () => ({
                                 where: {
                                     user_id: filter.auth.user_id,
-                                    ...(filter.favorite ? filter.favorite : {}),
+                                    ...(filter.favorite ? { is_favorite: filter.favorite } : {}),
                                 },
                                 required: !!filter.favorite,
                             }),

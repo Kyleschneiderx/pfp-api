@@ -1,21 +1,20 @@
 import express from 'express';
 import * as validations from '../../middlewares/validations/workouts/index.js';
-import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ workoutController, routeResolver, ...container }) => {
+export default ({ workoutControllerAdmin, routeResolver, ...container }) => {
     const router = express.Router();
 
-    const resolver = routeResolver.create(workoutController);
+    const resolver = routeResolver.create(workoutControllerAdmin);
 
     router.get('/', resolver.validate(validations.getWorkoutsValidation()).resolve('handleGetWorkoutsRoute'));
 
-    router.get('/:id', resolver.validate(commonValidations.workoutIdValidation(container)).resolve('handleGetWorkoutRoute'));
+    router.get('/:workout', resolver.resolve('handleGetWorkoutRoute'));
 
     router.post('/', resolver.validate(validations.createWorkoutValidation(container)).resolve('handleCreateWorkoutRoute'));
 
-    router.put('/:id', resolver.validate(validations.updateWorkoutValidation(container)).resolve('handleUpdateWorkoutRoute'));
+    router.put('/:workout', resolver.validate(validations.updateWorkoutValidation(container)).resolve('handleUpdateWorkoutRoute'));
 
-    router.delete('/:id', resolver.validate(validations.removeWorkoutValidation(container)).resolve('handleRemoveWorkoutRoute'));
+    router.delete('/:workout', resolver.resolve('handleRemoveWorkoutRoute'));
 
     return router;
 };
