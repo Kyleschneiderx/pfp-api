@@ -14,17 +14,27 @@ const verifyAuth = async ({ jwt, authorization, database }) => {
     try {
         const verifyToken = jwt.verify(token, process.env.JWT_SECRET);
 
-        const [user, roles] = await Promise.all([
-            database.models.Users.findOne({ where: { id: verifyToken.user.user_id } }),
-            database.models.UserRoles.findAll({ where: { user_id: verifyToken.user.user_id } }),
-        ]);
+        const verifiedUser = await database.models.Users.findOne({
+            distinct: true,
+            subQuery: false,
+            nest: true,
+            attributes: { exclude: ['password'] },
+            where: { id: verifyToken.user.user_id },
+            include: [{ association: 'roles' }],
+        });
 
-        if (!user) {
+        if (!verifiedUser) {
             throw new Error('User does not exist.');
         }
 
-        verifyToken.user.roles = roles?.map((r) => r.role_id);
-        verifyToken.user.type_id = user.type_id;
+        const { roles, ...user } = verifiedUser.toJSON();
+
+        verifyToken.user = {
+            ...verifyToken.user,
+            ...user,
+            user_id: user.id,
+            roles: roles?.map((r) => r.role_id),
+        };
 
         return verifyToken;
     } catch (error) {
