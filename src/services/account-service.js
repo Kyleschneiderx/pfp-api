@@ -68,8 +68,6 @@ export default class AccountService {
     async update(user, data) {
         const t = await this.database.transaction();
         try {
-            await user.reload({ include: { association: 'user_profile' } });
-
             await Promise.all([
                 user.update(
                     {
