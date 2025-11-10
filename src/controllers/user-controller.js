@@ -7,6 +7,7 @@ import {
     APP_SETUP_ACCOUNT_URL,
     SYSTEM_AUDITS,
     ADMIN_ACCOUNT_TYPE_ID,
+    ROLES,
 } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 import PfPlanResource from '../resources/pf-plan-resource.js';
@@ -266,12 +267,6 @@ export default class UserController {
     }
 
     async handleGetUserSurveyRoute({ req, res }) {
-        if (req.auth.account_type_id === ADMIN_ACCOUNT_TYPE_ID) {
-            const surveyAnswers = await this.miscellaneousService.getUserSurveyAnswers(req.params.user_id);
-
-            return res.json(surveyAnswers);
-        }
-
         const surveyScore = await this.miscellaneousService.getUserSurveyScore(req.auth.user_id);
 
         return res.json(surveyScore);
