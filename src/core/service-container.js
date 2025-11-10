@@ -336,6 +336,12 @@ export default async () => {
             scheduleService: serviceContainer.scheduleService,
             inviteService: serviceContainer.inviteService,
         }),
+        meetingControllerAdmin: new controllers.admin.MeetingController({
+            logger: serviceContainer.logger,
+            meetingService: serviceContainer.meetingService,
+            loggerService: serviceContainer.loggerService,
+            inviteService: serviceContainer.inviteService,
+        }),
     });
 
     Object.assign(serviceContainer, {
