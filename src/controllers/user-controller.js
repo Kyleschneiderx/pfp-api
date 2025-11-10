@@ -240,6 +240,7 @@ export default class UserController {
 
         pfPlan.user_pf_plan = [selectedPlan];
         pfPlan.start_at = selectedPlan.start_at;
+        pfPlan.content = undefined;
 
         return res.json(new PfPlanResource(pfPlan));
     }
