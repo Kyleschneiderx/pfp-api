@@ -52,11 +52,7 @@ export default class ChatGroupController {
     async handleGetMessagesRoute({ req, res }) {
         const room = await this.chatService.getConversation(req.params.conversationId);
 
-        if (
-            req.auth.account_type_id !== ADMIN_ACCOUNT_TYPE_ID &&
-            room.isGroup &&
-            !Object.keys(room.participants).includes(String(req.auth.user_id))
-        ) {
+        if (room.isGroup && !Object.keys(room.participants).includes(String(req.auth.user_id))) {
             throw new exceptions.Forbidden('You cannot access this content.');
         }
 

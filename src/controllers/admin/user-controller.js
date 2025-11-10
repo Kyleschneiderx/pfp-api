@@ -112,15 +112,9 @@ export default class UserController {
     }
 
     async handleGetUserSurveyRoute({ req, res }) {
-        if (req.auth.account_type_id === ADMIN_ACCOUNT_TYPE_ID) {
-            const surveyAnswers = await this.miscellaneousService.getUserSurveyAnswers(req.params.user_id);
+        const surveyAnswers = await this.miscellaneousService.getUserSurveyAnswers(req.params.user_id);
 
-            return res.json(surveyAnswers);
-        }
-
-        const surveyScore = await this.miscellaneousService.getUserSurveyScore(req.auth.user_id);
-
-        return res.json(surveyScore);
+        return res.json(surveyAnswers);
     }
 
     async handleSendUserInviteRoute({ req, res }) {

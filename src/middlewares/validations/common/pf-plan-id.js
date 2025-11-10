@@ -1,5 +1,5 @@
 import { param, body } from 'express-validator';
-import { ADMIN_ACCOUNT_TYPE_ID } from '../../../constants/index.js';
+import { ADMIN_ACCOUNT_TYPE_ID, ROLES } from '../../../constants/index.js';
 
 const verifyPfPlanExist = async (pfPlanService, pfPlanId, isAdmin, withArchive) => {
     let isExist = false;
@@ -27,7 +27,12 @@ const customValidation =
             /** empty */
         }
 
-        await verifyPfPlanExist(pfPlanService, value, req.auth.account_type_id === ADMIN_ACCOUNT_TYPE_ID, withArchive);
+        await verifyPfPlanExist(
+            pfPlanService,
+            value,
+            req.roles?.some((r) => [ROLES.ADMIN, ROLES.PROVIDER].includes(r)),
+            withArchive,
+        );
     };
 
 export default ({ pfPlanService, field = 'id', isRequired = true, isBody = false }) => {
