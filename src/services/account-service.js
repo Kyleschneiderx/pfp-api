@@ -165,6 +165,7 @@ export default class AccountService {
                                 where: {
                                     ...builder.allowedFilter('role_id'),
                                 },
+                                required: true,
                             }),
                         ],
                     ]),
