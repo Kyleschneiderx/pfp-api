@@ -1,6 +1,5 @@
 import express from 'express';
 import * as validations from '../../middlewares/validations/pf-plans/index.js';
-import * as commonValidations from '../../middlewares/validations/common/index.js';
 
 export default ({ verifyPremiumUser, pfPlanController, routeResolver, ...container }) => {
     const router = express.Router();
