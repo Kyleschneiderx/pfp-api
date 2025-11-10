@@ -20,4 +20,12 @@ export default class VerificationController {
     async handleVerifyTokenRoute({ res }) {
         return res.status(204).json();
     }
+
+    async handleVerifyEmailExist({ res }) {
+        return res.status(204).send();
+    }
+
+    async handleVerifySsoExist({ res }) {
+        return res.status(204).send();
+    }
 }
