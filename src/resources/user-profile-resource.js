@@ -1,0 +1,22 @@
+import Helper from '../utils/helper.js';
+import BaseResource from './base-resource.js';
+
+export default class UserProfileResource extends BaseResource {
+    toJSON() {
+        this.resource.photo = Helper.generatePublicAssetUrl(this.resource.photo);
+
+        return {
+            id: this.resource.id,
+            user_id: this.resource.user_id,
+            name: this.resource.name,
+            contact_number: this.resource.contact_number,
+            birthdate: this.resource.birthdate,
+            description: this.resource.description,
+            npi: this.resource.npi,
+            license: this.resource.license,
+            photo: this.resource.photo,
+            created_at: this.resource.created_at,
+            updated_at: this.resource.updated_at,
+        };
+    }
+}

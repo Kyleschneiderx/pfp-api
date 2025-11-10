@@ -7,7 +7,7 @@ export default class MeetingController {
         this.inviteService = inviteService;
     }
 
-    async handleCreateMeetingRoute(req, res) {
+    async handleCreateMeetingRoute({ req, res }) {
         const meeting = await this.meetingService.createMeeting({
             userId: req.auth.user_id,
             scheduleId: req.body.schedule_id,
@@ -20,7 +20,7 @@ export default class MeetingController {
         return res.status(201).json(meeting);
     }
 
-    async handleGetMeetingsRoute(req, res) {
+    async handleGetMeetingsRoute({ req, res }) {
         const list = await this.meetingService.getMeetingList({
             ...(req.auth.account_type_id !== ADMIN_ACCOUNT_TYPE_ID && { userId: req.auth.user_id }),
             search: req.query.search,
@@ -37,13 +37,13 @@ export default class MeetingController {
         return res.json(list);
     }
 
-    async handleGetMeetingRoute(req, res) {
+    async handleGetMeetingRoute({ req, res }) {
         const meeting = await this.meetingService.getMeetingById(req.params.id);
 
         return res.json(meeting);
     }
 
-    async handleRemoveMeetingRoute(req, res) {
+    async handleRemoveMeetingRoute({ req, res }) {
         await this.meetingService.removeMeeting(req.params.id);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_MEETING);
@@ -51,7 +51,7 @@ export default class MeetingController {
         return res.json({ msg: 'Successfully removed meeting.' });
     }
 
-    async handleUpdateMeetingRoute(req, res) {
+    async handleUpdateMeetingRoute({ req, res }) {
         const meeting = await this.meetingService.updateMeeting({
             id: req.params.id,
             stripePriceId: req.body.stripe_price_id,
@@ -63,7 +63,7 @@ export default class MeetingController {
         return res.json(meeting);
     }
 
-    async handleCancelMeetingRoute(req, res) {
+    async handleCancelMeetingRoute({ req, res }) {
         await this.meetingService.cancelMeeting(req.params.id);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CANCEL_MEETING);
@@ -71,7 +71,7 @@ export default class MeetingController {
         return res.json({ msg: 'Successfully canceled meeting.' });
     }
 
-    async handleCompleteMeetingRoute(req, res) {
+    async handleCompleteMeetingRoute({ req, res }) {
         const meeting = await this.meetingService.completeMeeting({ id: req.params.id, soapNotes: req.body.soap_notes });
 
         await this.inviteService.createVisitDiscount(meeting.user_id);
@@ -81,7 +81,7 @@ export default class MeetingController {
         return res.json(meeting);
     }
 
-    async handleDraftMeetingRoute(req, res) {
+    async handleDraftMeetingRoute({ req, res }) {
         const meeting = await this.meetingService.draftMeeting({ id: req.params.id, soapNotes: req.body.soap_notes });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.DRAFT_MEETING);
@@ -89,13 +89,13 @@ export default class MeetingController {
         return res.json(meeting);
     }
 
-    async handleTranscribeMeetingRoute(req, res) {
+    async handleTranscribeMeetingRoute({ req, res }) {
         await this.meetingService.generateTranscription(req.params.id);
 
         return res.json({ msg: 'Processing transcription. Please come back and check again after a few minutes.' });
     }
 
-    async handleGenerateNotesRoute(req, res) {
+    async handleGenerateNotesRoute({ req, res }) {
         const generatedNotes = await this.meetingService.generateSoapNotes(req.params.id);
 
         return res.json(generatedNotes);

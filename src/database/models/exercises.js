@@ -1,4 +1,65 @@
+import { Visibility } from '@flystorage/file-storage';
+import file from '../../utils/file.js';
+import storage from '../../common/aws-storage/index.js';
+import { EXERCISE_PHOTO_PATH, EXERCISE_VIDEO_PATH, CONTENT_PHOTO_HEIGHT, CONTENT_PHOTO_WIDTH } from '../../constants/index.js';
+
 export default (sequelize, DataTypes) => {
+    const handleUpload = async (instance) => {
+        const [photo, video] = await Promise.all([
+            file.prepareUpload(instance.photo, { resize: { width: CONTENT_PHOTO_WIDTH, height: CONTENT_PHOTO_HEIGHT } }),
+            file.prepareUpload(instance.video),
+        ]);
+
+        const uploads = [];
+
+        instance._originalDataValues = { ...instance._previousDataValues };
+
+        if (photo) {
+            instance.photo = `${EXERCISE_PHOTO_PATH}/${photo.upload.filename}`;
+            uploads.push(storage.write(instance.photo, photo.upload.data, { mimeType: photo.upload.mimetype, visibility: Visibility.PRIVATE }));
+        }
+
+        if (video) {
+            instance.video = `${EXERCISE_VIDEO_PATH}/${video.upload.filename}`;
+            uploads.push(storage.write(instance.video, video.upload.data, { mimeType: video.upload.mimetype, visibility: Visibility.PRIVATE }));
+        }
+
+        if (uploads.length) {
+            await Promise.all(uploads);
+        }
+    };
+    const handleUpdateUpload = async (instance) => {
+        const toRemove = [];
+
+        const originalValues = instance._originalDataValues;
+
+        if (instance.changed('photo') && originalValues.photo) {
+            toRemove.push(storage.deleteFile(originalValues.photo));
+        }
+
+        if (instance.changed('video') && originalValues.video) {
+            toRemove.push(storage.deleteFile(originalValues.video));
+        }
+
+        if (toRemove.length) {
+            await Promise.all(toRemove);
+        }
+    };
+    const handleDestroyUpload = async (instance) => {
+        const toRemove = [];
+
+        if (instance.photo) {
+            toRemove.push(storage.deleteFile(instance.photo));
+        }
+
+        if (instance.video) {
+            toRemove.push(storage.deleteFile(instance.video));
+        }
+
+        if (toRemove.length) {
+            await Promise.all(toRemove);
+        }
+    };
     const model = sequelize.define(
         'Exercises',
         {
@@ -69,6 +130,12 @@ export default (sequelize, DataTypes) => {
                     fields: [{ name: 'category_id' }],
                 },
             ],
+            hooks: {
+                beforeCreate: handleUpload,
+                beforeUpdate: handleUpload,
+                afterUpdate: handleUpdateUpload,
+                afterDestroy: handleDestroyUpload,
+            },
         },
     );
     model.associate = () => {

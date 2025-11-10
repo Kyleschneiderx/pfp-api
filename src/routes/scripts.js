@@ -1,4 +1,5 @@
 import express from 'express';
+import pLimit from 'p-limit';
 import { Sequelize } from 'sequelize';
 import {
     ADMIN_ACCOUNT_TYPE_ID,
@@ -510,6 +511,44 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
         );
 
         return res.json({ msg: 'Done' });
+    });
+
+    router.post('/assign-roles', async (req, res) => {
+        const count = await database.models.Users.count();
+        const items = 100;
+        const maxPage = Math.ceil(count / items);
+        const limit = pLimit(10);
+
+        console.log(`Total: ${count}`);
+        console.log(`Pages: ${maxPage}`);
+
+        await Promise.all(
+            Array.from({ length: maxPage }, (_, k) => k + 1).map((e, index) =>
+                limit(async () => {
+                    console.log(`Processing page ${index + 1} of ${maxPage}`);
+                    const users = await database.models.Users.findAll({
+                        attributes: ['id', 'account_type_id'],
+                        limit: items,
+                        offset: index * items,
+                    });
+
+                    await database.models.UserRoles.bulkCreate(
+                        (
+                            await Promise.all(
+                                users.map(async (u) => {
+                                    if (await database.models.UserRoles.count({ where: { user_id: u.id } })) {
+                                        return [];
+                                    }
+                                    return { user_id: u.id, role_id: u.account_type_id };
+                                }),
+                            )
+                        ).flat(),
+                    );
+                }),
+            ),
+        );
+
+        return res.json({ msg: 'Done!' });
     });
 
     return router;

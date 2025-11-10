@@ -1,6 +1,51 @@
-import { CONTENT_CATEGORIES_TYPE } from '../../constants/index.js';
+import { Visibility } from '@flystorage/file-storage';
+import file from '../../utils/file.js';
+import storage from '../../common/aws-storage/index.js';
+import { CONTENT_PHOTO_HEIGHT, CONTENT_PHOTO_WIDTH, WORKOUT_PHOTO_PATH, CONTENT_CATEGORIES_TYPE } from '../../constants/index.js';
 
 export default (sequelize, DataTypes) => {
+    const handleUpload = async (instance) => {
+        const [photo] = await Promise.all([
+            file.prepareUpload(instance.photo, { resize: { width: CONTENT_PHOTO_WIDTH, height: CONTENT_PHOTO_HEIGHT } }),
+        ]);
+
+        const uploads = [];
+
+        instance._originalDataValues = { ...instance._previousDataValues };
+
+        if (photo) {
+            instance.photo = `${WORKOUT_PHOTO_PATH}/${photo.upload.filename}`;
+            uploads.push(storage.write(instance.photo, photo.upload.data, { mimeType: photo.upload.mimetype, visibility: Visibility.PRIVATE }));
+        }
+
+        if (uploads.length) {
+            await Promise.all(uploads);
+        }
+    };
+    const handleUpdateUpload = async (instance) => {
+        const toRemove = [];
+
+        const originalValues = instance._originalDataValues;
+
+        if (instance.changed('photo') && originalValues.photo) {
+            toRemove.push(storage.deleteFile(originalValues.photo));
+        }
+
+        if (toRemove.length) {
+            await Promise.all(toRemove);
+        }
+    };
+    const handleDestroyUpload = async (instance) => {
+        const toRemove = [];
+
+        if (instance.photo) {
+            toRemove.push(storage.deleteFile(instance.photo));
+        }
+
+        if (toRemove.length) {
+            await Promise.all(toRemove);
+        }
+    };
     const model = sequelize.define(
         'PfPlans',
         {
@@ -161,6 +206,12 @@ export default (sequelize, DataTypes) => {
                         ],
                     };
                 },
+            },
+            hooks: {
+                beforeCreate: handleUpload,
+                beforeUpdate: handleUpload,
+                afterUpdate: handleUpdateUpload,
+                afterDestroy: handleDestroyUpload,
             },
         },
     );

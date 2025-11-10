@@ -19,7 +19,7 @@ export default class BaseController {
     }
 
     async handleOnConnect(socket) {
-        const user = await this.userService.getUser({ userId: socket.auth.user_id, withProfile: true });
+        const user = await this.userService.getUser({ userId: socket.auth.user_id, include: ['user_profile'] });
 
         if (!this.clients.has(user.id)) {
             this.clients.set(user.id, new Map());

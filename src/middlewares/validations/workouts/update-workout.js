@@ -3,7 +3,6 @@ import * as commonValidation from '../common/index.js';
 import { DRAFT_WORKOUT_STATUS_ID, PUBLISHED_WORKOUT_STATUS_ID } from '../../../constants/index.js';
 
 export default ({ workoutService, exerciseService, selectionService, file }) => [
-    commonValidation.workoutIdValidation({ workoutService, field: 'id' }),
     body('name')
         .trim()
         .optional()

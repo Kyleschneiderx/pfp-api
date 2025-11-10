@@ -7,7 +7,7 @@ export default class ScheduleController {
         this.loggerService = loggerService;
     }
 
-    async handleCreateScheduleRoute(req, res) {
+    async handleCreateScheduleRoute({ req, res }) {
         const schedule = await this.scheduleService.createSchedule({
             userId: req.auth.user_id,
             timezone: req.body.timezone,
@@ -21,7 +21,7 @@ export default class ScheduleController {
         return res.status(201).json(schedule);
     }
 
-    async handleGetSchedulesRoute(req, res) {
+    async handleGetSchedulesRoute({ req, res }) {
         const list = await this.scheduleService.getScheduleList({
             page: Number(req.query.page ?? REPORT_DEFAULT_PAGE),
             pageItems: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),
@@ -30,13 +30,13 @@ export default class ScheduleController {
         return res.json(list);
     }
 
-    async handleGetScheduleRoute(req, res) {
+    async handleGetScheduleRoute({ req, res }) {
         const schedule = await this.scheduleService.getScheduleById(req.params.id);
 
         return res.json(schedule);
     }
 
-    async handleGetScheduleMeetingsRoute(req, res) {
+    async handleGetScheduleMeetingsRoute({ req, res }) {
         const list = await this.meetingService.getMeetingList({
             scheduleId: req.params.id,
             meetingDate: req.query.meeting_date,
@@ -52,7 +52,7 @@ export default class ScheduleController {
         return res.json(list);
     }
 
-    async handleRemoveScheduleRoute(req, res) {
+    async handleRemoveScheduleRoute({ req, res }) {
         await this.scheduleService.removeSchedule(req.params.id);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_SCHEDULE);
@@ -60,7 +60,7 @@ export default class ScheduleController {
         return res.json({ msg: 'Successfully removed schedule.' });
     }
 
-    async handleUpdateScheduleRoute(req, res) {
+    async handleUpdateScheduleRoute({ req, res }) {
         const schedule = await this.scheduleService.updateSchedule({
             id: req.params.id,
             timezone: req.body.timezone,

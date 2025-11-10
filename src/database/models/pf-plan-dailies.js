@@ -49,9 +49,11 @@ export default (sequelize, DataTypes) => {
         },
     );
     model.associate = () => {
-        const { PfPlanDailies, PfPlanDailyContents, UserPfPlanDailyProgress } = sequelize.models;
+        const { PfPlanDailies, PfPlanDailyContents, UserPfPlanDailyProgress, UserPfPlanProgress } = sequelize.models;
 
         PfPlanDailies.hasOne(UserPfPlanDailyProgress, { as: 'user_pf_plan_daily_progress', foreignKey: 'pf_plan_daily_id' });
+
+        PfPlanDailies.hasOne(UserPfPlanProgress, { as: 'user_pf_plan_progress', foreignKey: 'day', sourceKey: 'day' });
 
         PfPlanDailies.hasMany(PfPlanDailyContents, { as: 'pf_plan_daily_contents', foreignKey: 'pf_plan_daily_id' });
     };

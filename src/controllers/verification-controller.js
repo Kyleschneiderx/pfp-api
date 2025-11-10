@@ -4,7 +4,7 @@ export default class VerificationController {
         this.userService = userService;
     }
 
-    async handleSendOtpRoute(req, res) {
+    async handleSendOtpRoute({ req, res }) {
         const verificationCode = await this.verificationService.sendOtp(req.body.email);
 
         return res.status(200).json({
@@ -13,12 +13,12 @@ export default class VerificationController {
         });
     }
 
-    async handleVerifyOtp(req, res) {
+    async handleVerifyOtp({ res }) {
         await this.verificationService.verifyAccount(req.auth.user_id, req.body.email);
         return res.status(204).json();
     }
 
-    async handleVerifyTokenRoute(req, res) {
+    async handleVerifyTokenRoute({ res }) {
         return res.status(204).json();
     }
 }

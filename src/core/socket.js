@@ -16,7 +16,7 @@ export default ({ server, container }) => {
     });
 
     io.on('new_namespace', (namespace) => {
-        namespace.use(middlewares.verifyAuthSocket({ jwt: container.jwt, userService: container.userService }));
+        namespace.use(middlewares.verifyAuthSocket(container));
     });
 
     io.on('connection', (nsocket) => {

@@ -1,0 +1,15 @@
+import express from 'express';
+
+export default ({ statsControllerAdmin, routeResolver }) => {
+    const router = express.Router();
+
+    const resolver = routeResolver.create(statsControllerAdmin);
+
+    router.get('/user-summary', resolver.resolve('handleGetUserSummaryRoute'));
+
+    router.get('/page-tracking', resolver.resolve('handlePageTrackingStatsRoute'));
+
+    router.get('/user-coach-prompt', resolver.resolve('handleAiMessageStatsRoute'));
+
+    return router;
+};

@@ -1,0 +1,106 @@
+import { ADMIN_ACCOUNT_TYPE_ID, ROLES, SYSTEM_AUDITS } from '../../constants/index.js';
+import UserResource from '../../resources/user-resource.js';
+
+export default class AccountController {
+    constructor({ accountService, loggerService }) {
+        this.accountService = accountService;
+        this.loggerService = loggerService;
+    }
+
+    async handleCreateAccountRoute({ req, res }) {
+        const account = await this.accountService.create({
+            ...req.body,
+            ...req.files,
+        });
+
+        if (req.body.role_id === ROLES.ADMIN) {
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_ADMIN);
+        } else if (req.body.role_id === ROLES.PROVIDER) {
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PROVIDER);
+        }
+
+        return res.status(201).json(new UserResource(account));
+    }
+
+    async handleGetAccountsRoute({ req, res }) {
+        const list = await this.accountService.list({
+            ...req.query,
+            include: ['user_profile', 'roles'],
+            account_type_id: ADMIN_ACCOUNT_TYPE_ID,
+        });
+
+        const { data, ...metadata } = list;
+
+        return res.json({
+            data: UserResource.collection(data),
+            ...metadata,
+        });
+    }
+
+    async handleGetAccountRoute({ res, user }) {
+        await user.reload({ include: { association: 'user_profile' } });
+
+        return res.json(new UserResource(user));
+    }
+
+    async handleRemoveAccountRoute({ req, res, user }) {
+        await user.reload({ include: [{ association: 'roles' }] });
+
+        const { roles } = user.roles;
+
+        await user.destroy();
+
+        if (roles?.includes(ROLES.ADMIN)) {
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_ADMIN);
+        } else if (roles?.includes(ROLES.PROVIDER)) {
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_PROVIDER);
+        }
+
+        return res.json({ msg: 'Successfully removed account.' });
+    }
+
+    async handleUpdateAccountRoute({ req, res, user }) {
+        try {
+            req.body.license = JSON.parse(req.body.license);
+        } catch (e) {
+            /** empty */
+        }
+
+        await user.reload({ include: [{ association: 'user_profile' }, { association: 'roles' }] });
+
+        const { roles } = user;
+
+        user = await this.accountService.update(user, {
+            ...req.body,
+            ...req.files,
+        });
+
+        if (roles?.includes(ROLES.ADMIN)) {
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_ADMIN);
+        } else if (roles?.includes(ROLES.PROVIDER)) {
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PROVIDER);
+        }
+
+        return res.json(new UserResource(user));
+    }
+
+    async handleChangePasswordRoute({ req, res, user }) {
+        user = await this.accountService.changePassword(user, req.body.password);
+
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CHANGE_PASSWORD_ACCOUNT);
+
+        return res.json(new UserResource(user));
+    }
+
+    async handleGetAccountPermissionsRoute({ res, user }) {
+        const permissions = await this.accountService.getPermissions(user);
+
+        return res.json({ data: permissions });
+    }
+
+    async handleUpdateAccountPermissionRoute({ req, res, user, permission }) {
+        permission = await this.accountService.updatePermission(user, permission, req.body.is_active);
+
+        return res.json(permission);
+    }
+}

@@ -24,6 +24,8 @@ export default async () => {
 
     const database = sequelize;
 
+    const resourceResolver = new utils.ResourceResolver({ logger: logger, database: database });
+
     const serviceContainer = {
         database: sequelize,
         repositories: repositories(fireStore),
@@ -67,11 +69,16 @@ export default async () => {
         awsStorage: awsStorage,
         openai: openai,
         queryBuilder: utils.QueryBuilder,
-        resourceResolver: new utils.ResourceResolver({ logger: logger, database: database }),
+        resourceResolver: resourceResolver,
+        routeResolver: utils.RouteResolver.init({ resourceResolver: resourceResolver }),
     };
 
     Object.assign(serviceContainer, {
-        selectionService: new services.SelectionService({ database: serviceContainer.database, logger: serviceContainer.logger }),
+        selectionService: new services.SelectionService({
+            database: serviceContainer.database,
+            logger: serviceContainer.logger,
+            queryBuilder: serviceContainer.queryBuilder,
+        }),
         loggerService: new services.LoggerService({ logger: serviceContainer.logger, database: serviceContainer.database }),
         emailService: new services.EmailService({
             logger: serviceContainer.logger,
@@ -126,6 +133,7 @@ export default async () => {
             notificationService: serviceContainer.notificationService,
             inAppPurchase: serviceContainer.inAppPurchase,
             facebookPixel: serviceContainer.facebookPixel,
+            queryBuilder: serviceContainer.queryBuilder,
         }),
         authService: new services.AuthService({
             database: serviceContainer.database,
@@ -149,6 +157,7 @@ export default async () => {
             storage: serviceContainer.storage,
             helper: serviceContainer.helper,
             file: serviceContainer.file,
+            queryBuilder: serviceContainer.queryBuilder,
         }),
         workoutService: new services.WorkoutService({
             logger: serviceContainer.logger,
@@ -157,6 +166,7 @@ export default async () => {
             storage: serviceContainer.storage,
             notificationService: serviceContainer.notificationService,
             file: serviceContainer.file,
+            queryBuilder: serviceContainer.queryBuilder,
         }),
         pfPlanService: new services.PfPlanService({
             logger: serviceContainer.logger,
@@ -165,6 +175,8 @@ export default async () => {
             storage: serviceContainer.storage,
             notificationService: serviceContainer.notificationService,
             file: serviceContainer.file,
+            queryBuilder: serviceContainer.queryBuilder,
+            awsStorage: serviceContainer.awsStorage,
         }),
         educationService: new services.EducationService({
             logger: serviceContainer.logger,
@@ -173,6 +185,7 @@ export default async () => {
             storage: serviceContainer.storage,
             notificationService: serviceContainer.notificationService,
             file: serviceContainer.file,
+            queryBuilder: serviceContainer.queryBuilder,
         }),
         miscellaneousService: new services.MiscellaneousService({
             logger: serviceContainer.logger,
@@ -210,6 +223,117 @@ export default async () => {
             database: serviceContainer.database,
             helper: serviceContainer.helper,
             stripe: serviceContainer.stripe,
+        }),
+        accountService: new services.AccountService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            helper: serviceContainer.helper,
+            password: serviceContainer.password,
+            queryBuilder: serviceContainer.queryBuilder,
+        }),
+        practiceService: new services.PracticeService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            helper: serviceContainer.helper,
+            queryBuilder: serviceContainer.queryBuilder,
+        }),
+    });
+
+    Object.assign(serviceContainer, {
+        authControllerAdmin: new controllers.admin.AuthController({
+            logger: serviceContainer.logger,
+            userService: serviceContainer.userService,
+            authService: serviceContainer.authService,
+            loggerService: serviceContainer.loggerService,
+            accountService: serviceContainer.accountService,
+        }),
+        exerciseControllerAdmin: new controllers.admin.ExerciseController({
+            logger: serviceContainer.logger,
+            exerciseService: serviceContainer.exerciseService,
+            loggerService: serviceContainer.loggerService,
+            storage: serviceContainer.storage,
+            awsStorage: serviceContainer.awsStorage,
+        }),
+        accountControllerAdmin: new controllers.admin.AccountController({
+            logger: serviceContainer.logger,
+            accountService: serviceContainer.accountService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        practiceControllerAdmin: new controllers.admin.PracticeController({
+            logger: serviceContainer.logger,
+            practiceService: serviceContainer.practiceService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        statsControllerAdmin: new controllers.admin.StatsController({
+            logger: serviceContainer.logger,
+            statsService: serviceContainer.statsService,
+        }),
+        selectionControllerAdmin: new controllers.admin.SelectionController({
+            logger: serviceContainer.logger,
+            selectionService: serviceContainer.selectionService,
+        }),
+        educationControllerAdmin: new controllers.admin.EducationController({
+            logger: serviceContainer.logger,
+            educationService: serviceContainer.educationService,
+            userService: serviceContainer.userService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        workoutControllerAdmin: new controllers.admin.WorkoutController({
+            logger: serviceContainer.logger,
+            workoutService: serviceContainer.workoutService,
+            userService: serviceContainer.userService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        settingsControllerAdmin: new controllers.admin.SettingsController({
+            logger: serviceContainer.logger,
+            settingsService: serviceContainer.settingsService,
+        }),
+        forgotPasswordControllerAdmin: new controllers.admin.ForgotPasswordController({
+            logger: serviceContainer.logger,
+            authService: serviceContainer.authService,
+            userService: serviceContainer.userService,
+            emailService: serviceContainer.emailService,
+            verificationService: serviceContainer.verificationService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        notificationControllerAdmin: new controllers.admin.NotificationController({
+            logger: serviceContainer.logger,
+            notificationService: serviceContainer.notificationService,
+        }),
+        verificationControllerAdmin: new controllers.admin.VerificationController({
+            logger: serviceContainer.logger,
+            verificationService: serviceContainer.verificationService,
+            userService: serviceContainer.userService,
+        }),
+        chatGroupControllerAdmin: new controllers.admin.ChatGroupController({
+            logger: serviceContainer.logger,
+            chatService: serviceContainer.chatService,
+        }),
+        chatProviderControllerAdmin: new controllers.admin.ChatProviderController({
+            logger: serviceContainer.logger,
+            chatService: serviceContainer.chatService,
+        }),
+        pfPlanControllerAdmin: new controllers.admin.PfPlanController({
+            logger: serviceContainer.logger,
+            pfPlanService: serviceContainer.pfPlanService,
+            userService: serviceContainer.userService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        userControllerAdmin: new controllers.admin.UserController({
+            logger: serviceContainer.logger,
+            userService: serviceContainer.userService,
+            verificationService: serviceContainer.verificationService,
+            authService: serviceContainer.authService,
+            pfPlanService: serviceContainer.pfPlanService,
+            miscellaneousService: serviceContainer.miscellaneousService,
+            notificationService: serviceContainer.notificationService,
+            emailService: serviceContainer.emailService,
+            loggerService: serviceContainer.loggerService,
+            fireStore: serviceContainer.fireStore,
+            chatAiService: serviceContainer.chatAiService,
+            chatService: serviceContainer.chatService,
+            scheduleService: serviceContainer.scheduleService,
+            inviteService: serviceContainer.inviteService,
         }),
     });
 
@@ -254,12 +378,6 @@ export default async () => {
             verificationService: serviceContainer.verificationService,
             loggerService: serviceContainer.loggerService,
         }),
-        exerciseController: new controllers.ExerciseController({
-            logger: serviceContainer.logger,
-            exerciseService: serviceContainer.exerciseService,
-            loggerService: serviceContainer.loggerService,
-            storage: serviceContainer.storage,
-        }),
         workoutController: new controllers.WorkoutController({
             logger: serviceContainer.logger,
             workoutService: serviceContainer.workoutService,
@@ -293,14 +411,7 @@ export default async () => {
             logger: serviceContainer.logger,
             chatAiService: serviceContainer.chatAiService,
         }),
-        settingsController: new controllers.SettingsController({
-            logger: serviceContainer.logger,
-            settingsService: serviceContainer.settingsService,
-        }),
-        statsController: new controllers.StatsController({
-            logger: serviceContainer.logger,
-            statsService: serviceContainer.statsService,
-        }),
+
         socketChatAiController: new controllers.socket.ChatAiController({
             logger: serviceContainer.logger,
             chatAiService: serviceContainer.chatAiService,

@@ -1,0 +1,27 @@
+import express from 'express';
+import * as commonValidations from '../../middlewares/validations/common/index.js';
+import * as validations from '../../middlewares/validations/accounts/index.js';
+
+export default ({ accountControllerAdmin, routeResolver, ...container }) => {
+    const router = express.Router();
+
+    const resolver = routeResolver.create(accountControllerAdmin);
+
+    router.post('/', resolver.validate(validations.createAccountValidation(container)).resolve('handleCreateAccountRoute'));
+
+    router.get('/', resolver.validate(commonValidations.paginationValidation()).resolve('handleGetAccountsRoute'));
+
+    router.get('/:user', resolver.resolve('handleGetAccountRoute'));
+
+    router.delete('/:user', resolver.resolve('handleRemoveAccountRoute'));
+
+    router.put('/:user', resolver.validate(validations.updateAccountValidation(container)).resolve('handleUpdateAccountRoute'));
+
+    router.put('/:user/change-password', resolver.validate(validations.changePasswordValidation(container)).resolve('handleChangePasswordRoute'));
+
+    router.get('/:user/permissions', resolver.resolve('handleGetAccountPermissionsRoute'));
+
+    router.put('/:user/permissions/:permission', resolver.resolve('handleUpdateAccountPermissionRoute'));
+
+    return router;
+};

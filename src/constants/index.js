@@ -78,6 +78,12 @@ export const USER_PHOTO_HEIGHT = 200;
 
 export const USER_PHOTO_WIDTH = 200;
 
+export const PRACTICE_PHOTO_PATH = `${process.env.APP_ENV}/practice-photo`;
+
+export const PRACTICE_PHOTO_HEIGHT = 200;
+
+export const PRACTICE_PHOTO_WIDTH = 200;
+
 export const ASSET_URL = `${process.env.APP_URL}/api/assets`;
 
 export const S3_OBJECT_URL = `https://${process.env.S3_BUCKET_NAME}.s3.${process.env.S3_REGION}.amazonaws.com`;
@@ -184,6 +190,13 @@ export const SYSTEM_AUDITS = {
     CANCEL_MEETING: 46,
     COMPLETE_MEETING: 47,
     DRAFT_MEETING: 48,
+    CREATE_ADMIN: 49,
+    UPDATE_ADMIN: 50,
+    REMOVE_ADMIN: 51,
+    CREATE_PROVIDER: 52,
+    UPDATE_PROVIDER: 53,
+    REMOVE_PROVIDER: 54,
+    CHANGE_PASSWORD_ACCOUNT: 55,
 };
 
 export const CONTACT_SUPPORT_NAME = process.env.SUPPORT_NAME;
@@ -297,3 +310,9 @@ export const INVITE_CREDIT_TYPE = {
 export const VISIT_PRODUCT_SETTING_KEY = 'visit_product_id';
 
 export const VISIT_DISCOUNT_SETTING_KEY = 'discount_coupon_id';
+
+export const ROLES = {
+    ADMIN: 1,
+    USER: 2,
+    PROVIDER: 3,
+};

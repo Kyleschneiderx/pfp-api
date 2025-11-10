@@ -1,37 +1,28 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/miscellaneous/index.js';
 
-export default ({ miscellaneousController, verifyAuth }) => {
+export default ({ miscellaneousController, verifyAuth, routeResolver }) => {
     const router = express.Router();
 
-    router.post('/page-tracking', miscellaneousController.handlePageTrackingRoute.bind(miscellaneousController));
+    const resolver = routeResolver.create(miscellaneousController);
+
+    router.post('/page-tracking', resolver.resolve('handlePageTrackingRoute'));
 
     router.use(verifyAuth);
 
-    router.get('/privacy-policy', miscellaneousController.handleGetPrivacyPolicyRoute.bind(miscellaneousController));
+    router.get('/privacy-policy', resolver.resolve('handleGetPrivacyPolicyRoute'));
 
-    router.get('/about-app', miscellaneousController.handleGetAboutAppRoute.bind(miscellaneousController));
+    router.get('/about-app', resolver.resolve('handleGetAboutAppRoute'));
 
-    router.get('/survey', miscellaneousController.handleGetSurveyQuestionsRoute.bind(miscellaneousController));
+    router.get('/survey', resolver.resolve('handleGetSurveyQuestionsRoute'));
 
-    router.post('/payment', miscellaneousController.handleCreatePaymentRoute.bind(miscellaneousController));
+    router.post('/payment', resolver.resolve('handleCreatePaymentRoute'));
 
-    router.post(
-        '/contact-support',
-        validateInput(validations.sendContactSupport()),
-        miscellaneousController.handleSendContactSupportRoute.bind(miscellaneousController),
-    );
+    router.post('/contact-support', resolver.resolve('handleSendContactSupportRoute'));
 
-    router.get('/page-tracking/stats', miscellaneousController.handlePageTrackingStatsRoute.bind(miscellaneousController));
+    router.post('/feedback', resolver.validate(validations.sendFeedback()).resolve('handleSendFeedbackRoute'));
 
-    router.post(
-        '/feedback',
-        validateInput(validations.sendFeedback()),
-        miscellaneousController.handleSendFeedbackRoute.bind(miscellaneousController),
-    );
-
-    router.post('/join-waitlist', miscellaneousController.handleJoinWaitlistRoute.bind(miscellaneousController));
+    router.post('/join-waitlist', resolver.resolve('handleJoinWaitlistRoute'));
 
     return router;
 };

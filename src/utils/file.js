@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { v4 as uuid } from 'uuid';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import sharp from 'sharp';
@@ -118,5 +119,47 @@ export default class File {
         } catch (error) {
             throw new Error(`Error on converting image to ${format}.`, { cause: error });
         }
+    }
+
+    static async prepareUpload(file, options) {
+        if (!['object', 'string'].includes(typeof file)) return null;
+
+        if (typeof file === 'string') {
+            try {
+                file = JSON.parse(file);
+                file.data = Buffer.from(file.data);
+            } catch (error) {
+                /** empty */
+            }
+        }
+
+        if (typeof file !== 'object') return null;
+
+        if (!file) return file;
+
+        let { mimetype, data } = file;
+        const name = uuid();
+        let extension = this.getExtensionByMimeType(mimetype);
+
+        if (options?.resize?.width && options?.resize?.height) {
+            data = await this.resizeImage(data, options.resize.width, options.resize.height);
+        }
+
+        if (mimetype.includes('image') && !mimetype.includes('webp')) {
+            data = await this.convertImage('webp', data);
+            mimetype = this.getMimeTypeByExtension('webp');
+            extension = 'webp';
+        }
+
+        return {
+            original: file,
+            upload: {
+                filename: `${name}.${extension}`,
+                name: name,
+                extension: extension,
+                mimetype: mimetype,
+                data: data,
+            },
+        };
     }
 }

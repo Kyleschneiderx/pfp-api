@@ -1,0 +1,20 @@
+import express from 'express';
+import * as validations from '../../middlewares/validations/workouts/index.js';
+
+export default ({ workoutControllerAdmin, routeResolver, ...container }) => {
+    const router = express.Router();
+
+    const resolver = routeResolver.create(workoutControllerAdmin);
+
+    router.get('/', resolver.validate(validations.getWorkoutsValidation()).resolve('handleGetWorkoutsRoute'));
+
+    router.get('/:workout', resolver.resolve('handleGetWorkoutRoute'));
+
+    router.post('/', resolver.validate(validations.createWorkoutValidation(container)).resolve('handleCreateWorkoutRoute'));
+
+    router.put('/:workout', resolver.validate(validations.updateWorkoutValidation(container)).resolve('handleUpdateWorkoutRoute'));
+
+    router.delete('/:workout', resolver.resolve('handleRemoveWorkoutRoute'));
+
+    return router;
+};

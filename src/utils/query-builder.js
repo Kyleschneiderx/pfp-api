@@ -1,4 +1,4 @@
-import { Op } from 'sequelize';
+import { Sequelize, Op } from 'sequelize';
 
 export default class QueryBuilder {
     constructor(filter) {
@@ -12,7 +12,7 @@ export default class QueryBuilder {
     /**
      * Generate sequelize include using association alias or using callback for customizable include
      *
-     * @param {string|[string, () => void]} includes
+     * @param {string|[string, () => object]} includes
      * @returns {{include: any[]}}
      */
     allowedInclude(includes) {
@@ -21,7 +21,7 @@ export default class QueryBuilder {
                 'include' in this.filter &&
                 includes
                     .filter((i) => this.filter.include.includes(Array.isArray(i) ? i[0] : i))
-                    .map((i) => (Array.isArray(i) ? { ...i[1](), association: i[0] } : { association: i })),
+                    .map((i) => (Array.isArray(i) ? { association: i[0], required: false, ...i[1]() } : { association: i })),
         };
     }
 
@@ -32,34 +32,45 @@ export default class QueryBuilder {
      * @param {string} field.field
      * @param {string=} field.column
      * @param {string=} field.op
-     * @param {(value: any) => any=} field.callback
+     * @param {(value: any, {sequelize: Sequelize}) => any=} field.callback
      * @returns {{[p: string]: { [p: string]: any }}
      */
     allowedFilter(field) {
+        const columnOrField = (f, c) => c ?? f;
+
+        const whenHasField = (f, value, fallback) => (this.filter?.[f] !== undefined ? value : fallback);
+
         if (typeof field === 'object') {
-            if (field.op && field.callback) {
-                return {
-                    ...(this.filter?.[field.field] && {
-                        [field.column ?? field.field]: { [Op[field.op]]: field.callback(this.filter[field.field]) },
-                    }),
-                };
+            if (!field.op && !field.callback) {
+                return whenHasField(field.field, { [columnOrField(field.field, field.column)]: this.filter[field.field] }, {});
             }
 
-            return {
-                ...(this.filter?.[field.field] && {
-                    [field.column ?? field.field]: field.op
+            if (field.op && field.callback) {
+                return whenHasField(
+                    field.field,
+                    {
+                        [columnOrField(field.field, field.column)]: {
+                            [Op[field.op]]: field.callback(this.filter[field.field], { sequelize: Sequelize }),
+                        },
+                    },
+                    {},
+                );
+            }
+
+            return whenHasField(
+                field.field,
+                {
+                    [columnOrField(field.field, field.column)]: field.op
                         ? {
-                              [Op[field.op]]:
-                                  field.op === 'like' || field.io === 'notLike' ? `%${this.filter[field.field]}%` : this.filter[field.field],
+                              [Op[field.op]]: this.filter[field.field],
                           }
-                        : { [Op.eq]: field.callback(this.filter[field.field]) },
-                }),
-            };
+                        : { [Op.eq]: field.callback(this.filter[field.field], { sequelize: Sequelize }) },
+                },
+                {},
+            );
         }
 
-        return {
-            ...(this.filter?.[field] && { [field]: this.filter[field] }),
-        };
+        return whenHasField(field, { [field]: this.filter[field] }, {});
     }
 
     /**
@@ -84,9 +95,62 @@ export default class QueryBuilder {
      */
     allowedPaginate() {
         const { page = 1, page_items: items = 50 } = this.filter;
+
         return {
             limit: items,
             offset: page * items - items,
+        };
+    }
+
+    /**
+     * Generate sequelize order
+     *
+     * @param {string|[string, string]} includes
+     * @returns {{include: any[]}}
+     */
+    allowedSort(fields) {
+        if (!this.filter.sort || this.filter.sort?.length === 0) {
+            return { order: [['id', 'DESC']] };
+        }
+
+        const fieldMap = Object.fromEntries(fields.map((f) => (Array.isArray(f) ? f : [f, f])));
+
+        let order = this.filter.sort.filter((s) => fieldMap[s[0]]).map((s) => [fieldMap[s[0]], s[1]]);
+
+        if (order.length === 0) {
+            order = [['id', 'DESC']];
+        }
+
+        return {
+            order: order,
+        };
+    }
+
+    /**
+     * Create metadata for magination based on the result's count
+     * @param {number} count
+     * @returns {{page: number, page_items: number, max_page: number}}
+     */
+    paginateMetadata(count) {
+        const { page = 1, page_items: items = 50 } = this.filter;
+        return {
+            page: page,
+            page_items: items,
+            max_page: count ? Math.ceil(count / items) : 0,
+        };
+    }
+
+    /**
+     * Paginate result of sequelize query
+     * @param {object} result
+     * @param {number} count Result count
+     * @param {Model[]} rows Result data
+     * @returns {{data: any[], page: number, page_items: number, max_page: number}}
+     */
+    paginateResult({ count, rows }) {
+        return {
+            data: rows,
+            ...this.paginateMetadata(count),
         };
     }
 }

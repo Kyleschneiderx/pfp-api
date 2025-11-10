@@ -1,92 +1,52 @@
 import express from 'express';
-import validateInput from '../../middlewares/validate-input.js';
 import * as validations from '../../middlewares/validations/pf-plans/index.js';
-import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({
-    verifyAdmin,
-    verifyUser,
-    verifyPremiumUser,
-    pfPlanController,
-    pfPlanService,
-    exerciseService,
-    selectionService,
-    file,
-    educationService,
-}) => {
+export default ({ verifyPremiumUser, pfPlanController, routeResolver, ...container }) => {
     const router = express.Router();
 
-    router.get('/recommend', [validateInput(validations.getPfPlansValidation())], pfPlanController.handleGetPfPlansRoute.bind(pfPlanController));
+    const resolver = routeResolver.create(pfPlanController);
 
-    router.get('/', [validateInput(validations.getPfPlansValidation())], pfPlanController.handleGetPfPlansRoute.bind(pfPlanController));
+    router.get('/recommend', resolver.validate(validations.getPfPlansValidation()).resolve('handleGetPfPlansRoute'));
+
+    router.get('/', resolver.validate(validations.getPfPlansValidation()).resolve('handleGetPfPlansRoute'));
 
     router.get(
         '/favorites',
-        [validateInput(validations.getFavoritePfPlansValidation()), verifyUser, verifyPremiumUser],
-        pfPlanController.handleGetFavoritePfPlansRoute.bind(pfPlanController),
+        resolver.middleware(verifyPremiumUser).validate(validations.getFavoritePfPlansValidation()).resolve('handleGetFavoritePfPlansRoute'),
     );
 
     router.post(
         '/:id/favorite',
-        [validateInput([validations.updateFavoritePfPlanValidation({ pfPlanService, isFavorite: true })]), verifyUser, verifyPremiumUser],
-        pfPlanController.handleAddFavoritePfPlanRoute.bind(pfPlanController),
+        resolver
+            .middleware(verifyPremiumUser)
+            .validate(validations.updateFavoritePfPlanValidation({ ...container, isFavorite: true }))
+            .resolve('handleAddFavoritePfPlanRoute'),
     );
 
     router.delete(
         '/:id/favorite',
-        [validateInput([validations.updateFavoritePfPlanValidation({ pfPlanService, isUnfavorite: true })]), verifyUser, verifyPremiumUser],
-        pfPlanController.handleRemoveFavoritePfPlanRoute.bind(pfPlanController),
+        resolver
+            .middleware(verifyPremiumUser)
+            .validate(validations.updateFavoritePfPlanValidation({ ...container, isUnfavorite: true }))
+            .resolve('handleRemoveFavoritePfPlanRoute'),
     );
 
     router.put(
-        '/:id/select',
-        [validateInput(validations.selectPfPlanValidation({ pfPlanService })), verifyUser, verifyPremiumUser],
-        pfPlanController.handleSelectPfPlanRoute.bind(pfPlanController),
+        '/:pfPlan/select',
+        resolver.middleware(verifyPremiumUser).validate(validations.selectPfPlanValidation(container)).resolve('handleSelectPfPlanRoute'),
     );
 
     router.delete(
-        '/:id/deselect',
-        [validateInput(validations.deselectPfPlanValidation({ pfPlanService })), verifyUser, verifyPremiumUser],
-        pfPlanController.handleDeselectPfPlanRoute.bind(pfPlanController),
+        '/:pfPlan/deselect',
+        resolver.middleware(verifyPremiumUser).validate(validations.deselectPfPlanValidation(container)).resolve('handleDeselectPfPlanRoute'),
     );
 
     router.put(
-        '/:id/progress',
-        [validateInput(validations.updatePfPlanProgressValidation({ pfPlanService, educationService, exerciseService })), verifyUser],
-        pfPlanController.handleUpdatePfPlanProgressRoute.bind(pfPlanController),
+        '/:pfPlan/progress',
+        resolver.validate(validations.updatePfPlanProgressValidation(container)).resolve('handleUpdatePfPlanProgressRoute'),
     );
 
-    router.get(
-        '/:id',
-        [validateInput([commonValidations.pfPlanIdValidation({ pfPlanService })])],
-        pfPlanController.handleGetPfPlanRoute.bind(pfPlanController),
-    );
-
-    router.use(verifyAdmin);
-
-    router.post(
-        '/',
-        validateInput(validations.createPfPlanValidation({ pfPlanService, exerciseService, selectionService, file, educationService })),
-        pfPlanController.handleCreatePfPlanRoute.bind(pfPlanController),
-    );
-
-    router.post(
-        '/:id/duplicate',
-        validateInput([commonValidations.pfPlanIdValidation({ pfPlanService })]),
-        pfPlanController.handleDuplicatePfPlanRoute.bind(pfPlanController),
-    );
-
-    router.put(
-        '/:id',
-        validateInput(validations.updatePfPlanValidation({ pfPlanService, exerciseService, educationService, selectionService, file })),
-        pfPlanController.handleUpdatePfPlanRoute.bind(pfPlanController),
-    );
-
-    router.delete(
-        '/:id',
-        validateInput([commonValidations.pfPlanIdValidation({ pfPlanService })]),
-        pfPlanController.handleRemovePfPlanRoute.bind(pfPlanController),
-    );
+    router.get('/:pfPlan', resolver.resolve('handleGetPfPlanRoute'));
 
     return router;
 };

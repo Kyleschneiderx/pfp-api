@@ -53,3 +53,8 @@ export { default as IcdCodes } from './icd-codes.js';
 export { default as CptCodes } from './cpt-codes.js';
 export { default as UserInviteCredits } from './user-invite-credits.js';
 export { default as StripeSettings } from './stripe-settings.js';
+export { default as UserRoles } from './user-roles.js';
+export { default as Practices } from './practices.js';
+export { default as Permissions } from './permissions.js';
+export { default as RolePermissions } from './role-permissions.js';
+export { default as UserPermissions } from './user-permissions.js';

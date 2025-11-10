@@ -1,3 +1,6 @@
+import * as dateFns from 'date-fns';
+import { Op } from 'sequelize';
+
 export default class LoggerService {
     constructor({ logger, database }) {
         this.database = database;
@@ -42,5 +45,27 @@ export default class LoggerService {
         }
 
         return audit;
+    }
+
+    /**
+     * Remove old logs
+     *
+     * @returns {Promise<void>}
+     */
+    async removeApiLogs() {
+        try {
+            const retainDate = dateFns.subDays(new Date(), 30).toISOString();
+            await this.database.models.ApiLogs.destroy({
+                where: {
+                    created_at: {
+                        [Op.lt]: retainDate,
+                    },
+                },
+                force: true,
+                paranoid: false,
+            });
+        } catch (error) {
+            this.logger.error('Failed to remove old logs.', error);
+        }
     }
 }
