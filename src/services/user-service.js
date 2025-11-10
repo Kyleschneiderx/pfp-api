@@ -26,6 +26,7 @@ import {
     CANCELLED_PURCHASE_STATUS,
     SUBSCRIPTION_PRODUCTS,
     CONVERSION_API_EVENTS,
+    ROLES,
 } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 
@@ -383,9 +384,11 @@ export default class UserService {
                         account_type_id: USER_ACCOUNT_TYPE_ID,
                         status_id: data.statusId ?? INACTIVE_STATUS_ID,
                         verified_at: data.verified_at ?? null,
+                        roles: [{ role_id: ROLES.USER }],
                     },
                     {
                         transaction: transaction,
+                        include: [{ association: 'roles' }],
                     },
                 );
 
