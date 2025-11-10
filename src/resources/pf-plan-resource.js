@@ -23,9 +23,9 @@ export default class PfPlanResource extends BaseResource {
             status: this.when(this.resource.status, this.resource.status, null),
             is_favorite: this.when(this.resource.user_favorite_pf_plans?.length, this.resource.user_favorite_pf_plans?.[0]?.is_favorite, false),
             pf_plan_dailies: this.when(
-                this.resource.pf_plan_dailies,
+                this.resource.pf_plan_dailies?.length,
                 () => {
-                    this.resource.pf_plan_dailies = this.resource.pf_plan_dailies.map((r) => {
+                    this.resource.pf_plan_dailies = this.resource.pf_plan_dailies?.map((r) => {
                         r.start_at = this.resource.start_at;
 
                         return r;
