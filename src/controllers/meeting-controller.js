@@ -22,7 +22,7 @@ export default class MeetingController {
 
     async handleGetMeetingsRoute({ req, res }) {
         const list = await this.meetingService.getMeetingList({
-            ...(req.auth.account_type_id !== ADMIN_ACCOUNT_TYPE_ID && { userId: req.auth.user_id }),
+            userId: req.auth.user_id,
             search: req.query.search,
             scheduleId: req.query.schedule_id,
             statusId: req.query.status_id,

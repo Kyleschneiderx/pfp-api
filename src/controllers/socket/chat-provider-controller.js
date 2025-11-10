@@ -1,4 +1,4 @@
-import { ADMIN_ACCOUNT_TYPE_ID } from '../../constants/index.js';
+import { ADMIN_ACCOUNT_TYPE_ID, ROLES } from '../../constants/index.js';
 import BaseController from './base-controller.js';
 
 export default class ChatProviderController extends BaseController {
@@ -19,7 +19,7 @@ export default class ChatProviderController extends BaseController {
 
         const { auth } = socket;
 
-        if (auth.account_type_id === ADMIN_ACCOUNT_TYPE_ID) {
+        if (auth.roles?.some((r) => [ROLES.ADMIN, ROLES.PROVIDER].includes(r))) {
             socket.join('admins');
         }
 
@@ -170,7 +170,7 @@ export default class ChatProviderController extends BaseController {
         try {
             const { auth } = socket;
 
-            if (auth.account_type_id === ADMIN_ACCOUNT_TYPE_ID) {
+            if (auth.roles?.some((r) => [ROLES.ADMIN, ROLES.PROVIDER].includes(r))) {
                 socket.leave('admins');
             }
 

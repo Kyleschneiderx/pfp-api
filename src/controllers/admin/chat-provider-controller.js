@@ -18,7 +18,7 @@ export default class ChatProviderController {
 
     async handleGetConversationsRoute({ req, res }) {
         const conversations = await this.chatService.getConversations({
-            userId: req.auth.account_type_id !== ADMIN_ACCOUNT_TYPE_ID ? req.auth.user_id : null,
+            userId: null,
             isGroup: false,
             nextPageId: req.query.next_page_id,
             pageItems: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),

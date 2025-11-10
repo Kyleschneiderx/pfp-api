@@ -8,10 +8,6 @@ export default class ChatGroupController {
     }
 
     async handleCreateGroupRoute({ req, res }) {
-        if (req.auth.account_type_id !== ADMIN_ACCOUNT_TYPE_ID) {
-            throw new exceptions.Forbidden('You cannot access this content.');
-        }
-
         const group = await this.chatService.createGroup({
             userId: req.auth.user_id,
             name: req.body.name,
@@ -90,14 +86,6 @@ export default class ChatGroupController {
 
     async handleGetMessagesRoute({ req, res }) {
         const room = await this.chatService.getConversation(req.params.conversationId);
-
-        if (
-            req.auth.account_type_id !== ADMIN_ACCOUNT_TYPE_ID &&
-            room.isGroup &&
-            !Object.keys(room.participants).includes(String(req.auth.user_id))
-        ) {
-            throw new exceptions.Forbidden('You cannot access this content.');
-        }
 
         const response = await this.chatService.getMessages({
             conversationId: req.params.conversationId,
