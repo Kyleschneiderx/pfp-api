@@ -1,4 +1,4 @@
-import { ADMIN_ACCOUNT_TYPE_ID } from '../../constants/index.js';
+import { ADMIN_ACCOUNT_TYPE_ID, ROLES, SYSTEM_AUDITS } from '../../constants/index.js';
 import UserResource from '../../resources/user-resource.js';
 
 export default class AccountController {
@@ -13,7 +13,11 @@ export default class AccountController {
             ...req.files,
         });
 
-        // this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_EXERCISE);
+        if (req.body.role_id === ROLES.ADMIN) {
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_ADMIN);
+        } else if (req.body.role_id === ROLES.PROVIDER) {
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PROVIDER);
+        }
 
         return res.status(201).json(new UserResource(account));
     }
@@ -40,9 +44,17 @@ export default class AccountController {
     }
 
     async handleRemoveAccountRoute({ req, res, user }) {
+        await user.reload({ include: [{ association: 'roles' }] });
+
+        const { roles } = user.roles;
+
         await user.destroy();
 
-        // this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_EXERCISE);
+        if (roles?.includes(ROLES.ADMIN)) {
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_ADMIN);
+        } else if (roles?.includes(ROLES.PROVIDER)) {
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_PROVIDER);
+        }
 
         return res.json({ msg: 'Successfully removed account.' });
     }
@@ -54,12 +66,20 @@ export default class AccountController {
             /** empty */
         }
 
+        await user.reload({ include: [{ association: 'user_profile' }, { association: 'roles' }] });
+
+        const { roles } = user;
+
         user = await this.accountService.update(user, {
             ...req.body,
             ...req.files,
         });
 
-        // this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_EXERCISE);
+        if (roles?.includes(ROLES.ADMIN)) {
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_ADMIN);
+        } else if (roles?.includes(ROLES.PROVIDER)) {
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PROVIDER);
+        }
 
         return res.json(new UserResource(user));
     }
@@ -67,7 +87,7 @@ export default class AccountController {
     async handleChangePasswordRoute({ req, res, user }) {
         user = await this.accountService.changePassword(user, req.body.password);
 
-        // this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_EXERCISE);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CHANGE_PASSWORD_ACCOUNT);
 
         return res.json(new UserResource(user));
     }
