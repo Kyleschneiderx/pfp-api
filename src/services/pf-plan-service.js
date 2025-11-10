@@ -768,10 +768,43 @@ export default class PfPlanService {
                 await this.database.models.PfPlans.findAndCountAll({
                     nest: true,
                     subQuery: false,
+                    distinct: true,
                     attributes: {
                         exclude: ['content'],
                     },
-                    ...builder.allowedInclude(['status', ['categories', () => ({ through: { association: 'content_categories' } })]]),
+                    ...builder.allowedInclude([
+                        'status',
+                        ['categories', () => ({ through: { association: 'content_categories' } })],
+                        [
+                            'user_pf_plan_progress',
+                            () => ({
+                                limit: 1,
+                                separate: true,
+                                required: false,
+                                order: [['updated_at', 'DESC']],
+                                where: { user_id: filter.auth.user_id },
+                            }),
+                        ],
+                        [
+                            'user_favorite_pf_plans',
+                            () => ({
+                                where: {
+                                    user_id: filter.auth.user_id,
+                                    ...(filter.favorite ? { is_favorite: filter.favorite } : {}),
+                                },
+                                required: !!filter.favorite,
+                            }),
+                        ],
+                        [
+                            'user_pf_plan',
+                            () => ({
+                                where: {
+                                    user_id: filter.auth.user_id,
+                                },
+                                required: false,
+                            }),
+                        ],
+                    ]),
                     where: {
                         ...builder.allowedFilter('id'),
                         ...builder.allowedFilter('status_id'),
@@ -786,29 +819,6 @@ export default class PfPlanService {
             );
 
             if (!list.data.length) throw new exceptions.NotFound('No records found.');
-
-            list.data = list.data.map((row) => {
-                // row.photo = this.helper.generateAssetUrl(row.photo);
-
-                // const userPfPlanProgress = row.user_pf_plan_progress?.[0];
-
-                // delete row.dataValues.user_pf_plan_progress;
-
-                // row.dataValues.user_pf_plan_progress_percentage = this._computePfPlanProgressPercentage(
-                //     userPfPlanProgress?.fulfilled,
-                //     userPfPlanProgress?.unfulfilled,
-                // );
-
-                // if (row.dataValues.is_selected !== undefined) {
-                //     row.dataValues.is_selected = Boolean(row.dataValues.is_selected);
-                // }
-
-                row.setDataValue('is_archived', !!row.deleted_at);
-
-                row.is_archived = !!row.deleted_at;
-
-                return row;
-            });
 
             return list;
         } catch (error) {
@@ -1537,37 +1547,41 @@ export default class PfPlanService {
      * @throws {InternalServerError} If failed to select PF plan program
      */
     async selectPfPlan(id, userId, data) {
+        const t = await this.database.transaction();
         try {
             const dateToday = new dateFnsUtc.UTCDate();
 
             let startAt = dateToday;
 
-            return await this.database.transaction(async (transaction) => {
-                const lastRecordOfNewPfPlan = await this.database.models.UserPfPlans.findOne({
-                    where: { user_id: userId, pf_plan_id: id },
-                    order: [['id', 'DESC']],
-                    paranoid: false,
-                });
-
-                startAt = lastRecordOfNewPfPlan ? lastRecordOfNewPfPlan.start_at : startAt;
-
-                await this.database.models.UserPfPlans.destroy({ where: { user_id: userId } }, { transaction });
-
-                if (data.isStartOver) {
-                    lastRecordOfNewPfPlan.reset_at = dateToday;
-
-                    await lastRecordOfNewPfPlan.save({ transaction: transaction });
-
-                    await this.database.models.UserPfPlanDailyProgress.destroy({ where: { user_id: userId, pf_plan_id: id } }, { transaction });
-
-                    await this.database.models.UserPfPlanProgress.destroy({ where: { user_id: userId, pf_plan_id: id } }, { transaction });
-
-                    startAt = dateToday;
-                }
-
-                return this.database.models.UserPfPlans.create({ user_id: userId, pf_plan_id: id, start_at: startAt }, { transaction });
+            const lastRecordOfNewPfPlan = await this.database.models.UserPfPlans.findOne({
+                where: { user_id: userId, pf_plan_id: id },
+                order: [['id', 'DESC']],
+                paranoid: false,
             });
+
+            startAt = lastRecordOfNewPfPlan ? lastRecordOfNewPfPlan.start_at : startAt;
+
+            await this.database.models.UserPfPlans.destroy({ where: { user_id: userId } }, { t });
+
+            if (data.isStartOver) {
+                lastRecordOfNewPfPlan.reset_at = dateToday;
+
+                await lastRecordOfNewPfPlan.save({ transaction: t });
+
+                await this.database.models.UserPfPlanDailyProgress.destroy({ where: { user_id: userId, pf_plan_id: id } }, { t });
+
+                await this.database.models.UserPfPlanProgress.destroy({ where: { user_id: userId, pf_plan_id: id } }, { t });
+
+                startAt = dateToday;
+            }
+
+            const userPfPlan = this.database.models.UserPfPlans.create({ user_id: userId, pf_plan_id: id, start_at: startAt }, { t });
+
+            await t.commit();
+
+            return userPfPlan;
         } catch (error) {
+            await t.rollback();
             this.logger.error('Failed to select PF plan', error);
 
             throw new exceptions.InternalServerError('Failed to select PF plan', error);
@@ -1595,6 +1609,24 @@ export default class PfPlanService {
     /**
      * Get selected PF plan by user id
      *
+     * @param {number} userId User account id
+     * @returns {Promise<UserPfPlans>} UserPfPlans instance
+     * @throws {InternalServerError} If failed to get selected PF plan
+     */
+    async getUserPfPlan(userId) {
+        try {
+            return await this.database.models.UserPfPlans.findOne({ where: { user_id: userId }, include: [{ association: 'pf_plan' }] });
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get selected PF plan', error);
+        }
+    }
+
+    /**
+     * Get selected PF plan by user id
+     *
+     * @deprecated
      * @param {number} userId User account id
      * @returns {Promise<UserPfPlans>} UserPfPlans instance
      * @throws {InternalServerError} If failed to get selected PF plan

@@ -1,6 +1,8 @@
+import * as dateFns from 'date-fns';
 import BaseResource from './base-resource.js';
 import EducationResource from './education-resource.js';
 import ExerciseResource from './exercise-resource.js';
+import { DATE_FORMAT } from '../constants/index.js';
 
 export default class PfPlanDailyContentResource extends BaseResource {
     toJSON() {
@@ -11,6 +13,18 @@ export default class PfPlanDailyContentResource extends BaseResource {
             this.resource.exercise.rest = this.resource.rest;
         }
 
+        const currentDate = new Date();
+
+        const dayDifference = dateFns.differenceInDays(dateFns.format(currentDate, DATE_FORMAT), dateFns.format(this.resource.start_at, DATE_FORMAT));
+
+        const defaultContentProgress =
+            dayDifference < this.resource.day
+                ? null
+                : {
+                      is_skip: false,
+                      is_fulfilled: false,
+                  };
+
         return {
             id: this.resource.id,
             name: this.resource.name,
@@ -20,6 +34,14 @@ export default class PfPlanDailyContentResource extends BaseResource {
             exercise: this.when(this.resource.exercise, new ExerciseResource(this.resource.exercise), null),
             education_id: this.resource.education_id,
             education: this.when(this.resource.education, new EducationResource(this.resource.education), null),
+            content_progress: this.when(
+                this.resource.user_pf_plan_daily_progress?.length,
+                () => ({
+                    is_skip: this.resource.user_pf_plan_daily_progress?.[0]?.is_skip,
+                    is_fulfilled: this.resource.user_pf_plan_daily_progress?.[0]?.is_fulfilled,
+                }),
+                defaultContentProgress,
+            ),
             created_at: this.resource.created_at,
             updated_at: this.resource.updated_at,
         };

@@ -14,7 +14,7 @@ export default class WorkoutResource extends BaseResource {
             photo: this.resource.photo,
             status_id: this.resource.status_id,
             status: this.when(this.resource.status, this.resource.status, null),
-            is_favorite: this.when(this.resource.user_favorite_workouts?.length, !!this.resource.user_favorite_workouts, false),
+            is_favorite: this.when(this.resource.user_favorite_workouts?.length, this.resource.user_favorite_workouts?.[0]?.is_favorite, false),
             workout_exercises: this.when(this.resource.workout_exercises, WorkoutExerciseResource.collection(this.resource.workout_exercises), null),
             created_at: this.resource.created_at,
             updated_at: this.resource.updated_at,

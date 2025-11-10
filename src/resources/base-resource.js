@@ -14,6 +14,14 @@ export default class BaseResource {
     }
 
     when(condition, value, fallback = undefined) {
+        if (typeof value === 'function') {
+            value = value();
+        }
+
+        if (typeof fallback === 'function') {
+            fallback = fallback();
+        }
+
         return condition ? value : fallback;
     }
 }
