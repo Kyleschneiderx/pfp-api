@@ -1,6 +1,6 @@
 import Unauthorized from '../exceptions/unauthorized.js';
 
-const verifyAuth = async ({ jwt, authorization, database }) => {
+const verifyAuth = async ({ jwt, authorization, database, route }) => {
     if (authorization === undefined) {
         throw new Unauthorized('No authorization provided.');
     }
@@ -34,6 +34,7 @@ const verifyAuth = async ({ jwt, authorization, database }) => {
             ...user,
             user_id: user.id,
             roles: roles?.map((r) => r.role_id),
+            route: route || null,
         };
 
         return verifyToken;
@@ -42,31 +43,30 @@ const verifyAuth = async ({ jwt, authorization, database }) => {
     }
 };
 
-export default ({ jwt, exceptions = [], database }) =>
+export default ({ exceptions = [], route, ...container }) =>
     async (req, res, next) => {
         if (exceptions.includes(req.originalUrl)) return next();
 
         const { authorization } = req.headers;
 
-        const verifiedToken = await verifyAuth({ jwt, authorization, database });
+        const verifiedToken = await verifyAuth({ authorization, route, ...container });
 
         req.auth = verifiedToken.user;
 
         return next();
     };
 
-export const verifyAuthSocket =
-    ({ jwt, database }) =>
-    async (socket, next) => {
-        const { handshake } = socket;
-        const authorization = handshake?.headers?.authorization ?? handshake?.auth?.token ?? '';
-        try {
-            const verifiedToken = await verifyAuth({ jwt, authorization, database });
+export const verifyAuthSocket = (container) => async (socket, next) => {
+    const { handshake } = socket;
+    const authorization = handshake?.headers?.authorization ?? handshake?.auth?.token ?? '';
+    const route = handshake?.headers?.route ?? handshake?.auth?.route ?? 'app';
+    try {
+        const verifiedToken = await verifyAuth({ authorization, route, ...container });
 
-            socket.auth = verifiedToken.user;
+        socket.auth = verifiedToken.user;
 
-            next();
-        } catch (error) {
-            next(error);
-        }
-    };
+        next();
+    } catch (error) {
+        next(error);
+    }
+};

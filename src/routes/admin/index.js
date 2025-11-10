@@ -22,7 +22,7 @@ import verifications from './verifications.js';
 export default (container) => {
     const router = express.Router();
 
-    const verifyAuth = middlewares.verifyAuth(container);
+    const verifyAuth = middlewares.verifyAuth({ route: 'admin', ...container });
 
     const verifyAdmin = middlewares.verifyAdmin();
 

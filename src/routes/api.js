@@ -31,6 +31,7 @@ export default (container) => {
 
     const verifyAuth = middlewares.verifyAuth({
         exceptions: ['/api/v1/users/signup'],
+        route: 'app',
         ...container,
     });
 
