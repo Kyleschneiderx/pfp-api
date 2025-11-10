@@ -2,10 +2,10 @@ import express from 'express';
 import * as validations from '../../middlewares/validations/meetings/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ meetingController, routeResolver, ...container }) => {
+export default ({ meetingControllerAdmin, routeResolver, ...container }) => {
     const router = express.Router();
 
-    const resolver = routeResolver.create(meetingController);
+    const resolver = routeResolver.create(meetingControllerAdmin);
 
     router.get('/', resolver.validate(validations.getMeetingsValidation()).resolve('handleGetMeetingsRoute'));
 
