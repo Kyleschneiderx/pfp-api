@@ -14,3 +14,4 @@ export { default as ChatGroupController } from './chat-group-controller.js';
 export { default as ChatProviderController } from './chat-provider-controller.js';
 export { default as PfPlanController } from './pf-plan-controller.js';
 export { default as UserController } from './user-controller.js';
+export { default as MeetingController } from './meeting-controller.js';
