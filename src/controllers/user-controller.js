@@ -9,6 +9,7 @@ import {
     ADMIN_ACCOUNT_TYPE_ID,
 } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
+import PfPlanResource from '../resources/pf-plan-resource.js';
 
 export default class UserController {
     constructor({
@@ -192,6 +193,58 @@ export default class UserController {
     }
 
     async handleGetUserPfPlanProgressRoute({ req, res }) {
+        const selectedPlan = await this.pfPlanService.getUserPfPlan(req.auth.user_id);
+        if (!selectedPlan) {
+            throw new exceptions.BadRequest('User does not have a selected PF plan.');
+        }
+
+        const pfPlan = selectedPlan.pf_plan;
+
+        await pfPlan.reload({
+            include: [
+                { association: 'status' },
+                { association: 'categories', through: { association: 'content_categories' } },
+                {
+                    association: 'user_pf_plan_progress',
+                    required: false,
+                    order: [['updated_at', 'DESC']],
+                    where: { user_id: req.auth.user_id },
+                },
+                {
+                    association: 'user_favorite_pf_plans',
+                    where: {
+                        user_id: req.auth.user_id,
+                    },
+                    required: false,
+                },
+                {
+                    association: 'pf_plan_dailies',
+                    include: [
+                        {
+                            association: 'pf_plan_daily_contents',
+                            include: [
+                                { association: 'exercise' },
+                                { association: 'education' },
+                                { association: 'user_pf_plan_daily_progress', where: { user_id: req.auth.user_id }, required: false },
+                            ],
+                        },
+                        { association: 'user_pf_plan_progress', where: { user_id: req.auth.user_id }, required: false },
+                    ],
+                },
+            ],
+            order: [
+                ['pf_plan_dailies', 'day', 'ASC'],
+                ['pf_plan_dailies', 'pf_plan_daily_contents', 'arrangement', 'ASC'],
+            ],
+        });
+
+        pfPlan.user_pf_plan = [selectedPlan];
+        pfPlan.start_at = selectedPlan.start_at;
+
+        return res.json(new PfPlanResource(pfPlan));
+    }
+
+    async handleGetUserPfPlanProgressRouteDeprecated({ req, res }) {
         const progress = await this.pfPlanService.getPfPlanProgress(req.selectedPlan, { authenticatedUser: req.auth });
 
         return res.json(progress);

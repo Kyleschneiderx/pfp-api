@@ -1,8 +1,7 @@
-import { body } from 'express-validator';
-import * as commonValidation from '../common/index.js';
+import { body, param } from 'express-validator';
 
 export default ({ pfPlanService }) => [
-    commonValidation.pfPlanIdValidation({ pfPlanService, field: 'id' }).custom(async (value, { req }) => {
+    param('pfPlan').custom(async (value, { req }) => {
         if (!(await pfPlanService.isPfPlanSelectedById(value, req.auth.user_id))) {
             throw new Error('Invalid PF plan.');
         }
@@ -14,7 +13,7 @@ export default ({ pfPlanService }) => [
         .exists({ value: 'falsy' })
         .withMessage('PF plan daily id is required.')
         .custom(async (value, { req }) => {
-            const pfPlanDaily = await pfPlanService.getPfPlanDailyById(req.params.id, value);
+            const pfPlanDaily = await pfPlanService.getPfPlanDailyById(req.params.pfPlan, value);
             if (!pfPlanDaily) {
                 throw new Error('Invalid PF plan daily.');
             }
@@ -28,7 +27,7 @@ export default ({ pfPlanService }) => [
         .custom(async (value, { req }) => {
             if (value === null) return true;
 
-            const content = await pfPlanService.getPfPlanDailyContentById(req.params.id, value);
+            const content = await pfPlanService.getPfPlanDailyContentById(req.params.pfPlan, value);
             if (!content) {
                 throw new Error('Invalid PF plan content.');
             }

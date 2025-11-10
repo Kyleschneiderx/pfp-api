@@ -40,9 +40,11 @@ export default ({ verifyPremiumUser, verifyUser, userController, routeResolver, 
 
     router.get('/:user_id/pf-plan-recommended', resolver.resolve('handleGetPfPlanRecommended'));
 
+    router.get('/:user_id/pf-plan-progress', resolver.resolve('handleGetUserPfPlanProgressRoute'));
+
     router.get(
-        '/:user_id/pf-plan-progress',
-        resolver.validate(validations.getUserPfPlanProgressValidation(container)).resolve('handleGetUserPfPlanProgressRoute'),
+        '/:user_id/pf-plan-progress/old',
+        resolver.validate(validations.getUserPfPlanProgressValidation(container)).resolve('handleGetUserPfPlanProgressRouteDeprecated'),
     );
 
     router.put('/:user_id/password', resolver.validate(validations.changePasswordValidation(container)).resolve('handleChangePasswordRoute'));

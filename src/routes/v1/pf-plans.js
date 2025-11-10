@@ -33,18 +33,21 @@ export default ({ verifyPremiumUser, pfPlanController, routeResolver, ...contain
     );
 
     router.put(
-        '/:id/select',
+        '/:pfPlan/select',
         resolver.middleware(verifyPremiumUser).validate(validations.selectPfPlanValidation(container)).resolve('handleSelectPfPlanRoute'),
     );
 
     router.delete(
-        '/:id/deselect',
+        '/:pfPlan/deselect',
         resolver.middleware(verifyPremiumUser).validate(validations.deselectPfPlanValidation(container)).resolve('handleDeselectPfPlanRoute'),
     );
 
-    router.put('/:id/progress', resolver.validate(validations.updatePfPlanProgressValidation(container)).resolve('handleUpdatePfPlanProgressRoute'));
+    router.put(
+        '/:pfPlan/progress',
+        resolver.validate(validations.updatePfPlanProgressValidation(container)).resolve('handleUpdatePfPlanProgressRoute'),
+    );
 
-    router.get('/:id', resolver.validate(commonValidations.pfPlanIdValidation(container)).resolve('handleGetPfPlanRoute'));
+    router.get('/:pfPlan', resolver.resolve('handleGetPfPlanRoute'));
 
     return router;
 };

@@ -21,7 +21,7 @@ export default class QueryBuilder {
                 'include' in this.filter &&
                 includes
                     .filter((i) => this.filter.include.includes(Array.isArray(i) ? i[0] : i))
-                    .map((i) => (Array.isArray(i) ? { ...i[1](), association: i[0] } : { association: i })),
+                    .map((i) => (Array.isArray(i) ? { association: i[0], required: false, ...i[1]() } : { association: i })),
         };
     }
 

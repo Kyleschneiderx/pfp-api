@@ -1,7 +1,7 @@
-import * as commonValidation from '../common/index.js';
+import { param } from 'express-validator';
 
 export default ({ pfPlanService }) => [
-    commonValidation.pfPlanIdValidation({ pfPlanService, field: 'id' }).custom(async (value, { req }) => {
+    param('pfPlan').custom(async (value, { req }) => {
         const isPfPlanSelected = await pfPlanService.isPfPlanSelectedById(value, req.auth.user_id);
 
         if (!isPfPlanSelected) {

@@ -53,8 +53,9 @@ export default class PfPlanController {
             ],
             order: [
                 ['pf_plan_dailies', 'day', 'ASC'],
-                ['pf_plan_dailies', 'pf_plan_daily_contents', 'arrangement', 'DESC'],
+                ['pf_plan_dailies', 'pf_plan_daily_contents', 'arrangement', 'ASC'],
             ],
+            paranoid: false,
         });
 
         return res.json(new PfPlanResource(pfPlan));
