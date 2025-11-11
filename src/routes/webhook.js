@@ -1,9 +1,11 @@
 import express from 'express';
 
-export default ({ miscellaneousController }) => {
+export default ({ miscellaneousController, routeResolver }) => {
     const router = express.Router();
 
-    router.post('/revenuecat', miscellaneousController.handleRevenuecatWebhookRoute.bind(miscellaneousController));
+    const resolver = routeResolver.create(miscellaneousController);
+
+    router.post('/revenuecat', resolver.resolve('handleRevenuecatWebhookRoute'));
 
     return router;
 };
