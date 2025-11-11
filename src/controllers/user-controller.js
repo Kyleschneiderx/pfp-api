@@ -83,6 +83,10 @@ export default class UserController {
             },
         });
 
+        const firebaseToken = await this.authService.generateFirebaseCustomAuthToken(user.id);
+
+        token.firestore = firebaseToken;
+
         return res.status(201).json({
             user: user,
             token: token,
