@@ -53,6 +53,7 @@ export default class PfPlanController {
                     where: {
                         user_id: req.auth.user_id,
                     },
+                    required: false,
                 },
                 {
                     association: 'pf_plan_dailies',
