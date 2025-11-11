@@ -406,7 +406,7 @@ export default class MeetingService {
                 },
                 where: {
                     [Sequelize.Op.or]: {
-                        id: id,
+                        id: `${id}`,
                         slug: id,
                     },
                 },
