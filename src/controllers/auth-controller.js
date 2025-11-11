@@ -25,7 +25,9 @@ export default class AuthController {
 
         this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.LOGIN);
 
-        token.firestore = null;
+        const firebaseToken = await this.authService.generateFirebaseCustomAuthToken(req.user.id);
+
+        token.firestore = firebaseToken;
 
         return res.json({
             user: req.user,
