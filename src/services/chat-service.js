@@ -472,7 +472,7 @@ export default class ChatService {
                     p,
                     {
                         isAdmin: user?.account_type_id === ADMIN_ACCOUNT_TYPE_ID,
-                        name: user?.user_profile?.name ?? null,
+                        name: user?.user_profile?.name ?? 'Deleted User',
                         avatar: this.helper.generatePublicAssetUrl(user?.user_profile?.photo ?? null),
                     },
                 ];
