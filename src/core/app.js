@@ -55,12 +55,7 @@ export default ({ serviceContainer }) => {
         }),
     );
 
-    app.use(
-        '/webhook',
-        webhookRoute({
-            miscellaneousController: serviceContainer.miscellaneousController,
-        }),
-    );
+    app.use('/webhook', webhookRoute(serviceContainer));
 
     app.use('/api', apiRoute(serviceContainer));
 
