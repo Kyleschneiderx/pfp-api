@@ -7,7 +7,9 @@ export default class PfPlanDailyResource extends BaseResource {
     toJSON() {
         const currentDate = new Date();
 
-        const dayDifference = dateFns.differenceInDays(dateFns.format(currentDate, DATE_FORMAT), dateFns.format(this.resource.start_at, DATE_FORMAT));
+        const dayDifference = this.resource.start_at
+            ? dateFns.differenceInDays(dateFns.format(currentDate, DATE_FORMAT), dateFns.format(this.resource.start_at, DATE_FORMAT))
+            : null;
 
         const defaultDayProgress =
             dayDifference < this.resource.day
