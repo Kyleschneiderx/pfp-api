@@ -1,5 +1,5 @@
 import { Sequelize } from 'sequelize';
-import { v7 as uuid } from 'uuid';
+import { v7 as uuid, validate as validateUuid } from 'uuid';
 import { Visibility } from '@flystorage/file-storage';
 import * as dateFns from 'date-fns';
 import * as exceptions from '../exceptions/index.js';
@@ -401,14 +401,12 @@ export default class MeetingService {
             ]).findOne({
                 nest: true,
                 subQuery: false,
+                // logging: console.log,
                 attributes: {
                     exclude: ['deleted_at'],
                 },
                 where: {
-                    [Sequelize.Op.or]: {
-                        id: `${id}`,
-                        slug: id,
-                    },
+                    ...(validateUuid(id) ? { slug: id } : { id: id }),
                 },
             });
 
@@ -684,10 +682,7 @@ export default class MeetingService {
             return Boolean(
                 await this.database.models.Meetings.count({
                     where: {
-                        [Sequelize.Op.or]: {
-                            id: id,
-                            slug: id,
-                        },
+                        ...(validateUuid(id) ? { slug: id } : { id: id }),
                     },
                 }),
             );
