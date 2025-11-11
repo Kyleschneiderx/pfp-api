@@ -25,7 +25,7 @@ export default class WorkoutController {
         await workout.reload({
             include: [
                 { association: 'status' },
-                { association: 'user_favorite_workouts', where: { user_id: req.auth.user_id } },
+                { association: 'user_favorite_workouts', where: { user_id: req.auth.user_id }, required: false },
                 { association: 'workout_exercises', include: [{ association: 'exercise', include: [{ association: 'exercise_category' }] }] },
             ],
             order: [
