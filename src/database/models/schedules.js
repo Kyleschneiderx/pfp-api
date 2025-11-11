@@ -46,6 +46,7 @@ export default (sequelize, DataTypes) => {
                             attributes: {
                                 exclude: ['deleted_at'],
                             },
+                            required: true,
                         },
                     ],
                 }),

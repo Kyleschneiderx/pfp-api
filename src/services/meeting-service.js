@@ -352,9 +352,13 @@ export default class MeetingService {
 
             const soapNotesEncryptKey = encryptMeta?.soap_notes ? this.keyManager.getKeyById(encryptMeta.soap_notes.kid) : null;
 
-            row.user_profile.photo = this.helper.generatePublicAssetUrl(row.user_profile.photo);
+            if (row.user_profile) {
+                row.user_profile.photo = this.helper.generatePublicAssetUrl(row.user_profile.photo);
+            }
 
-            row.schedule.user_profile.photo = this.helper.generatePublicAssetUrl(row.schedule.user_profile.photo);
+            if (row.schedule?.user_profile) {
+                row.schedule.user_profile.photo = this.helper.generatePublicAssetUrl(row.schedule.user_profile.photo);
+            }
 
             row.dataValues.soap_notes = soapNotesEncryptKey
                 ? this.keyManager.decrypt(soapNotesEncryptKey.key, row.soap_notes, encryptMeta.soap_notes.iv, encryptMeta.soap_notes.tag)
