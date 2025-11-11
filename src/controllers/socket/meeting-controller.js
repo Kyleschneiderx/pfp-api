@@ -52,7 +52,7 @@ export default class MeetingController extends BaseController {
         } catch (error) {
             this.logger.error('Failed to join meeting.', error);
 
-            socket.emit('server_error', this.errMsg(JSON.parse(error.message)));
+            socket.emit('server_error', this.errMsg(error.message));
         }
     }
 
@@ -70,7 +70,7 @@ export default class MeetingController extends BaseController {
         } catch (error) {
             this.logger.error('Failed to join meeting.', error);
 
-            socket.emit('server_error', this.errMsg(JSON.parse(error.message)));
+            socket.emit('server_error', this.errMsg(error.message));
         }
     }
 
@@ -95,7 +95,7 @@ export default class MeetingController extends BaseController {
         } catch (error) {
             this.logger.error('Failed to relay offer.', error);
 
-            socket.emit('server_error', this.errMsg(JSON.parse(error.message)));
+            socket.emit('server_error', this.errMsg(error.message));
         }
     }
 
@@ -120,7 +120,7 @@ export default class MeetingController extends BaseController {
         } catch (error) {
             this.logger.error('Failed to relay answer.', error);
 
-            socket.emit('server_error', this.errMsg(JSON.parse(error.message)));
+            socket.emit('server_error', this.errMsg(error.message));
         }
     }
 
@@ -145,7 +145,7 @@ export default class MeetingController extends BaseController {
         } catch (error) {
             this.logger.error('Failed to relay candidate.', error);
 
-            socket.emit('server_error', this.errMsg(JSON.parse(error.message)));
+            socket.emit('server_error', this.errMsg(error.message));
         }
     }
 }
