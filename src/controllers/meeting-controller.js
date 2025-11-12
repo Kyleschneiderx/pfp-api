@@ -1,4 +1,4 @@
-import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, SYSTEM_AUDITS, ADMIN_ACCOUNT_TYPE_ID } from '../constants/index.js';
+import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, SYSTEM_AUDITS } from '../constants/index.js';
 
 export default class MeetingController {
     constructor({ meetingService, loggerService, inviteService }) {
