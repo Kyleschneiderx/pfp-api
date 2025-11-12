@@ -12,7 +12,7 @@ export default ({ selectionService, file, exerciseService }) => [
         .isLength({ max: 150 })
         .withMessage('Name should not exceed 150 characters.')
         .custom(async (value, { req }) => {
-            if (await exerciseService.isExerciseNameExist(value, req.params.id)) {
+            if (await exerciseService.isExerciseNameExist(value, req.params.exercise)) {
                 throw new Error('Exercise name already exists.');
             }
 
