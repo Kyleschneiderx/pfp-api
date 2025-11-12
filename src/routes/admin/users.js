@@ -19,7 +19,7 @@ export default ({ userControllerAdmin, routeResolver, ...container }) => {
     router.get('/:user_id/schedule', resolver.validate(commonValidations.userIdValidation(container)).resolve('handleGetUserScheduleRoute'));
 
     router.put(
-        '/:user_id/pf-plan/:id',
+        '/:user_id/pf-plan/:pfPlan',
         resolver.validate(validations.updatePersonalizedPfPlanValidation(container)).resolve('handleUpdatePersonalizedPfPlan'),
     );
 
