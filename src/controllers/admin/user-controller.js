@@ -46,6 +46,7 @@ export default class UserController {
             typeId: req.body.type_id,
             statusId: INACTIVE_STATUS_ID,
             photo: req.files?.photo,
+            provider_id: req.auth.user_id,
         });
 
         this.chatService.createInitialProviderConversation({ userId: user.id });

@@ -401,7 +401,6 @@ export default class MeetingService {
             ]).findOne({
                 nest: true,
                 subQuery: false,
-                // logging: console.log,
                 attributes: {
                     exclude: ['deleted_at'],
                 },

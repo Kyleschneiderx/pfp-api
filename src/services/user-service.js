@@ -384,6 +384,7 @@ export default class UserService {
                         account_type_id: USER_ACCOUNT_TYPE_ID,
                         status_id: data.statusId ?? INACTIVE_STATUS_ID,
                         verified_at: data.verified_at ?? null,
+                        provider_id: data.provider_id,
                         roles: [{ role_id: ROLES.USER }],
                     },
                     {

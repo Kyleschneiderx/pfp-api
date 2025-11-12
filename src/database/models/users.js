@@ -35,6 +35,13 @@ export default (sequelize, DataTypes) => {
             apple_id: {
                 type: DataTypes.STRING(100),
             },
+            provider_id: {
+                type: DataTypes.INTEGER,
+                references: {
+                    model: 'users',
+                    key: 'id',
+                },
+            },
             stripe_id: {
                 type: DataTypes.STRING(100),
             },
