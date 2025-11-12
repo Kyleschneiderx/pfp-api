@@ -2005,7 +2005,7 @@ export default class PfPlanService {
      * @param {number=} id PF plan daily id to be exempt
      * @param {number=} pfPlanId PF plan id
      * @returns {boolean}
-     * @throws {InternalServerError} If failed to check PF plan by name
+     * @throws {InternalServerError} If failed to check PF plan day name
      */
     async isPfPlanDailyNameExist(name, id, pfPlanId) {
         try {
@@ -2017,7 +2017,7 @@ export default class PfPlanService {
         } catch (error) {
             this.logger.error(error.message, error);
 
-            throw new exceptions.InternalServerError('Failed to check PF plan daily content', error);
+            throw new exceptions.InternalServerError('Failed to check PF plan daily content name', error);
         }
     }
 
