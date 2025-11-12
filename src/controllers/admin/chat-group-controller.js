@@ -1,4 +1,4 @@
-import { ADMIN_ACCOUNT_TYPE_ID, REPORT_DEFAULT_ITEMS } from '../../constants/index.js';
+import { REPORT_DEFAULT_ITEMS } from '../../constants/index.js';
 import * as exceptions from '../../exceptions/index.js';
 
 export default class ChatGroupController {
@@ -85,8 +85,6 @@ export default class ChatGroupController {
     }
 
     async handleGetMessagesRoute({ req, res }) {
-        const room = await this.chatService.getConversation(req.params.conversationId);
-
         const response = await this.chatService.getMessages({
             conversationId: req.params.conversationId,
             nextPageId: req.query.next_page_id,
