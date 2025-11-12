@@ -13,7 +13,7 @@ export default ({ workoutService, exerciseService, selectionService, file }) => 
         .isLength({ max: 150 })
         .withMessage('Name should not exceed 150 characters.')
         .custom(async (value, { req }) => {
-            if (await workoutService.isWorkoutNameExist(value, req.params.id)) {
+            if (await workoutService.isWorkoutNameExist(value, req.params.workout)) {
                 throw new Error('Workout name already exists.');
             }
 
@@ -31,7 +31,7 @@ export default ({ workoutService, exerciseService, selectionService, file }) => 
         .if(body('exercises').isEmpty())
         .custom(async (value, { req }) => {
             if (value === PUBLISHED_WORKOUT_STATUS_ID) {
-                if (!(await workoutService.hasExercises(req.params.id))) {
+                if (!(await workoutService.hasExercises(req.params.workout))) {
                     throw new Error('Workout must have exercises.');
                 }
             }
@@ -56,7 +56,7 @@ export default ({ workoutService, exerciseService, selectionService, file }) => 
         .withMessage('Workout exercise id is required.')
         .customSanitizer((value) => Number(value))
         .custom(async (value, { req }) => {
-            if (!(await workoutService.isWorkoutExerciseExistById(value, req.params.id))) {
+            if (!(await workoutService.isWorkoutExerciseExistById(value, req.params.workout))) {
                 throw new Error('Workout exercise does not exist.');
             }
 
