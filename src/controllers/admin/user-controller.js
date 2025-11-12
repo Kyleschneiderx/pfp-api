@@ -155,7 +155,7 @@ export default class UserController {
 
     async handleUpdatePersonalizedPfPlan({ req, res }) {
         const pfPlan = await this.pfPlanService.updatePfPlan({
-            id: req.params.id,
+            id: req.params.pfPlan,
             userId: req.params.user_id,
             name: req.body.name,
             description: req.body.description,
