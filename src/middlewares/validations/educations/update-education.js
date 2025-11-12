@@ -13,7 +13,7 @@ export default ({ educationService, selectionService, file, pfPlanService }) => 
         .isLength({ max: 150 })
         .withMessage('Title should not exceed 150 characters.')
         .custom(async (value, { req }) => {
-            if (await educationService.isEducationTitleExist(value, req.params.id)) {
+            if (await educationService.isEducationTitleExist(value, req.params.education)) {
                 throw new Error('Education title already exists.');
             }
 
