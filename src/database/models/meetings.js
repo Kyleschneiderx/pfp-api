@@ -159,7 +159,7 @@ export default (sequelize, DataTypes) => {
                 as: 'user',
             },
             foreignKey: 'user_id',
-            otherKey: 'user_id',
+            targetKey: 'user_id',
         });
     };
 
