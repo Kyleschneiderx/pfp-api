@@ -898,4 +898,26 @@ export default class MeetingService {
             throw new exceptions.InternalServerError('Failed to get meetings for reminder', error);
         }
     }
+
+    async cleanupExpiredMeeting() {
+        try {
+            const dateNow = new Date();
+            const fiveMinutesAfter = dateFns.addMinutes(dateNow, 5);
+            return await this.database.models.Meetings.update(
+                { status_id: CANCELED_STATUS_ID, cancel_note: 'Visit expired', canceled_at: new Date().toISOString() },
+                {
+                    where: {
+                        status_id: UPCOMING_STATUS_ID,
+                        ends_at: {
+                            [Sequelize.Op.lte]: fiveMinutesAfter.toISOString(),
+                        },
+                    },
+                },
+            );
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to clean up expired meeting', error);
+        }
+    }
 }

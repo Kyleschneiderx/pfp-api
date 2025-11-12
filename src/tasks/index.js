@@ -6,15 +6,17 @@ import newSubscriberUsersReminder from './new-subscriber-users-reminder.js';
 import encryptKeyRotation from './encrypt-key-rotation.js';
 import meetingReminder from './meeting-reminder.js';
 import cleanupApiLogs from './cleanup-api-logs.js';
+import cleanupExpiredMeeting from './cleanup-expired-meeting.js';
 
-export default ({ logger, userService, pfPlanService, notificationService, keyManager, meetingService, loggerService } = {}) => [
-    deactivateInactiveAccounts({ logger, userService, notificationService }),
-    // scanPfPlanRetentionPeriod({ logger, pfPlanService }),
-    dailyPfPlanReminder({ logger, pfPlanService, notificationService }),
-    newNonSubscriberUsersReminder({ logger, userService, notificationService }),
-    newSubscriberUsersReminder({ logger, userService, notificationService }),
-    newSubscriberUsersReminder({ logger, userService, notificationService }),
-    encryptKeyRotation({ logger, keyManager }),
-    meetingReminder({ logger, meetingService, notificationService }),
-    cleanupApiLogs({ logger, loggerService }),
+export default (container) => [
+    deactivateInactiveAccounts(container),
+    scanPfPlanRetentionPeriod(container),
+    dailyPfPlanReminder(container),
+    newNonSubscriberUsersReminder(container),
+    newSubscriberUsersReminder(container),
+    newSubscriberUsersReminder(container),
+    encryptKeyRotation(container),
+    meetingReminder(container),
+    cleanupApiLogs(container),
+    cleanupExpiredMeeting(container),
 ];
