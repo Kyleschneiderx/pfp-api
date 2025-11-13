@@ -401,7 +401,6 @@ export default class MeetingService {
             ]).findOne({
                 nest: true,
                 subQuery: false,
-                // logging: console.log,
                 attributes: {
                     exclude: ['deleted_at'],
                 },
@@ -901,19 +900,34 @@ export default class MeetingService {
 
     async cleanupExpiredMeeting() {
         try {
-            const dateNow = new Date();
-            const fiveMinutesAfter = dateFns.addMinutes(dateNow, 5);
-            return await this.database.models.Meetings.update(
-                { status_id: CANCELED_STATUS_ID, cancel_note: 'Visit expired', canceled_at: new Date().toISOString() },
-                {
-                    where: {
-                        status_id: UPCOMING_STATUS_ID,
-                        ends_at: {
-                            [Sequelize.Op.lte]: fiveMinutesAfter.toISOString(),
+            const dateNow = new Date().toISOString();
+
+            await Promise.all([
+                this.database.models.Meetings.update(
+                    { status_id: INCOMPLETE_STATUS_ID },
+                    {
+                        where: {
+                            status_id: UPCOMING_STATUS_ID,
+                            has_patient_entered: true,
+                            ends_at: {
+                                [Sequelize.Op.lte]: dateNow,
+                            },
                         },
                     },
-                },
-            );
+                ),
+                this.database.models.Meetings.update(
+                    { status_id: CANCELED_STATUS_ID, cancel_note: 'Visit expired', canceled_at: new Date().toISOString() },
+                    {
+                        where: {
+                            status_id: UPCOMING_STATUS_ID,
+                            has_patient_entered: false,
+                            ends_at: {
+                                [Sequelize.Op.lte]: dateNow,
+                            },
+                        },
+                    },
+                ),
+            ]);
         } catch (error) {
             this.logger.error(error.message, error);
 

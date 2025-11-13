@@ -1,4 +1,4 @@
-import { ADMIN_ACCOUNT_TYPE_ID, REPORT_DEFAULT_ITEMS } from '../constants/index.js';
+import { REPORT_DEFAULT_ITEMS } from '../constants/index.js';
 
 export default class ChatProviderController {
     constructor({ chatService, loggerService }) {

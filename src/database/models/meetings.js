@@ -44,6 +44,10 @@ export default (sequelize, DataTypes) => {
                     key: 'id',
                 },
             },
+            has_patient_entered: {
+                type: DataTypes.BOOLEAN,
+                defaultValue: false,
+            },
             transaction_id: {
                 type: DataTypes.STRING,
             },
@@ -159,7 +163,7 @@ export default (sequelize, DataTypes) => {
                 as: 'user',
             },
             foreignKey: 'user_id',
-            otherKey: 'user_id',
+            targetKey: 'user_id',
         });
     };
 

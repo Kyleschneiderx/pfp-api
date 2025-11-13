@@ -124,6 +124,7 @@ export default class UserService {
      * @param {string=} filter.name User account name
      * @param {string=} filter.search User account name, email
      * @param {number[]} filter.statusId User account status id
+     * @param {number} filter.provider_id Provider whole added the user
      * @param {Array=} filter.sort Field and order to be use for sorting
      * @example [ [ {field}:{order} ] ]
      * @param {number=} filter.page Page for list to navigate
@@ -138,6 +139,7 @@ export default class UserService {
      * @throws {NotFoundError} If no records found
      */
     async getUsers(filter) {
+        const builder = this.queryBuilder.init(filter);
         const options = {
             nest: true,
             subQuery: false,
@@ -158,6 +160,7 @@ export default class UserService {
                         email: { [Sequelize.Op.like]: `%${filter.search}%` },
                     },
                 }),
+                ...builder.allowedFilter('provider_id'),
             },
         };
 
@@ -383,6 +386,7 @@ export default class UserService {
                         account_type_id: USER_ACCOUNT_TYPE_ID,
                         status_id: data.statusId ?? INACTIVE_STATUS_ID,
                         verified_at: data.verified_at ?? null,
+                        provider_id: data.provider_id,
                         roles: [{ role_id: ROLES.USER }],
                     },
                     {

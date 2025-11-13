@@ -1,10 +1,4 @@
-import {
-    ADMIN_ACCOUNT_TYPE_ID,
-    WEB_RESET_PASSWORD_URL,
-    APP_RESET_PASSWORD_URL,
-    USED_RESET_PASSWORD_REQUEST_STATUS_ID,
-    SYSTEM_AUDITS,
-} from '../../constants/index.js';
+import { WEB_RESET_PASSWORD_URL, USED_RESET_PASSWORD_REQUEST_STATUS_ID, SYSTEM_AUDITS } from '../../constants/index.js';
 
 export default class ForgotPasswordController {
     constructor({ emailService, userService, authService, verificationService, loggerService }) {

@@ -5,6 +5,7 @@ import {
     APP_SETUP_ACCOUNT_URL,
     SYSTEM_AUDITS,
     ADMIN_ACCOUNT_TYPE_ID,
+    ROLES,
 } from '../../constants/index.js';
 
 export default class UserController {
@@ -46,6 +47,7 @@ export default class UserController {
             typeId: req.body.type_id,
             statusId: INACTIVE_STATUS_ID,
             photo: req.files?.photo,
+            provider_id: req.auth.user_id,
         });
 
         this.chatService.createInitialProviderConversation({ userId: user.id });
@@ -90,6 +92,7 @@ export default class UserController {
             sort: req.query.sort,
             page: req.query.page ?? REPORT_DEFAULT_PAGE,
             pageItems: req.query.page_items ?? REPORT_DEFAULT_ITEMS,
+            provider_id: req.auth.roles.includes(ROLES.ADMIN) ? undefined : req.auth.user_id,
         });
 
         return res.json(users);
