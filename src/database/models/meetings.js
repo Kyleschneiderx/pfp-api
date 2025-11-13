@@ -44,6 +44,10 @@ export default (sequelize, DataTypes) => {
                     key: 'id',
                 },
             },
+            has_patient_entered: {
+                type: DataTypes.BOOLEAN,
+                defaultValue: false,
+            },
             transaction_id: {
                 type: DataTypes.STRING,
             },

@@ -1,3 +1,5 @@
+import * as dateFns from 'date-fns';
+import { USER_ACCOUNT_TYPE_ID } from '../../constants/index.js';
 import BaseController from './base-controller.js';
 
 export default class MeetingController extends BaseController {
@@ -60,9 +62,17 @@ export default class MeetingController extends BaseController {
         try {
             const { roomId } = data;
 
+            const { auth } = socket;
+
             const room = await this._validateRoom(socket, roomId);
 
             socket.join(room.slug);
+
+            if (auth.account_type_id === USER_ACCOUNT_TYPE_ID && dateFns.isAfter(new Date(), new Date(room.starts_at))) {
+                room.has_patient_entered = true;
+
+                await room.save();
+            }
 
             if (ack) {
                 ack('ok');
