@@ -102,7 +102,7 @@ export default class UserService {
                     ...builder.allowedFilter({ field: 'appleId', column: 'apple_id' }),
                     ...builder.allowedFilter({ field: 'accountTypeId', column: 'account_type_id' }),
                 },
-                ...builder.allowedInclude(['user_profile']),
+                ...builder.allowedInclude(['user_profile', 'roles', 'user_survey']),
             });
 
             if (user?.user_profile) {
