@@ -1,6 +1,5 @@
 import * as dateFns from 'date-fns';
 import { body } from 'express-validator';
-import * as commonValidation from '../common/index.js';
 
 export default ({ database }) => [
     body('code')

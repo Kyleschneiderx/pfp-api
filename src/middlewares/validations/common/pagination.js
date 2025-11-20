@@ -1,6 +1,9 @@
 import { query } from 'express-validator';
 
 export default () => [
+    query('*')
+        .trim()
+        .customSanitizer((value) => (value === '' ? undefined : value)),
     query('sort')
         .trim()
         .optional()

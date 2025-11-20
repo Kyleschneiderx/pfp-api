@@ -27,28 +27,19 @@ export default class PromoCodeController {
         });
     }
 
-    async handleGetPromoCodeRoute({ res, practice }) {
-        return res.json(new PromoCodeResource(practice));
+    async handleGetPromoCodeRoute({ res, promoCode }) {
+        return res.json(new PromoCodeResource(promoCode));
     }
 
-    async handleRemovePromoCodeRoute({ res, practice }) {
-        await practice.destroy();
+    async handleRemovePromoCodeRoute({ res, promoCode }) {
+        await promoCode.destroy();
 
-        return res.json({ msg: 'Successfully removed practice.' });
+        return res.json({ msg: 'Successfully removed promo code.' });
     }
 
-    async handleUpdatePromoCodeRoute({ req, res, practice }) {
-        try {
-            req.body.license = JSON.parse(req.body.license);
-        } catch (e) {
-            /** empty */
-        }
+    async handleUpdatePromoCodeRoute({ req, res, promoCode }) {
+        promoCode = await this.promoCodeService.update(promoCode, req.body);
 
-        practice = await this.promoCodeService.update(practice, {
-            ...req.body,
-            ...req.files,
-        });
-
-        return res.json(new PromoCodeResource(practice));
+        return res.json(new PromoCodeResource(promoCode));
     }
 }

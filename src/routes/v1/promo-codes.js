@@ -6,8 +6,6 @@ export default ({ promoCodeController, routeResolver, ...container }) => {
 
     const resolver = routeResolver.create(promoCodeController);
 
-    router.get('/', resolver.resolve('handleGetPromoCodesRoute'));
-
     router.post('/claim', resolver.validate(validations.claimPromoCodeValidation(container)).resolve('handleClaimPromoCodeRoute'));
 
     return router;
