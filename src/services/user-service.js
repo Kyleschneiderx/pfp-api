@@ -92,7 +92,7 @@ export default class UserService {
             const builder = this.queryBuilder.init(filter);
             const user = await this.database.models.Users.findOne({
                 attributes: {
-                    exclude: ['deleted_at'],
+                    exclude: ['deleted_at', 'stripe_id', 'default_card_id'],
                 },
                 where: {
                     ...builder.allowedFilter('email'),
@@ -101,7 +101,7 @@ export default class UserService {
                     ...builder.allowedFilter({ field: 'appleId', column: 'apple_id' }),
                     ...builder.allowedFilter({ field: 'accountTypeId', column: 'account_type_id' }),
                 },
-                ...builder.allowedInclude(['user_profile']),
+                ...builder.allowedInclude(['user_profile', 'roles', 'user_survey']),
             });
 
             if (user?.user_profile) {
@@ -358,6 +358,9 @@ export default class UserService {
      * @param {string=} data.googleId User account google id
      * @param {string=} data.appleId User account apple id
      * @param {number} data.statusId User account status id
+     * @param {number=} data.provider_id Provider id
+     * @param {number=} data.inviter_id Inviter user id
+     * @param {number} data.statusId User account status id
      * @param {Date=} data.verified_at User account verified date
      * @returns {Promise<Users>} Users model instance
      * @throws {InternalServerError} If failed to process photo
@@ -387,6 +390,7 @@ export default class UserService {
                         status_id: data.statusId ?? INACTIVE_STATUS_ID,
                         verified_at: data.verified_at ?? null,
                         provider_id: data.provider_id,
+                        inviter_id: data.inviter_id,
                         roles: [{ role_id: ROLES.USER }],
                     },
                     {

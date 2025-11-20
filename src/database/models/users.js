@@ -45,6 +45,13 @@ export default (sequelize, DataTypes) => {
                     key: 'id',
                 },
             },
+            inviter_id: {
+                type: DataTypes.INTEGER,
+                references: {
+                    model: 'users',
+                    key: 'id',
+                },
+            },
             stripe_id: {
                 type: DataTypes.STRING(100),
             },
@@ -122,7 +129,7 @@ export default (sequelize, DataTypes) => {
         },
     );
     model.associate = () => {
-        const { Users, UserProfiles, UserTypes, AccountTypes, Statuses, UserRoles } = sequelize.models;
+        const { Users, UserProfiles, UserTypes, AccountTypes, Statuses, UserRoles, UserSurveyQuestionAnswers } = sequelize.models;
 
         Users.hasOne(UserProfiles, { as: 'user_profile', foreignKey: 'user_id' });
 
@@ -133,6 +140,8 @@ export default (sequelize, DataTypes) => {
         Users.belongsTo(AccountTypes, { as: 'account_type', foreignKey: 'account_type_id' });
 
         Users.hasMany(UserRoles, { as: 'roles', foreignKey: 'user_id' });
+
+        Users.hasOne(UserSurveyQuestionAnswers, { as: 'user_survey', foreignKey: 'user_id' });
     };
     return model;
 };

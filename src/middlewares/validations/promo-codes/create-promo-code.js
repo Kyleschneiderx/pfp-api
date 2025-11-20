@@ -1,0 +1,35 @@
+import * as dateFns from 'date-fns';
+import { body } from 'express-validator';
+import * as commonValidation from '../common/index.js';
+
+export default ({ database }) => [
+    body('code')
+        .optional()
+        .trim()
+        .if(body('code').not().isEmpty())
+        .isString()
+        .withMessage('Code should be string.')
+        .isLength({ max: 12 })
+        .withMessage('Code should not exceed 12 characters.')
+        .custom(async (value) => {
+            if (await database.models.PromoCodes.count({ where: { code: value } })) {
+                throw new Error('Code already exists.');
+            }
+
+            return true;
+        }),
+    body('expires_at')
+        .optional()
+        .if(body('expires_at').not().isEmpty())
+        .isDate()
+        .withMessage('Expiration should be a valid date.')
+        .isISO8601()
+        .withMessage('Invalid date format.')
+        .custom(async (value) => {
+            const today = new Date();
+
+            if (dateFns.isBefore(value, today)) {
+                throw new Error('Expiration should be later than today');
+            }
+        }),
+];

@@ -12,22 +12,21 @@ export default class AuthController {
     async handleLoginRoute({ req, res }) {
         const date = new Date().toISOString();
 
-        const user = await this.userService.getUser({ email: req.body.email, include: ['user_profile', 'roles'] });
+        const { user } = req;
+
+        await user.reload({ include: [{ association: 'user_profile' }, { association: 'roles' }] });
+
+        // const user = await this.userService.getUser({ email: req.body.email, include: ['user_profile', 'roles'] });
 
         const token = this.authService.generateSession(user);
 
-        await user.update({
+        user.update({
             last_login_at: date,
             status_id: ACTIVE_STATUS_ID,
             updated_at: date,
         });
 
-        const [permissions, hasSurvey] = await Promise.all([
-            this.accountService.getPermissions(user),
-            this.userService.hasUserAnsweredSurvey(user.id),
-        ]);
-
-        user.setDataValue('has_answered_survey', hasSurvey);
+        const permissions = await this.accountService.getPermissions(user);
 
         this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.LOGIN);
 

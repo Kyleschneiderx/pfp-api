@@ -12,7 +12,7 @@ module.exports = createMigration({
         benefit_id: {
             type: DataTypes.INTEGER,
             references: {
-                model: 'user_invite_credits',
+                model: 'user_promo_codes',
                 key: 'id',
             },
             after: 'stripe_price_id',

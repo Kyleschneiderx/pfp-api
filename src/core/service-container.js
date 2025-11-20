@@ -237,6 +237,12 @@ export default async () => {
             helper: serviceContainer.helper,
             queryBuilder: serviceContainer.queryBuilder,
         }),
+        promoCodeService: new services.PromoCodeService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            helper: serviceContainer.helper,
+            queryBuilder: serviceContainer.queryBuilder,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -341,6 +347,11 @@ export default async () => {
             loggerService: serviceContainer.loggerService,
             inviteService: serviceContainer.inviteService,
         }),
+        promoCodeControllerAdmin: new controllers.admin.PromoCodeController({
+            logger: serviceContainer.logger,
+            loggerService: serviceContainer.loggerService,
+            promoCodeService: serviceContainer.promoCodeService,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -366,6 +377,7 @@ export default async () => {
             chatService: serviceContainer.chatService,
             scheduleService: serviceContainer.scheduleService,
             inviteService: serviceContainer.inviteService,
+            promoCodeService: serviceContainer.promoCodeService,
         }),
         selectionController: new controllers.SelectionController({
             logger: serviceContainer.logger,
@@ -469,6 +481,11 @@ export default async () => {
             logger: serviceContainer.logger,
             userService: serviceContainer.userService,
             paymentService: serviceContainer.paymentService,
+        }),
+        promoCodeController: new controllers.PromoCodeController({
+            logger: serviceContainer.logger,
+            loggerService: serviceContainer.loggerService,
+            promoCodeService: serviceContainer.promoCodeService,
         }),
     });
 
