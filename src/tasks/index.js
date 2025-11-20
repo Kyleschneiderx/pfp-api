@@ -6,7 +6,7 @@ import newSubscriberUsersReminder from './new-subscriber-users-reminder.js';
 
 export default ({ logger, userService, pfPlanService, notificationService } = {}) => [
     deactivateInactiveAccounts({ logger, userService, notificationService }),
-    scanPfPlanRetentionPeriod({ logger, pfPlanService }),
+    // scanPfPlanRetentionPeriod({ logger, pfPlanService }),
     dailyPfPlanReminder({ logger, pfPlanService, notificationService }),
     newNonSubscriberUsersReminder({ logger, userService, notificationService }),
     newSubscriberUsersReminder({ logger, userService, notificationService }),
