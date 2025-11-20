@@ -20,6 +20,7 @@ import routeV1ChatGroup from './v1/chat-groups.js';
 import routeV1Schedules from './v1/schedules.js';
 import routeV1Meetings from './v1/meetings.js';
 import routeV1Payments from './v1/payments.js';
+import routeV1PromoCodes from './v1/promo-codes.js';
 import routeAsset from './assets.js';
 import routeScripts from './scripts.js';
 import routeAdmin from './admin/index.js';
@@ -273,6 +274,8 @@ export default (container) => {
             ...container,
         }),
     );
+
+    router.use('/v1/promo-codes', routeV1PromoCodes(container));
 
     router.get('/', (req, res) => {
         res.send('Welcome!');

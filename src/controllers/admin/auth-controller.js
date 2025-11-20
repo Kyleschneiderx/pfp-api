@@ -26,7 +26,7 @@ export default class AuthController {
             updated_at: date,
         });
 
-        const permissions = this.accountService.getPermissions(user);
+        const permissions = await this.accountService.getPermissions(user);
 
         this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.LOGIN);
 

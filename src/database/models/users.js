@@ -42,6 +42,13 @@ export default (sequelize, DataTypes) => {
                     key: 'id',
                 },
             },
+            inviter_id: {
+                type: DataTypes.INTEGER,
+                references: {
+                    model: 'users',
+                    key: 'id',
+                },
+            },
             stripe_id: {
                 type: DataTypes.STRING(100),
             },

@@ -160,20 +160,16 @@ export default class MeetingService {
      */
     async createMeeting(data) {
         try {
-            const [schedule, user, discoveryCall, visitDiscount, stripeSettings] = await Promise.all([
+            const [schedule, user, visitDiscount] = await Promise.all([
                 this.database.models.Schedules.findOne({
                     attributes: { exclude: ['deleted_at'] },
                     where: { id: data.scheduleId },
                 }),
                 this.database.models.Users.scope(['withProfile']).findOne({ where: { id: data.userId } }),
-                this.database.models.UserInviteCredits.findOne({
-                    where: { user_id: data.userId, type: INVITE_CREDIT_TYPE.DISCOVERY_CALL, claimed_at: null },
-                }),
-                this.database.models.UserInviteCredits.findOne({
-                    where: { user_id: data.userId, type: INVITE_CREDIT_TYPE.DISCOUNT, claimed_at: null },
+                this.database.models.UserPromoCodes.findOne({
+                    where: { user_id: data.userId, claimed_at: null },
                     order: [['id', 'ASC']],
                 }),
-                this.database.models.StripeSettings.findAll(),
             ]);
 
             if (!user.stripe_id) {
@@ -211,12 +207,6 @@ export default class MeetingService {
                 throw new exceptions.Conflict('Time slot already booked. Try to look for another available slot.');
             }
 
-            if (price.lookup_key === 'free_discovery_call' && !discoveryCall) {
-                throw new exceptions.Conflict('You dont have enough discovery call.');
-            }
-
-            const settings = this.helper.arrayToObject(stripeSettings, 'key', 'value');
-
             const meeting = await this.database.models.Meetings.create({
                 user_id: data.userId,
                 schedule_id: schedule.id,
@@ -225,20 +215,12 @@ export default class MeetingService {
                 timezone: schedule.timezone,
                 status_id: UPCOMING_STATUS_ID,
                 stripe_price_id: data.stripePriceId,
-                stripe_coupon_id: !discoveryCall && visitDiscount ? settings.discount_coupon_id : null,
-                benefit_id: discoveryCall?.id ?? visitDiscount?.id,
+                benefit_id: visitDiscount?.id,
                 starts_at: data.startsAt,
                 ends_at: dateFns.addMinutes(data.startsAt, duration),
             });
 
-            if (discoveryCall) {
-                discoveryCall.claimer_id = data.userId;
-                discoveryCall.claimed_at = new Date().toISOString();
-                await discoveryCall.save();
-            }
-
-            if (!discoveryCall && visitDiscount) {
-                visitDiscount.claimer_id = data.userId;
+            if (visitDiscount) {
                 visitDiscount.claimed_at = new Date().toISOString();
                 await visitDiscount.save();
             }
@@ -532,8 +514,6 @@ export default class MeetingService {
             meeting.status_id = CANCELED_STATUS_ID;
 
             if (meeting.benefit) {
-                meeting.benefit.claimer_id = null;
-
                 meeting.benefit.claimed_at = null;
 
                 await meeting.benefit.save();

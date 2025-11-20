@@ -91,4 +91,14 @@ export default class ResourceResolver {
 
         return ['permission', resource];
     }
+
+    async promoCode(req) {
+        const fieldValue = this._extractFieldValue(req, 'promoCode');
+
+        if (!fieldValue) return null;
+
+        const resource = await this._findResource(this.database.models.PromoCodes, fieldValue);
+
+        return ['promoCode', resource];
+    }
 }

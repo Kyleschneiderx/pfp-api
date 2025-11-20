@@ -40,7 +40,7 @@ export default (sequelize, DataTypes) => {
             benefit_id: {
                 type: DataTypes.INTEGER,
                 references: {
-                    model: 'user_invite_credits',
+                    model: 'user_promo_codes',
                     key: 'id',
                 },
             },
@@ -146,7 +146,7 @@ export default (sequelize, DataTypes) => {
         },
     );
     model.associate = () => {
-        const { Meetings, Users, Schedules, UserProfiles, Statuses, UserInviteCredits } = sequelize.models;
+        const { Meetings, Users, Schedules, UserProfiles, Statuses, UserPromoCodes } = sequelize.models;
 
         Meetings.belongsTo(Schedules, { as: 'schedule', foreignKey: 'schedule_id' });
 
@@ -154,7 +154,7 @@ export default (sequelize, DataTypes) => {
 
         Meetings.belongsTo(Users, { as: 'user', foreignKey: 'user_id' });
 
-        Meetings.belongsTo(UserInviteCredits, { as: 'benefit', foreignKey: 'benefit_id' });
+        Meetings.belongsTo(UserPromoCodes, { as: 'benefit', foreignKey: 'benefit_id' });
 
         Meetings.belongsTo(UserProfiles, {
             as: 'user_profile',
