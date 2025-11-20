@@ -165,4 +165,21 @@ export default class Helper {
     static arrayToObject(array, key, value = null) {
         return Object.fromEntries(array.map((item) => [item[key], value ? item[value] : item]));
     }
+
+    /**
+     * Generate a promo code
+     *
+     * @param {object} options
+     * @param {number=} options.blocks Number of character per block
+     * @param {number=} options.blockLength Number of block
+     * @param {string=} options.chars Characters to use for generating code
+     * @returns {string}
+     */
+    static generatePromoCode(options = {}) {
+        const { blocks = 3, blockLength = 4, chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789' } = options;
+
+        const randomBlock = () => Array.from({ length: blockLength }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+
+        return Array.from({ length: blocks }, randomBlock).join('-');
+    }
 }

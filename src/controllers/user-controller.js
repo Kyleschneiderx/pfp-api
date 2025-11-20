@@ -9,6 +9,7 @@ import {
 } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 import PfPlanResource from '../resources/pf-plan-resource.js';
+import UserPromoCodeResource from '../resources/user-promo-code-resource.js';
 
 export default class UserController {
     constructor({
@@ -24,6 +25,7 @@ export default class UserController {
         chatService,
         scheduleService,
         inviteService,
+        promoCodeService,
     }) {
         this.userService = userService;
         this.verificationService = verificationService;
@@ -37,6 +39,7 @@ export default class UserController {
         this.chatService = chatService;
         this.scheduleService = scheduleService;
         this.inviteService = inviteService;
+        this.promoCodeService = promoCodeService;
     }
 
     async handleUserSignupRoute({ req, res }) {
@@ -50,7 +53,7 @@ export default class UserController {
             appleId: req.body.apple_id,
             photo: req.files?.photo,
             statusId: ACTIVE_STATUS_ID,
-            inviterId: req.body.inviter_id,
+            inviter_id: req.body.inviter_id,
             verified_at: null,
         };
 
@@ -59,8 +62,6 @@ export default class UserController {
         }
 
         const user = await this.userService.createUserAccount(createUserPayload);
-
-        await this.inviteService.createDiscoveryCall(req.body.inviter_id, user.id);
 
         this.chatService.createInitialProviderConversation({ userId: user.id });
 
@@ -453,8 +454,13 @@ export default class UserController {
     }
 
     async handleGetUserVisitDiscountRoute({ req, res }) {
-        const visitDiscount = await this.inviteService.getUserVisitDiscount(req.params.user_id);
+        const list = await this.promoCodeService.listVouchers({
+            ...req.query,
+            user_id: req.auth.user_id,
+        });
 
-        return res.json({ data: visitDiscount });
+        const { data, ...metadata } = list;
+
+        return res.json({ data: UserPromoCodeResource.collection(data), ...metadata });
     }
 }

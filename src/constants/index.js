@@ -316,3 +316,5 @@ export const ROLES = {
     USER: 2,
     PROVIDER: 3,
 };
+
+export const INVITE_VISIT_DISCOUNT = 50;

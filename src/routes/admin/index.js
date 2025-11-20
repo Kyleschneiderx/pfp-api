@@ -18,6 +18,7 @@ import chatGroups from './chat-groups.js';
 import chatProviders from './chat-providers.js';
 import forgotPassword from './forgot-password.js';
 import verifications from './verifications.js';
+import promoCodes from './promo-codes.js';
 
 export default (container) => {
     const router = express.Router();
@@ -72,6 +73,8 @@ export default (container) => {
     router.use('/chats/providers', chatProviders(container));
 
     router.use('/verifications', verifications(container));
+
+    router.use('/promo-codes', promoCodes(container));
 
     return router;
 };

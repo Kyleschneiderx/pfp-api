@@ -1,5 +1,5 @@
 import { Sequelize } from 'sequelize';
-import { COMPLETE_STATUS_ID, INVITE_CREDIT_TYPE } from '../constants/index.js';
+import { COMPLETE_STATUS_ID, INVITE_CREDIT_TYPE, INVITE_VISIT_DISCOUNT } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 
 export default class InviteService {
@@ -72,7 +72,7 @@ export default class InviteService {
         const t = await this.database.transaction();
 
         try {
-            const [completeMeeting, discoveryCall] = await Promise.all([
+            const [completeMeeting, user] = await Promise.all([
                 this.database.models.Meetings.findOne({
                     where: {
                         user_id: userId,
@@ -81,35 +81,23 @@ export default class InviteService {
                             {
                                 benefit_id: null,
                             },
-                            {
-                                benefit_id: {
-                                    [Sequelize.Op.ne]: null,
-                                },
-                                stripe_coupon_id: {
-                                    [Sequelize.Op.ne]: null,
-                                },
-                            },
                         ],
                     },
                 }),
-                this.database.models.UserInviteCredits.findOne({
-                    where: { user_id: userId, invitee_id: userId, type: INVITE_CREDIT_TYPE.DISCOVERY_CALL },
-                }),
+                this.database.models.Users.findByPk(userId),
             ]);
 
             if (!completeMeeting) return;
 
-            if (!discoveryCall) return;
+            if (!user.inviter_id) return;
 
-            if (!discoveryCall.inviter_id) return;
-
-            await this.database.models.UserInviteCredits.findOrCreate({
-                where: { user_id: discoveryCall.inviter_id, type: INVITE_CREDIT_TYPE.DISCOUNT, invitee_id: userId },
+            await this.database.models.UserPromoCodes.findOrCreate({
+                where: { user_id: userId, inviter_id: user.inviter_id },
                 defaults: {
-                    user_id: discoveryCall.inviter_id,
-                    invitee_id: userId,
-                    inviter_id: discoveryCall.inviter_id,
-                    type: INVITE_CREDIT_TYPE.DISCOUNT,
+                    user_id: userId,
+                    inviter_id: user.inviter_id,
+                    percent_off: INVITE_VISIT_DISCOUNT,
+                    claim_batch: 1,
                 },
                 transaction: t,
             });
