@@ -69,18 +69,21 @@ export default class PromoCodeService {
                 order: [['claim_batch', 'DESC']],
             });
 
-            const vouchers = await this.database.models.UserPromoCodes.bulkCreate(
-                Array.from({ length: promoCode.voucher_to_generate }, () => ({
-                    user_id: data.user_id,
-                    promo_code_id: promoCode.id,
-                    percent_off: promoCode.percent_off,
-                    expires_at: promoCode.expires_at,
-                    claim_batch: (lastBatch?.claim_batch ?? 0) + 1,
-                })),
-                {
-                    transaction: t,
-                },
-            );
+            const [vouchers] = await Promise.all([
+                this.database.models.UserPromoCodes.bulkCreate(
+                    Array.from({ length: promoCode.voucher_to_generate }, () => ({
+                        user_id: data.user_id,
+                        promo_code_id: promoCode.id,
+                        percent_off: promoCode.percent_off,
+                        expires_at: promoCode.expires_at,
+                        claim_batch: (lastBatch?.claim_batch ?? 0) + 1,
+                    })),
+                    {
+                        transaction: t,
+                    },
+                ),
+                promoCode.increment('total_claimed', { transaction: t }),
+            ]);
 
             await t.commit();
 
