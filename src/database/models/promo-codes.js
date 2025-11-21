@@ -14,6 +14,10 @@ export default (sequelize, DataTypes) => {
             times_to_claim: {
                 type: DataTypes.INTEGER,
             },
+            total_claimed: {
+                type: DataTypes.INTEGER,
+                defaultValue: 0,
+            },
             voucher_to_generate: {
                 type: DataTypes.INTEGER,
             },

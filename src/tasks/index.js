@@ -10,7 +10,7 @@ import cleanupExpiredMeeting from './cleanup-expired-meeting.js';
 
 export default (container) => [
     deactivateInactiveAccounts(container),
-    scanPfPlanRetentionPeriod(container),
+    // scanPfPlanRetentionPeriod(container),
     dailyPfPlanReminder(container),
     newNonSubscriberUsersReminder(container),
     newSubscriberUsersReminder(container),

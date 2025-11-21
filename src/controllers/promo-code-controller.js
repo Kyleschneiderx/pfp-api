@@ -14,16 +14,4 @@ export default class PromoCodeController {
 
         return res.json({ data: UserPromoCodeResource.collection(vouchers) });
     }
-
-    async handleGetPromoCodesRoute({ req, res }) {
-        const list = await this.promoCodeService.list({
-            ...req.query,
-            user_id: req.auth.user_id,
-            include: ['promo_code'],
-        });
-
-        const { data, ...metadata } = list;
-
-        return res.json({ data: UserPromoCodeResource.collection(data), ...metadata });
-    }
 }
