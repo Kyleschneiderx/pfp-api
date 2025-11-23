@@ -9,6 +9,8 @@ export default ({ database }) => [
         .if(body('code').not().isEmpty())
         .isString()
         .withMessage('Code should be string.')
+        .matches(/^[a-zA-Z0-9-]+$/)
+        .withMessage('Code should only contain letters, numbers, and hyphens.')
         .isLength({ max: 12 })
         .withMessage('Code should not exceed 12 characters.')
         .custom(async (value) => {
