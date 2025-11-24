@@ -457,6 +457,7 @@ export default class UserController {
         const list = await this.promoCodeService.listVouchers({
             ...req.query,
             user_id: req.auth.user_id,
+            include: ['promo_code'],
         });
 
         const { data, ...metadata } = list;
