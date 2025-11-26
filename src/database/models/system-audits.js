@@ -23,6 +23,9 @@ export default (sequelize, DataTypes) => {
                     key: 'id',
                 },
             },
+            metadata: {
+                type: DataTypes.JSON,
+            },
             created_at: {
                 type: DataTypes.DATE,
             },

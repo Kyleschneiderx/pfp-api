@@ -480,6 +480,7 @@ export default async () => {
             logger: serviceContainer.logger,
             meetingService: serviceContainer.meetingService,
             userService: serviceContainer.userService,
+            loggerService: serviceContainer.loggerService,
         }),
         paymentController: new controllers.PaymentController({
             logger: serviceContainer.logger,

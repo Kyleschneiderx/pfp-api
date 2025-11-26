@@ -1,15 +1,16 @@
 import * as dateFns from 'date-fns';
-import { USER_ACCOUNT_TYPE_ID } from '../../constants/index.js';
+import { SYSTEM_AUDITS, USER_ACCOUNT_TYPE_ID } from '../../constants/index.js';
 import BaseController from './base-controller.js';
 
 export default class MeetingController extends BaseController {
-    constructor({ meetingService, logger, userService, keyManager }) {
+    constructor({ meetingService, logger, userService, keyManager, loggerService }) {
         super({ logger, userService });
         this.logger = logger;
         this.namespace = 'meeting';
         this.meetingService = meetingService;
         this.userService = userService;
         this.keyManager = keyManager;
+        this.loggerService = loggerService;
     }
 
     _extractRoomId(handshake) {
@@ -73,6 +74,11 @@ export default class MeetingController extends BaseController {
 
                 await room.save();
             }
+
+            this.loggerService.logSystemAudit(auth.user_id, SYSTEM_AUDITS.JOIN_MEETING, {
+                resource_id: room.id,
+                resource_type: room.constructor.getTableName(),
+            });
 
             if (ack) {
                 ack('ok');

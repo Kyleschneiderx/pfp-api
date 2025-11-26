@@ -31,14 +31,16 @@ export default class LoggerService {
      *
      * @param {number} descriptionId System audit description id
      * @param {object} data
+     * @param {object} metadata Additional metadata to log
      * @returns {Promise<void>}
      */
-    async logSystemAudit(userId, descriptionId) {
+    async logSystemAudit(userId, descriptionId, metadata = {}) {
         let audit;
         try {
             audit = this.database.models.SystemAudits.create({
                 user_id: userId,
                 description_id: descriptionId,
+                metadata: metadata,
             });
         } catch (error) {
             this.logger.error('Failed to log system aud.', error);
