@@ -10,6 +10,9 @@ export default (sequelize, DataTypes) => {
             key: {
                 type: DataTypes.STRING,
             },
+            group_name: {
+                type: DataTypes.STRING,
+            },
             name: {
                 type: DataTypes.STRING,
             },
