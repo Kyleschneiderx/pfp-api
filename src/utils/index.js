@@ -10,3 +10,4 @@ export { default as KeyManager } from './key-manager.js';
 export { default as QueryBuilder } from './query-builder.js';
 export { default as ResourceResolver } from './resource-resolver.js';
 export { default as RouteResolver } from './route-resolver.js';
+export { default as TwoFA } from './two-fa.js';

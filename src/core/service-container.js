@@ -71,6 +71,7 @@ export default async () => {
         queryBuilder: utils.QueryBuilder,
         resourceResolver: resourceResolver,
         routeResolver: utils.RouteResolver.init({ resourceResolver: resourceResolver }),
+        twoFA: utils.TwoFA,
     };
 
     Object.assign(serviceContainer, {
@@ -142,6 +143,8 @@ export default async () => {
             password: serviceContainer.password,
             userService: serviceContainer.userService,
             ssoAuthentication: serviceContainer.ssoAuthentication,
+            twoFA: serviceContainer.twoFA,
+            keyManager: serviceContainer.keyManager,
         }),
         verificationService: new services.VerificationService({
             logger: serviceContainer.logger,

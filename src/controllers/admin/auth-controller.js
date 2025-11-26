@@ -1,12 +1,14 @@
 import { ACTIVE_STATUS_ID, SYSTEM_AUDITS } from '../../constants/index.js';
 import UserResource from '../../resources/user-resource.js';
+import * as exceptions from '../../exceptions/index.js';
 
 export default class AuthController {
-    constructor({ authService, userService, loggerService, accountService }) {
+    constructor({ authService, userService, loggerService, accountService, twoFA }) {
         this.authService = authService;
         this.userService = userService;
         this.accountService = accountService;
         this.loggerService = loggerService;
+        this.twoFA = twoFA;
     }
 
     async handleLoginRoute({ req, res }) {
@@ -16,7 +18,21 @@ export default class AuthController {
 
         await user.reload({ include: [{ association: 'user_profile' }, { association: 'roles' }] });
 
-        // const user = await this.userService.getUser({ email: req.body.email, include: ['user_profile', 'roles'] });
+        if (!req.body.twofa_secret && !req.body.twofa_code) {
+            const twoFADetails = this.authService.setupTwoFactorAuthentication(user);
+            return res.json({
+                msg: 'Two-factor authentication is not enabled. Please set up two-factor authentication to login.',
+                has_twofa: !!user.twofa_secret,
+                ...(!user.twofa_secret && { twofa_secret: twoFADetails.twofa_secret, qr_code: twoFADetails.qr_code }),
+            });
+        }
+
+        if (!user.twofa_secret && req.body.twofa_secret && req.body.twofa_code) {
+            const isVerified = await this.authService.verifySetupTwoFactorAuthentication(user, req.body.twofa_secret, req.body.twofa_code);
+            if (!isVerified) {
+                throw new exceptions.BadRequest('Invalid two-factor authentication code.');
+            }
+        }
 
         const token = this.authService.generateSession(user);
 
