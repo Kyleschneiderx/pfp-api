@@ -8,11 +8,13 @@ import {
 } from '../constants/index.js';
 
 export default class AuthService {
-    constructor({ logger, database, jwt, ssoAuthentication }) {
+    constructor({ logger, database, jwt, ssoAuthentication, twoFA, keyManager }) {
         this.database = database;
         this.logger = logger;
         this.jwt = jwt;
         this.ssoAuthentication = ssoAuthentication;
+        this.twoFA = twoFA;
+        this.keyManager = keyManager;
     }
 
     /**
@@ -207,6 +209,72 @@ export default class AuthService {
             this.logger.error('Failed to generate firebase custom token.', error);
 
             throw new exceptions.InternalServerError('Failed to generate firebase custom token.', error);
+        }
+    }
+
+    setupTwoFactorAuthentication(user) {
+        try {
+            const twoFASecret = this.twoFA.generateSecret();
+            const qrCodeUri = this.twoFA.generateQRCodeUri(twoFASecret, user.email);
+            const qrCodeImage = this.twoFA.generateQRCodeImage(qrCodeUri);
+
+            return {
+                twofa_secret: twoFASecret,
+                qr_code: qrCodeImage,
+            };
+        } catch (error) {
+            this.logger.error('Failed to setup two-factor authentication.', error);
+
+            throw new exceptions.InternalServerError('Failed to setup two-factor authentication.', error);
+        }
+    }
+
+    async verifySetupTwoFactorAuthentication(user, twofaSecret, twofaCode) {
+        try {
+            if (!this.twoFA.verifyCode(twofaSecret, twofaCode)) {
+                throw new exceptions.BadRequest('Invalid two-factor authentication code.');
+            }
+
+            const activeKey = this.keyManager.getActiveKey();
+            const ciphertext = this.keyManager.encrypt(activeKey.key, twofaSecret);
+
+            return await user.update({
+                twofa_secret: ciphertext.ciphertext,
+                encrypt_meta: {
+                    ...user.encrypt_meta,
+                    twofa_secret: {
+                        iv: ciphertext.iv,
+                        tag: ciphertext.tag,
+                        kid: activeKey.keyId,
+                    },
+                },
+            });
+        } catch (error) {
+            if (error instanceof exceptions.BadRequest) {
+                throw error;
+            }
+
+            this.logger.error('Failed to verify two-factor authentication.', error);
+
+            throw new exceptions.InternalServerError('Failed to verify two-factor authentication.', error);
+        }
+    }
+
+    async verifyTwoFactorAuthentication(user, twofaCode) {
+        try {
+            const encryptKey = this.keyManager.getKeyById(user.encrypt_meta.twofa_secret.kid);
+            const decryptedTwoFASecret = this.keyManager.decrypt(
+                encryptKey.key,
+                user.twofa_secret,
+                user.encrypt_meta.twofa_secret.iv,
+                user.encrypt_meta.twofa_secret.tag,
+            );
+
+            return this.twoFA.verifyCode(decryptedTwoFASecret, twofaCode);
+        } catch (error) {
+            this.logger.error('Failed to verify two-factor authentication.', error);
+
+            throw new exceptions.InternalServerError('Failed to verify two-factor authentication.', error);
         }
     }
 }

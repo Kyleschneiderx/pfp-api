@@ -16,6 +16,9 @@ export default (sequelize, DataTypes) => {
             guest_id: {
                 type: DataTypes.STRING(150),
             },
+            twofa_secret: {
+                type: DataTypes.STRING,
+            },
             type_id: {
                 type: DataTypes.INTEGER,
                 comment: 'see users_types table',
@@ -65,6 +68,9 @@ export default (sequelize, DataTypes) => {
                     model: 'statuses',
                     key: 'id',
                 },
+            },
+            encrypt_meta: {
+                type: DataTypes.JSON,
             },
             last_login_at: {
                 type: DataTypes.DATE,
