@@ -103,4 +103,12 @@ export default class AccountController {
 
         return res.json(permission);
     }
+
+    async handleResetTwoFactorAuthenticationRoute({ req, res, user }) {
+        await this.accountService.resetTwoFactorAuthentication(user);
+
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CHANGE_PASSWORD_ACCOUNT);
+
+        return res.json({ msg: 'Two-factor authentication successfully reset.' });
+    }
 }

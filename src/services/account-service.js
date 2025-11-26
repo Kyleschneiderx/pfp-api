@@ -216,6 +216,37 @@ export default class AccountService {
     }
 
     /**
+     * Reset account two-factor authentication
+     *
+     * @param {Users} user Users model instance
+     * @returns {Promise<Users>} Users model instance
+     * @throws {InternalServerError} If failed to reset two-factor authentication
+     */
+    async resetTwoFactorAuthentication(user) {
+        const t = await this.database.transaction();
+        try {
+            const encryptMeta = user.encrypt_meta;
+
+            delete encryptMeta?.twofa_secret;
+
+            user.twofa_secret = null;
+            user.encrypt_meta = encryptMeta;
+
+            await user.save({ transaction: t });
+
+            await t.commit();
+
+            return user;
+        } catch (error) {
+            await t.rollback();
+
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to reset two-factor authentication', error);
+        }
+    }
+
+    /**
      * Get account permissions
      *
      * @param {Users} account Users

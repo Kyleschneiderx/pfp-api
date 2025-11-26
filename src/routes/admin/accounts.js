@@ -19,6 +19,8 @@ export default ({ accountControllerAdmin, routeResolver, ...container }) => {
 
     router.put('/:user/change-password', resolver.validate(validations.changePasswordValidation(container)).resolve('handleChangePasswordRoute'));
 
+    router.delete('/:user/reset-2fa', resolver.resolve('handleResetTwoFactorAuthenticationRoute'));
+
     router.get('/:user/permissions', resolver.resolve('handleGetAccountPermissionsRoute'));
 
     router.put('/:user/permissions/:permission', resolver.resolve('handleUpdateAccountPermissionRoute'));
