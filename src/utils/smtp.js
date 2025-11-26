@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import * as aws from '@aws-sdk/client-ses';
+import * as aws from '@aws-sdk/client-sesv2';
 
 export default class Smtp {
     /**
@@ -66,8 +66,8 @@ export default class Smtp {
             }),
             ...(config.ses && {
                 SES: {
-                    ses: new aws.SES({ ...this.config.ses }),
-                    aws,
+                    sesClient: new aws.SESv2Client({ ...this.config.ses }),
+                    SendEmailCommand: aws.SendEmailCommand,
                 },
                 port: this.config.ses.port ?? 587,
             }),
