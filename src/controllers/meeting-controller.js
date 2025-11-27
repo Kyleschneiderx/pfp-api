@@ -12,6 +12,7 @@ export default class MeetingController {
             userId: req.auth.user_id,
             scheduleId: req.body.schedule_id,
             stripePriceId: req.body.stripe_price_id,
+            voucher_id: req.body.voucher_id,
             startsAt: req.body.starts_at,
         });
 

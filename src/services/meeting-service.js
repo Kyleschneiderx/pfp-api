@@ -154,6 +154,7 @@ export default class MeetingService {
      * @param {string} data.userId User id
      * @param {string} data.scheduleId Schedule id
      * @param {string} data.stripePriceId Stripe price id
+     * @param {string} data.voucher_id Voucher id
      * @param {string} data.startsAt Meeting start date
      * @returns {Promise<Meetings>} Meetings model instance
      * @throws {InternalServerError} If failed to create meeting
@@ -167,7 +168,7 @@ export default class MeetingService {
                 }),
                 this.database.models.Users.scope(['withProfile']).findOne({ where: { id: data.userId } }),
                 this.database.models.UserPromoCodes.findOne({
-                    where: { user_id: data.userId, claimed_at: null },
+                    where: { user_id: data.userId, id: data.voucher_id, claimed_at: null },
                     order: [['id', 'ASC']],
                 }),
             ]);
