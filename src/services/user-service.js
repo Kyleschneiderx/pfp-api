@@ -31,7 +31,7 @@ import {
 import * as exceptions from '../exceptions/index.js';
 
 export default class UserService {
-    constructor({ logger, database, password, storage, file, helper, notificationService, facebookPixel, queryBuilder }) {
+    constructor({ logger, database, password, storage, file, helper, notificationService, facebookPixel, queryBuilder, stripe }) {
         this.database = database;
         this.logger = logger;
         this.password = password;
@@ -41,6 +41,7 @@ export default class UserService {
         this.notificationService = notificationService;
         this.facebookPixel = facebookPixel;
         this.queryBuilder = queryBuilder;
+        this.stripe = stripe;
     }
 
     /**
@@ -443,6 +444,14 @@ export default class UserService {
             }
 
             await this.notificationService.removeUserNotifications(userInfo.id);
+
+            const customer = await this.stripe.customers.create({
+                email: userInfo.email,
+                name: userInfo.user_profile?.name ?? userInfo.email,
+            });
+
+            userInfo.stripe_id = customer.id;
+            userInfo.save();
 
             this.notificationService.createNotification({ userId: userInfo.id, descriptionId: NOTIFICATIONS.WELCOME });
 
