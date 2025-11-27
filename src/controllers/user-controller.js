@@ -43,6 +43,11 @@ export default class UserController {
     }
 
     async handleUserSignupRoute({ req, res }) {
+        try {
+            req.body.is_pregnant = JSON.parse(req.body.is_pregnant);
+        } catch (error) {
+            /** empty */
+        }
         const createUserPayload = {
             email: req.body.email,
             password: req.body.password,
@@ -53,6 +58,9 @@ export default class UserController {
             appleId: req.body.apple_id,
             photo: req.files?.photo,
             statusId: ACTIVE_STATUS_ID,
+            is_pregnant: req.body.is_pregnant,
+            trimester: req.body.trimester,
+            gender: req.body.gender,
             inviter_id: req.body.inviter_id,
             verified_at: null,
         };

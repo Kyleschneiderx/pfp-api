@@ -2,7 +2,7 @@ import * as dateFns from 'date-fns';
 import { body } from 'express-validator';
 import * as commonValidation from '../common/index.js';
 
-export default ({ scheduleService, paymentService }) => [
+export default ({ scheduleService, paymentService, database }) => [
     commonValidation.scheduleIdValidation({ scheduleService, field: 'schedule_id', isBody: true, isRequired: true }),
     body('stripe_price_id')
         .exists({ values: 'falsy' })
@@ -14,6 +14,20 @@ export default ({ scheduleService, paymentService }) => [
                 await paymentService.isVisitPriceExist(value);
             } catch (error) {
                 throw new Error('Duration id does not exist');
+            }
+
+            return true;
+        }),
+    body('voucher_id')
+        .optional()
+        .if(body('voucher_id').not().isEmpty())
+        .exists({ values: 'falsy' })
+        .withMessage('Voucher id is required')
+        .custom(async (value) => {
+            try {
+                await database.models.UserPromoCodes.count({ where: { id: value, claimed_at: null } });
+            } catch (error) {
+                throw new Error('Voucher id does not exist');
             }
 
             return true;

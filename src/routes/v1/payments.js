@@ -9,6 +9,10 @@ export default ({ paymentController, routeResolver }) => {
 
     router.post('/cards', resolver.resolve('handleSetupCardRoute'));
 
+    router.post('/checkout', resolver.resolve('handleCreateCheckoutSessionRoute'));
+
+    router.get('/products', resolver.resolve('handleGetProductsRoute'));
+
     router.get('/cards/default', resolver.resolve('handleGetDefaultCardRoute'));
 
     router.put('/cards/default', resolver.resolve('handleUpdateDefaultCardRoute'));

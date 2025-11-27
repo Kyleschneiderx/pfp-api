@@ -41,4 +41,21 @@ export default class PaymentController {
 
         return res.json(prices);
     }
+
+    async handleCreateCheckoutSessionRoute({ req, res }) {
+        const session = await this.paymentService.createCheckoutSession({
+            user_id: req.auth.user_id,
+            success_url: req.body.success_url,
+            cancel_url: req.body.cancel_url,
+            product_id: req.body.product_id,
+        });
+
+        return res.status(201).json(session);
+    }
+
+    async handleGetProductsRoute({ req, res }) {
+        const products = await this.paymentService.getProducts();
+
+        return res.json({ data: products });
+    }
 }

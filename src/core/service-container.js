@@ -135,6 +135,7 @@ export default async () => {
             inAppPurchase: serviceContainer.inAppPurchase,
             facebookPixel: serviceContainer.facebookPixel,
             queryBuilder: serviceContainer.queryBuilder,
+            stripe: serviceContainer.stripe,
         }),
         authService: new services.AuthService({
             database: serviceContainer.database,
@@ -421,6 +422,7 @@ export default async () => {
         miscellaneousController: new controllers.MiscellaneousController({
             logger: serviceContainer.logger,
             miscellaneousService: serviceContainer.miscellaneousService,
+            paymentService: serviceContainer.paymentService,
             loggerService: serviceContainer.loggerService,
             emailService: serviceContainer.emailService,
             userService: serviceContainer.userService,

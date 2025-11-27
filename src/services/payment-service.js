@@ -196,4 +196,75 @@ export default class PaymentService {
             throw new exceptions.InternalServerError('Failed to get visit price', error);
         }
     }
+
+    async createCheckoutSession(data) {
+        try {
+            const user = await this.database.models.Users.findOne({ where: { id: data.user_id }, include: [{ association: 'user_profile' }] });
+
+            const product = await this.stripe.products.retrieve(data.product_id);
+
+            if (!product) {
+                throw new exceptions.UnprocessableEntity('Selected product does not exist.');
+            }
+
+            const allowedCountries = ['US'];
+
+            const session = await this.stripe.checkout.sessions.create({
+                mode: 'payment',
+                customer: user.stripe_id,
+                payment_method_types: ['card'],
+                billing_address_collection: 'required',
+                shipping_address_collection: {
+                    allowed_countries: allowedCountries,
+                },
+                payment_intent_data: {
+                    setup_future_usage: 'off_session',
+                },
+                line_items: [
+                    {
+                        price: product.default_price,
+                        quantity: 1,
+                    },
+                ],
+                customer_update: {
+                    shipping: 'auto',
+                },
+                success_url: data.success_id ?? `${process.env.WEB_URL ?? process.env.APP_URL}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+                cancel_url: data.cancel_url ?? `${process.env.WEB_URL ?? process.env.APP_URL}/checkout/cancel`,
+                metadata: {
+                    user_id: String(user.id),
+                    product_id: product.id,
+                },
+            });
+
+            return {
+                id: session.id,
+                url: session.url,
+            };
+        } catch (error) {
+            if (error?.isCustom) throw error;
+
+            this.logger.error('Failed to create checkout session.', error);
+
+            throw new exceptions.InternalServerError('Failed to create checkout session', error);
+        }
+    }
+
+    async getProducts() {
+        try {
+            const productList = await this.stripe.products.list({
+                active: true,
+                limit: 100,
+                expand: ['data.default_price'],
+            });
+
+            return productList.data.filter((item) => Boolean(item.metadata?.for_checkout) && item.active);
+        } catch (error) {
+            if (error?.isCustom) throw error;
+
+            this.logger.error('Failed to get products.', error);
+
+            throw new exceptions.InternalServerError('Failed to get products', error);
+        }
+    }
 }

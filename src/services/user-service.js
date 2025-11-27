@@ -30,7 +30,7 @@ import {
 import * as exceptions from '../exceptions/index.js';
 
 export default class UserService {
-    constructor({ logger, database, password, storage, file, helper, notificationService, facebookPixel, queryBuilder }) {
+    constructor({ logger, database, password, storage, file, helper, notificationService, facebookPixel, queryBuilder, stripe }) {
         this.database = database;
         this.logger = logger;
         this.password = password;
@@ -40,6 +40,7 @@ export default class UserService {
         this.notificationService = notificationService;
         this.facebookPixel = facebookPixel;
         this.queryBuilder = queryBuilder;
+        this.stripe = stripe;
     }
 
     /**
@@ -51,7 +52,7 @@ export default class UserService {
             {
                 model: this.database.models.UserProfiles,
                 as: 'user_profile',
-                attributes: ['name', 'birthdate', 'contact_number', 'description', 'photo'],
+                attributes: ['name', 'birthdate', 'contact_number', 'description', 'photo', 'is_pregnant', 'trimester', 'gender'],
                 where: {},
             },
             {
@@ -361,6 +362,9 @@ export default class UserService {
      * @param {number=} data.provider_id Provider id
      * @param {number=} data.inviter_id Inviter user id
      * @param {number} data.statusId User account status id
+     * @param {boolean=} data.is_pregnant User account is pregnant
+     * @param {number=} data.trimester User account trimester
+     * @param {string=} data.gender User account gender
      * @param {Date=} data.verified_at User account verified date
      * @returns {Promise<Users>} Users model instance
      * @throws {InternalServerError} If failed to process photo
@@ -403,9 +407,12 @@ export default class UserService {
                     {
                         user_id: user.id,
                         name: data.name,
-                        contact_number: data.contactNumber,
+                        contact_number: data.contactNumber ?? null,
                         birthdate: data.birthdate,
                         description: data.description,
+                        is_pregnant: data.is_pregnant,
+                        trimester: data.trimester,
+                        gender: data.gender ?? null,
                         photo: storeResponse?.path ? storeResponse?.path : null,
                     },
                     { transaction: transaction },
@@ -436,6 +443,14 @@ export default class UserService {
             }
 
             await this.notificationService.removeUserNotifications(userInfo.id);
+
+            const customer = await this.stripe.customers.create({
+                email: userInfo.email,
+                name: userInfo.user_profile?.name ?? userInfo.email,
+            });
+
+            userInfo.stripe_id = customer.id;
+            userInfo.save();
 
             this.notificationService.createNotification({ userId: userInfo.id, descriptionId: NOTIFICATIONS.WELCOME });
 
