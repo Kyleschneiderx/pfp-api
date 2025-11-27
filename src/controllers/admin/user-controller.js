@@ -38,6 +38,12 @@ export default class UserController {
     }
 
     async handleCreateUserRoute({ req, res }) {
+        try {
+            req.body.is_pregnant = JSON.parse(req.body.is_pregnant);
+        } catch (error) {
+            /** empty */
+        }
+
         const user = await this.userService.createUserAccount({
             email: req.body.email,
             name: req.body.name,
@@ -47,6 +53,9 @@ export default class UserController {
             typeId: req.body.type_id,
             statusId: INACTIVE_STATUS_ID,
             photo: req.files?.photo,
+            is_pregnant: req.body.is_pregnant,
+            trimester: req.body.trimester,
+            gender: req.body.gender,
             provider_id: req.auth.user_id,
         });
 

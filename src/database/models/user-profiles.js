@@ -82,6 +82,16 @@ export default (sequelize, DataTypes) => {
             photo: {
                 type: DataTypes.STRING(300),
             },
+            is_pregnant: {
+                type: DataTypes.BOOLEAN,
+                defaultValue: false,
+            },
+            trimester: {
+                type: DataTypes.INTEGER,
+            },
+            gender: {
+                type: DataTypes.STRING,
+            },
             created_at: {
                 type: DataTypes.DATE,
             },
