@@ -43,11 +43,6 @@ export default class UserController {
     }
 
     async handleUserSignupRoute({ req, res }) {
-        try {
-            req.body.is_pregnant = JSON.parse(req.body.is_pregnant);
-        } catch (error) {
-            /** empty */
-        }
         const createUserPayload = {
             email: req.body.email,
             password: req.body.password,
@@ -122,13 +117,13 @@ export default class UserController {
     async handleUpdateUserRoute({ req, res }) {
         const user = await this.userService.updateUserAccount({
             userId: req.params.user_id,
-            email: req.body.email,
             name: req.body.name,
             contactNumber: req.body.contact_number,
             birthdate: req.body.birthdate,
             description: req.body.description,
-            typeId: req.body.type_id,
-            photo: req.files?.photo,
+            is_pregnant: req.body.is_pregnant,
+            trimester: req.body.trimester,
+            gender: req.body.gender,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_ACCOUNT);

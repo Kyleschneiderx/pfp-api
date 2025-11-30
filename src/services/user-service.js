@@ -561,6 +561,9 @@ export default class UserService {
      * @param {string=} data.contactNumber User account contact number
      * @param {string=} data.description User account description
      * @param {number=} data.typeId User account user type id
+     * @param {boolean=} data.is_pregnant User account is pregnant
+     * @param {number=} data.trimester User account trimester
+     * @param {string=} data.gender User account gender
      * @param {object=} data.photo User account photo
      * @returns {Promise<Users>} Users model instance
      * @throws {InternalServerError} If failed to process photo
@@ -590,6 +593,9 @@ export default class UserService {
                 ...(data.birthdate !== undefined && { birthdate: data.birthdate }),
                 ...(data.description && { description: data.description }),
                 ...(storeResponse?.path && { photo: storeResponse?.path }),
+                is_pregnant: data.is_pregnant,
+                trimester: data.trimester,
+                gender: data.gender,
             };
 
             const user = await this.getUser({ userId: data.userId, include: ['user_profile'] });

@@ -32,6 +32,14 @@ export default ({ userService, file }) => [
         .withMessage('Gender should be either male or female.'),
     body('is_pregnant')
         .trim()
+        .customSanitizer((value) => {
+            try {
+                value = JSON.parse(value);
+            } catch (e) {
+                /** empty */
+            }
+            return value;
+        })
         .if(body('is_pregnant').exists({ values: 'falsy' }))
         .isBoolean()
         .withMessage('Is pregnant should be a boolean.'),
@@ -41,7 +49,7 @@ export default ({ userService, file }) => [
         .isNumeric()
         .withMessage('Trimester should be a number.')
         .isInt({ gt: 0, lt: 4 })
-        .withMessage('Trimester should be 1 - 4.'),
+        .withMessage('Trimester should be 1 - 3.'),
     body('contact_number')
         .trim()
         .if(body('contact_number').exists({ values: 'falsy' }))

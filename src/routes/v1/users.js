@@ -11,6 +11,8 @@ export default ({ verifyPremiumUser, verifyUser, userController, routeResolver, 
 
     router.use(verifyUser);
 
+    router.put('/:user_id', resolver.validate(validations.updateUserValidation(container)).resolve('handleUpdateUserRoute'));
+
     router.put('/setup-password', resolver.validate(validations.setupPasswordValidation(container)).resolve('handleSetupPasswordRoute'));
 
     router.delete('/delete-account', resolver.resolve('handleRemoveUserViaAppRoute'));
