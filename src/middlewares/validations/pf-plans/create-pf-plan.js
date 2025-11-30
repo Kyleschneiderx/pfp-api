@@ -46,6 +46,12 @@ export default ({ exerciseService, selectionService, file, educationService, pfP
         })
         .isBoolean()
         .withMessage('PF plan custom state should be boolean.'),
+    body('trimester')
+        .if(body('trimester').exists({ values: 'falsy' }))
+        .isNumeric()
+        .withMessage('Trimester should be a number.')
+        .isInt({ gt: 0, lt: 4 })
+        .withMessage('Trimester should be 1 - 3.'),
     body('content').trim().exists({ value: 'falsy' }).isString().withMessage('Content should be string.'),
     commonValidation.statusIdValidation({ selectionService, allowedStatuses: [DRAFT_PF_PLAN_STATUS_ID, PUBLISHED_PF_PLAN_STATUS_ID] }),
     ...commonValidation.photoValidation({ field: 'photo', file: file, isRequired: true }),

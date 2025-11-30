@@ -60,6 +60,9 @@ export default (sequelize, DataTypes) => {
             description: {
                 type: DataTypes.TEXT,
             },
+            trimester: {
+                type: DataTypes.INTEGER,
+            },
             content: {
                 type: DataTypes.TEXT('long'),
             },
