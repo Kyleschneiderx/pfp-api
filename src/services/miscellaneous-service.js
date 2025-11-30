@@ -109,6 +109,7 @@ export default class MiscellaneousService {
         const dbTransaction = await this.database.transaction();
         try {
             const [
+                user,
                 surveyQuestionGroups,
                 surveyQuestions,
                 surveyQuestionAnswerScores,
@@ -116,6 +117,7 @@ export default class MiscellaneousService {
                 userSurveyQuestionAnswerScores,
                 userPfPlan,
             ] = await Promise.all([
+                this.database.models.Users.findOne({ where: { id: userId }, include: [{ assiciation: 'user_profile' }] }),
                 this.database.models.SurveyQuestionGroups.findAll({
                     include: { model: this.database.models.SurveyQuestionGroupIds, as: 'question_ids', separate: true },
                 }),
@@ -223,29 +225,34 @@ export default class MiscellaneousService {
             const highestScore = Math.max(...Object.keys(userAnswerByGroupScores).map((groupId) => userAnswerByGroupScores[groupId].avg_score));
 
             if (!userPfPlan) {
-                const recommendPfPlan = await this.database.models.PfPlans.scope([
-                    {
-                        method: [
-                            'withCategories',
-                            {
-                                where: {
-                                    id:
-                                        highestScore === 0
-                                            ? surveyQuestionGroups.filter((group) => group.question_ids.length === 0).map((group) => group.id)
-                                            : Object.keys(userAnswerByGroupScores).filter(
-                                                  (groupId) => userAnswerByGroupScores[groupId].avg_score === highestScore,
-                                              ),
-                                },
-                                required: true,
-                            },
-                        ],
-                    },
-                    { method: ['defaultOrder', this.database.literal(`RAND()`)] },
-                ]).findOne({
-                    nest: true,
-                    subQuery: false,
-                    where: { status_id: PUBLISHED_PF_PLAN_STATUS_ID, is_custom: true, user_id: null },
-                });
+                const recommendPfPlan = user.user_profile.is_pregnant
+                    ? await this.database.models.PfPlans.findOne({
+                          where: { status_id: PUBLISHED_PF_PLAN_STATUS_ID, is_custom: true, user_id: null, trimester: user.user_profile.trimester },
+                          order: this.database.literal(`RAND()`),
+                      })
+                    : await this.database.models.PfPlans.scope([
+                          {
+                              method: [
+                                  'withCategories',
+                                  {
+                                      where: {
+                                          id:
+                                              highestScore === 0
+                                                  ? surveyQuestionGroups.filter((group) => group.question_ids.length === 0).map((group) => group.id)
+                                                  : Object.keys(userAnswerByGroupScores).filter(
+                                                        (groupId) => userAnswerByGroupScores[groupId].avg_score === highestScore,
+                                                    ),
+                                      },
+                                      required: true,
+                                  },
+                              ],
+                          },
+                          { method: ['defaultOrder', this.database.literal(`RAND()`)] },
+                      ]).findOne({
+                          nest: true,
+                          subQuery: false,
+                          where: { status_id: PUBLISHED_PF_PLAN_STATUS_ID, is_custom: true, user_id: null },
+                      });
 
                 const dateToday = new dateFnsUtc.UTCDate();
 
