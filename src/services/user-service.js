@@ -53,7 +53,18 @@ export default class UserService {
             {
                 model: this.database.models.UserProfiles,
                 as: 'user_profile',
-                attributes: ['name', 'birthdate', 'contact_number', 'description', 'photo', 'is_pregnant', 'trimester', 'gender'],
+                attributes: [
+                    'name',
+                    'birthdate',
+                    'contact_number',
+                    'description',
+                    'photo',
+                    'is_pregnant',
+                    'trimester',
+                    'gender',
+                    'given_birth_last_six_months',
+                    'months_postpartum',
+                ],
                 where: {},
             },
             {
@@ -596,6 +607,8 @@ export default class UserService {
                 is_pregnant: data.is_pregnant,
                 trimester: data.trimester,
                 gender: data.gender,
+                given_birth_last_six_months: data.given_birth_last_six_months,
+                months_postpartum: data.months_postpartum,
             };
 
             const user = await this.getUser({ userId: data.userId, include: ['user_profile'] });

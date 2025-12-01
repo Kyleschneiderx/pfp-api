@@ -123,6 +123,8 @@ export default class UserController {
             description: req.body.description,
             is_pregnant: req.body.is_pregnant,
             trimester: req.body.trimester,
+            given_birth_last_six_months: req.body.given_birth_last_six_months,
+            months_postpartum: req.body.months_postpartum,
             gender: req.body.gender,
         });
 

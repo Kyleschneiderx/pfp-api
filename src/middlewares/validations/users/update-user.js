@@ -67,6 +67,26 @@ export default ({ userService, file, selectionService }) => [
         .withMessage('Trimester should be a number.')
         .isInt({ gt: 0, lt: 4 })
         .withMessage('Trimester should be 1 - 3.'),
+    body('given_birth_last_six_months')
+        .trim()
+        .customSanitizer((value) => {
+            try {
+                value = JSON.parse(value);
+            } catch (e) {
+                /** empty */
+            }
+            return value;
+        })
+        .if(body('given_birth_last_six_months').exists({ values: 'falsy' }))
+        .isBoolean()
+        .withMessage('Given birth last six months should be a boolean.'),
+    body('months_postpartum')
+        .trim()
+        .if(body('months_postpartum').exists({ values: 'falsy' }))
+        .isNumeric()
+        .withMessage('Months postpartum should be a number.')
+        .isInt({ min: 0 })
+        .withMessage('Months postpartum should be a non-negative integer.'),
     body('description').trim().optional().isString().withMessage('Description should be string.'),
     commonValidation.userTypeIdValidation({ selectionService: selectionService, isOptional: true }),
     ...commonValidation.photoValidation({ field: 'photo', file: file }),
