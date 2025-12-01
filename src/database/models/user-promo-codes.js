@@ -36,6 +36,13 @@ export default (sequelize, DataTypes) => {
                     key: 'id',
                 },
             },
+            payment_id: {
+                type: DataTypes.INTEGER,
+                references: {
+                    model: 'user_subscriptions',
+                    key: 'id',
+                },
+            },
             expires_at: {
                 type: DataTypes.DATE,
             },

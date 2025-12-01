@@ -9,3 +9,4 @@ codereview.bat
 diagrams
 sonar-scanner
 sonar-project.properties
+temporary-files/

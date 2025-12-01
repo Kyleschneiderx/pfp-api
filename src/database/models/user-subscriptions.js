@@ -48,6 +48,12 @@ export default (sequelize, DataTypes) => {
             trial_started_at: {
                 type: DataTypes.DATE,
             },
+            shipping_address: {
+                type: DataTypes.JSON,
+            },
+            billing_address: {
+                type: DataTypes.JSON,
+            },
             created_at: {
                 type: DataTypes.DATE,
             },

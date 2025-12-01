@@ -1,11 +1,13 @@
 import { CONTACT_SUPPORT_EMAIL, CONTACT_SUPPORT_NAME, SYSTEM_AUDITS } from '../constants/index.js';
+import * as exceptions from '../exceptions/index.js';
 
 export default class MiscellaneousController {
-    constructor({ miscellaneousService, loggerService, emailService, userService }) {
+    constructor({ miscellaneousService, loggerService, emailService, userService, stripe }) {
         this.miscellaneousService = miscellaneousService;
         this.loggerService = loggerService;
         this.emailService = emailService;
         this.userService = userService;
+        this.stripe = stripe;
     }
 
     async handleGetPrivacyPolicyRoute({ req, res }) {
@@ -104,6 +106,29 @@ export default class MiscellaneousController {
 
     async handleRevenuecatWebhookRoute({ req, res }) {
         await this.miscellaneousService.processRevenuecatWebhook(req.body);
+
+        return res.json({ msg: 'Successfully processed webhook.' });
+    }
+
+    async handleStripeWebhookRoute({ req, res }) {
+        const signature = req.headers['stripe-signature'];
+
+        if (!signature) {
+            throw new exceptions.Unauthorized('Missing Stripe signature header.');
+        }
+
+        if (!process.env.STRIPE_WEBHOOK_SECRET) {
+            throw new exceptions.InternalServerError('Stripe webhook secret is not configured.');
+        }
+
+        let event;
+        try {
+            event = this.stripe.webhooks.constructEvent(req.body, signature, process.env.STRIPE_WEBHOOK_SECRET);
+        } catch (error) {
+            throw new exceptions.Unauthorized(`Webhook signature verification failed: ${error.message}`);
+        }
+
+        await this.miscellaneousService.processStripeWebhook(event);
 
         return res.json({ msg: 'Successfully processed webhook.' });
     }

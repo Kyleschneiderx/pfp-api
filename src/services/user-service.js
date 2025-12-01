@@ -52,7 +52,18 @@ export default class UserService {
             {
                 model: this.database.models.UserProfiles,
                 as: 'user_profile',
-                attributes: ['name', 'birthdate', 'contact_number', 'description', 'photo', 'is_pregnant', 'trimester', 'gender'],
+                attributes: [
+                    'name',
+                    'birthdate',
+                    'contact_number',
+                    'description',
+                    'photo',
+                    'is_pregnant',
+                    'trimester',
+                    'gender',
+                    'given_birth_last_six_months',
+                    'months_postpartum',
+                ],
                 where: {},
             },
             {
@@ -558,6 +569,36 @@ export default class UserService {
     }
 
     /**
+     * Check if email is an invited email (exists but no password and not Google/Apple account)
+     * @param {string} email User account email address
+     * @returns {Promise<boolean>} True if email exists and is an invited email
+     * @throws {InternalServerError} If failed to check email status
+     */
+    async isInvitedEmail(email) {
+        try {
+            const user = await this.database.models.Users.findOne({
+                where: { email: email },
+                attributes: ['id', 'password', 'google_id', 'apple_id'],
+            });
+
+            if (!user) {
+                return false;
+            }
+
+            // Check if user has no password and is not a Google/Apple account
+            const hasNoPassword = !user.password || (typeof user.password === 'string' && user.password.trim() === '');
+            const isNotGoogleAccount = !user.google_id;
+            const isNotAppleAccount = !user.apple_id;
+
+            return hasNoPassword && isNotGoogleAccount && isNotAppleAccount;
+        } catch (error) {
+            this.logger.error('Failed to check invited email status', error);
+
+            throw new exceptions.InternalServerError('Failed to check invited email status', error);
+        }
+    }
+
+    /**
      * Check if email already exist using user id
      * @param {string} email User account email address
      * @param {number} userId User account user id
@@ -637,6 +678,9 @@ export default class UserService {
      * @param {string=} data.contactNumber User account contact number
      * @param {string=} data.description User account description
      * @param {number=} data.typeId User account user type id
+     * @param {boolean=} data.is_pregnant User account is pregnant
+     * @param {number=} data.trimester User account trimester
+     * @param {string=} data.gender User account gender
      * @param {object=} data.photo User account photo
      * @returns {Promise<Users>} Users model instance
      * @throws {InternalServerError} If failed to process photo
@@ -666,6 +710,11 @@ export default class UserService {
                 ...(data.birthdate !== undefined && { birthdate: data.birthdate }),
                 ...(data.description && { description: data.description }),
                 ...(storeResponse?.path && { photo: storeResponse?.path }),
+                is_pregnant: data.is_pregnant,
+                trimester: data.trimester,
+                gender: data.gender,
+                given_birth_last_six_months: data.given_birth_last_six_months,
+                months_postpartum: data.months_postpartum,
             };
 
             const user = await this.getUser({ userId: data.userId, include: ['user_profile'] });

@@ -16,6 +16,7 @@ export default class PfPlanResource extends BaseResource {
             content: this.resource.content,
             user_id: this.resource.user_id,
             is_custom: this.resource.is_custom,
+            trimester: this.resource.trimester,
             is_premium: this.resource.is_premium,
             is_selected: this.when(this.resource.user_pf_plan?.length, !!this.resource.user_pf_plan, false),
             photo: this.resource.photo,

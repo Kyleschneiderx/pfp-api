@@ -76,6 +76,11 @@ export default class UserController {
             description: req.body.description,
             typeId: req.body.type_id,
             photo: req.files?.photo,
+            is_pregnant: req.body.is_pregnant,
+            trimester: req.body.trimester,
+            given_birth_last_six_months: req.body.given_birth_last_six_months,
+            months_postpartum: req.body.months_postpartum,
+            gender: req.body.gender,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_ACCOUNT);

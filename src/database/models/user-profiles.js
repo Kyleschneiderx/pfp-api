@@ -89,6 +89,13 @@ export default (sequelize, DataTypes) => {
             trimester: {
                 type: DataTypes.INTEGER,
             },
+            given_birth_last_six_months: {
+                type: DataTypes.BOOLEAN,
+                defaultValue: false,
+            },
+            months_postpartum: {
+                type: DataTypes.INTEGER,
+            },
             gender: {
                 type: DataTypes.STRING,
             },
