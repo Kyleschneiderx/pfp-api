@@ -199,6 +199,7 @@ export default async () => {
             facebookPixel: serviceContainer.facebookPixel,
             helper: serviceContainer.helper,
             chatAiService: serviceContainer.chatAiService,
+            stripe: serviceContainer.stripe,
         }),
         statsService: new services.StatsService({
             logger: serviceContainer.logger,
@@ -426,6 +427,7 @@ export default async () => {
             loggerService: serviceContainer.loggerService,
             emailService: serviceContainer.emailService,
             userService: serviceContainer.userService,
+            stripe: serviceContainer.stripe,
         }),
         notificationController: new controllers.NotificationController({
             logger: serviceContainer.logger,

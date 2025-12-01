@@ -42,6 +42,8 @@ export default ({ serviceContainer }) => {
         }),
     );
 
+    app.use('/webhook/stripe', express.raw({ type: 'application/json' }));
+
     app.use(
         express.json({
             limit: '100mb',

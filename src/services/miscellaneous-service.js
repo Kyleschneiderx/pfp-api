@@ -20,13 +20,14 @@ import { WEBHOOK_EVENTS as REVENUECAT_WEBHOOK_EVENTS, CANCELLATION_REASON as REV
 import * as exceptions from '../exceptions/index.js';
 
 export default class MiscellaneousService {
-    constructor({ logger, database, inAppPurchase, revenuecat, facebookPixel, helper }) {
+    constructor({ logger, database, inAppPurchase, revenuecat, facebookPixel, helper, stripe }) {
         this.database = database;
         this.logger = logger;
         this.inAppPurchase = inAppPurchase;
         this.revenuecat = revenuecat;
         this.facebookPixel = facebookPixel;
         this.helper = helper;
+        this.stripe = stripe;
     }
 
     /**
@@ -956,6 +957,107 @@ export default class MiscellaneousService {
             this.logger.error('Failed to process RevenueCat webhook.', error);
 
             throw new exceptions.InternalServerError('Failed to process RevenueCat webhook.', error);
+        }
+    }
+
+    /**
+     * Process Stripe webhooks
+     *
+     * @param {object} event Stripe webhook event
+     * @returns {Promise<void>}
+     * @throws {InternalServerError} Failed to process Stripe webhook.
+     */
+    async processStripeWebhook(event) {
+        const t = await this.database.transaction();
+        try {
+            await this.database.models.StripeWebhooks.create(
+                {
+                    event_type: event?.type || null,
+                    data: JSON.stringify(event),
+                },
+                { transaction: t },
+            );
+
+            const allowedEvents = ['charge.succeeded'];
+
+            if (!allowedEvents.includes(event.type)) {
+                return;
+            }
+
+            const {
+                data: { object },
+            } = event;
+
+            const charge = object;
+
+            const user = await this.database.models.Users.findOne({
+                where: { stripe_id: object.customer },
+            });
+
+            if (!user) {
+                throw new exceptions.InternalServerError('User not found for Stripe customer');
+            }
+
+            const paymentIntent = await this.stripe.paymentIntents.retrieve(charge.payment_intent);
+
+            const product = await this.stripe.products.retrieve(paymentIntent.metadata?.product_id);
+            if (!product) {
+                throw new exceptions.InternalServerError('Product not found for Stripe product');
+            }
+
+            const subscriptionData = {
+                user_id: user.id,
+                reference: charge.payment_intent || charge.id,
+                original_reference: charge.payment_intent || charge.id,
+                price: charge.amount ? charge.amount / 100 : null,
+                currency: charge.currency,
+                package_id: paymentIntent.metadata?.product_id,
+                status: ACTIVE_PURCHASE_STATUS,
+                expires_at: null,
+                cancel_at: null,
+                trial_started_at: null,
+                platform: 'stripe',
+                shipping_address: charge.shipping?.address,
+                billing_address: charge.billing_details?.address,
+                response: JSON.stringify(charge),
+            };
+
+            let userSubscription = await this.database.models.UserSubscriptions.findOne({
+                where: {
+                    user_id: user.id,
+                    reference: subscriptionData.reference,
+                },
+            });
+
+            [userSubscription] = await this.database.models.UserSubscriptions.upsert(
+                { id: userSubscription?.id, ...subscriptionData },
+                {
+                    transaction: t,
+                },
+            );
+
+            await this.database.models.UserPromoCodes.bulkCreate(
+                Array.from({ length: Number(product.metadata?.generate_voucher) }, () => ({
+                    user_id: user.id,
+                    payment_id: userSubscription.id,
+                    percent_off: Number(product.metadata?.voucher_percent_off),
+                    claim_batch: 1,
+                })),
+                {
+                    transaction: t,
+                },
+            );
+
+            user.type_id = PREMIUM_USER_TYPE_ID;
+            await user.save({ transaction: t });
+
+            await t.commit();
+        } catch (error) {
+            await t.rollback();
+
+            this.logger.error('Failed to process Stripe webhook.', error);
+
+            throw new exceptions.InternalServerError('Failed to process Stripe webhook.', error);
         }
     }
 

@@ -209,6 +209,11 @@ export default class PaymentService {
 
             const allowedCountries = ['US'];
 
+            const metadata = {
+                user_id: String(user.id),
+                product_id: product.id,
+            };
+
             const session = await this.stripe.checkout.sessions.create({
                 mode: 'payment',
                 customer: user.stripe_id,
@@ -219,6 +224,8 @@ export default class PaymentService {
                 },
                 payment_intent_data: {
                     setup_future_usage: 'off_session',
+                    metadata: metadata,
+                    description: `Pelvic Floor Pro Package Payment - ${product.name}`,
                 },
                 line_items: [
                     {
@@ -229,12 +236,9 @@ export default class PaymentService {
                 customer_update: {
                     shipping: 'auto',
                 },
-                success_url: data.success_id ?? `${process.env.WEB_URL ?? process.env.APP_URL}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-                cancel_url: data.cancel_url ?? `${process.env.WEB_URL ?? process.env.APP_URL}/checkout/cancel`,
-                metadata: {
-                    user_id: String(user.id),
-                    product_id: product.id,
-                },
+                success_url: data.success_id ?? `${process.env.WEB_URL}/stripe/success?session_id={CHECKOUT_SESSION_ID}`,
+                cancel_url: data.cancel_url ?? `${process.env.WEB_URL}/stripe/cancel`,
+                metadata: metadata,
             });
 
             return {
