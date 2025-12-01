@@ -393,6 +393,7 @@ export default async () => {
             logger: serviceContainer.logger,
             verificationService: serviceContainer.verificationService,
             userService: serviceContainer.userService,
+            authService: serviceContainer.authService,
         }),
         forgotPasswordController: new controllers.ForgotPasswordController({
             logger: serviceContainer.logger,

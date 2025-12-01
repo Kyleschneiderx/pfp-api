@@ -1,7 +1,8 @@
 export default class VerificationController {
-    constructor({ verificationService, userService }) {
+    constructor({ verificationService, userService, authService }) {
         this.verificationService = verificationService;
         this.userService = userService;
+        this.authService = authService;
     }
 
     async handleSendOtpRoute({ req, res }) {
@@ -21,8 +22,26 @@ export default class VerificationController {
         return res.status(204).json();
     }
 
-    async handleVerifyEmailExist({ res }) {
-        return res.status(204).send();
+    async handleVerifyEmailExist({ req, res }) {
+        const { email } = req.params;
+        const isInvitedEmail = await this.userService.isInvitedEmail(email);
+
+        const response = {
+            invited_email: isInvitedEmail,
+            token: null,
+        };
+
+        if (isInvitedEmail) {
+            const user = await this.userService.getUser({ email, withProfile: true });
+
+            if (user) {
+                const token = this.authService.generateSession(user);
+
+                response.token = token;
+            }
+        }
+
+        return res.status(200).json(response);
     }
 
     async handleVerifySsoExist({ res }) {

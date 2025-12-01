@@ -493,6 +493,36 @@ export default class UserService {
     }
 
     /**
+     * Check if email is an invited email (exists but no password and not Google/Apple account)
+     * @param {string} email User account email address
+     * @returns {Promise<boolean>} True if email exists and is an invited email
+     * @throws {InternalServerError} If failed to check email status
+     */
+    async isInvitedEmail(email) {
+        try {
+            const user = await this.database.models.Users.findOne({
+                where: { email: email },
+                attributes: ['id', 'password', 'google_id', 'apple_id'],
+            });
+
+            if (!user) {
+                return false;
+            }
+
+            // Check if user has no password and is not a Google/Apple account
+            const hasNoPassword = !user.password || (typeof user.password === 'string' && user.password.trim() === '');
+            const isNotGoogleAccount = !user.google_id;
+            const isNotAppleAccount = !user.apple_id;
+
+            return hasNoPassword && isNotGoogleAccount && isNotAppleAccount;
+        } catch (error) {
+            this.logger.error('Failed to check invited email status', error);
+
+            throw new exceptions.InternalServerError('Failed to check invited email status', error);
+        }
+    }
+
+    /**
      * Check if email already exist using user id
      * @param {string} email User account email address
      * @param {number} userId User account user id
