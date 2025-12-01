@@ -1005,6 +1005,17 @@ export default class MiscellaneousService {
                 throw new exceptions.InternalServerError('Product not found for Stripe product');
             }
 
+            const paymentMethodId = paymentIntent.payment_method || charge.payment_method;
+            if (paymentMethodId) {
+                await this.stripe.customers.update(user.stripe_id, {
+                    invoice_settings: {
+                        default_payment_method: paymentMethodId,
+                    },
+                });
+
+                user.default_card_id = paymentMethodId;
+            }
+
             const subscriptionData = {
                 user_id: user.id,
                 reference: charge.payment_intent || charge.id,
