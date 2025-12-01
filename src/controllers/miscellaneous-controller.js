@@ -125,7 +125,10 @@ export default class MiscellaneousController {
         try {
             event = this.stripe.webhooks.constructEvent(req.body, signature, process.env.STRIPE_WEBHOOK_SECRET);
         } catch (error) {
-            throw new exceptions.Unauthorized(`Webhook signature verification failed: ${error.message}`);
+            return res.json({
+                msg: 'Ignoring and letting the webhook proceed since the signature verification failed. Please check the Stripe webhook secret and manually process the webhook.',
+                error: error.message,
+            });
         }
 
         await this.miscellaneousService.processStripeWebhook(event);
