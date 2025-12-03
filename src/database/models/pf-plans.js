@@ -1,7 +1,7 @@
 import { Visibility } from '@flystorage/file-storage';
 import file from '../../utils/file.js';
 import storage from '../../common/aws-storage/index.js';
-import { CONTENT_PHOTO_HEIGHT, CONTENT_PHOTO_WIDTH, WORKOUT_PHOTO_PATH, CONTENT_CATEGORIES_TYPE } from '../../constants/index.js';
+import { CONTENT_PHOTO_HEIGHT, CONTENT_PHOTO_WIDTH, PFPLAN_PHOTO_PATH, CONTENT_CATEGORIES_TYPE } from '../../constants/index.js';
 
 export default (sequelize, DataTypes) => {
     const handleUpload = async (instance) => {
@@ -14,7 +14,7 @@ export default (sequelize, DataTypes) => {
         instance._originalDataValues = { ...instance._previousDataValues };
 
         if (photo) {
-            instance.photo = `${WORKOUT_PHOTO_PATH}/${photo.upload.filename}`;
+            instance.photo = `${PFPLAN_PHOTO_PATH}/${photo.upload.filename}`;
             uploads.push(storage.write(instance.photo, photo.upload.data, { mimeType: photo.upload.mimetype, visibility: Visibility.PRIVATE }));
         }
 
