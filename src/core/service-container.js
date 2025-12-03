@@ -358,6 +358,15 @@ export default async () => {
             loggerService: serviceContainer.loggerService,
             promoCodeService: serviceContainer.promoCodeService,
         }),
+        miscellaneousControllerAdmin: new controllers.admin.MiscellaneousController({
+            logger: serviceContainer.logger,
+            miscellaneousService: serviceContainer.miscellaneousService,
+            paymentService: serviceContainer.paymentService,
+            loggerService: serviceContainer.loggerService,
+            emailService: serviceContainer.emailService,
+            userService: serviceContainer.userService,
+            stripe: serviceContainer.stripe,
+        }),
     });
 
     Object.assign(serviceContainer, {
