@@ -19,6 +19,7 @@ import chatProviders from './chat-providers.js';
 import forgotPassword from './forgot-password.js';
 import verifications from './verifications.js';
 import promoCodes from './promo-codes.js';
+import miscellaneous from './miscellaneous.js';
 
 export default (container) => {
     const router = express.Router();
@@ -75,6 +76,8 @@ export default (container) => {
     router.use('/verifications', verifications(container));
 
     router.use('/promo-codes', promoCodes(container));
+
+    router.use('/misc', miscellaneous(container));
 
     return router;
 };
