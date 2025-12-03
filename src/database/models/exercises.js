@@ -33,11 +33,11 @@ export default (sequelize, DataTypes) => {
 
         const originalValues = instance._originalDataValues;
 
-        if (instance.changed('photo') && originalValues.photo) {
+        if (instance.changed('photo') && instance.photo && originalValues.photo) {
             toRemove.push(storage.deleteFile(originalValues.photo));
         }
 
-        if (instance.changed('video') && originalValues.video) {
+        if (instance.changed('video') && instance.video && originalValues.video) {
             toRemove.push(storage.deleteFile(originalValues.video));
         }
 
