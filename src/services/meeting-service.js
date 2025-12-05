@@ -161,17 +161,21 @@ export default class MeetingService {
      */
     async createMeeting(data) {
         try {
-            const [schedule, user, visitDiscount] = await Promise.all([
+            const [schedule, user] = await Promise.all([
                 this.database.models.Schedules.findOne({
                     attributes: { exclude: ['deleted_at'] },
                     where: { id: data.scheduleId },
                 }),
                 this.database.models.Users.scope(['withProfile']).findOne({ where: { id: data.userId } }),
-                this.database.models.UserPromoCodes.findOne({
+            ]);
+
+            let visitDiscount = null;
+            if (data.voucher_id) {
+                visitDiscount = this.database.models.UserPromoCodes.findOne({
                     where: { user_id: data.userId, id: data.voucher_id, claimed_at: null },
                     order: [['id', 'ASC']],
-                }),
-            ]);
+                });
+            }
 
             if (!user.stripe_id) {
                 const customer = await this.stripe.customers.create({
