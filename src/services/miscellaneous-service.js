@@ -998,6 +998,14 @@ export default class MiscellaneousService {
                 throw new exceptions.InternalServerError('User not found for Stripe customer');
             }
 
+            let userSubscription = await this.database.models.UserSubscriptions.findOne({
+                where: {
+                    user_id: user.id,
+                    status: ACTIVE_PURCHASE_STATUS,
+                },
+                order: [['id', 'DESC']],
+            });
+
             const paymentIntent = await this.stripe.paymentIntents.retrieve(charge.payment_intent);
 
             const product = await this.stripe.products.retrieve(paymentIntent.metadata?.product_id);
@@ -1016,6 +1024,25 @@ export default class MiscellaneousService {
                 user.default_card_id = paymentMethodId;
             }
 
+            if (userSubscription) {
+                await this.database.models.UserPromoCodes.bulkCreate(
+                    Array.from({ length: Number(product.metadata?.generate_voucher) }, () => ({
+                        user_id: user.id,
+                        payment_id: null,
+                        stripe_payment_intent_id: charge.payment_intent,
+                        percent_off: Number(product.metadata?.voucher_percent_off),
+                        claim_batch: 1,
+                    })),
+                    {
+                        transaction: t,
+                    },
+                );
+
+                await t.commit();
+
+                return;
+            }
+
             const subscriptionData = {
                 user_id: user.id,
                 reference: charge.payment_intent || charge.id,
@@ -1028,17 +1055,10 @@ export default class MiscellaneousService {
                 cancel_at: null,
                 trial_started_at: null,
                 platform: 'stripe',
-                shipping_address: charge.shipping?.address,
-                billing_address: charge.billing_details?.address,
+                shipping_address: charge?.shipping?.address,
+                billing_address: charge?.billing_details?.address,
                 response: JSON.stringify(charge),
             };
-
-            let userSubscription = await this.database.models.UserSubscriptions.findOne({
-                where: {
-                    user_id: user.id,
-                    reference: subscriptionData.reference,
-                },
-            });
 
             [userSubscription] = await this.database.models.UserSubscriptions.upsert(
                 { id: userSubscription?.id, ...subscriptionData },
@@ -1051,6 +1071,7 @@ export default class MiscellaneousService {
                 Array.from({ length: Number(product.metadata?.generate_voucher) }, () => ({
                     user_id: user.id,
                     payment_id: userSubscription.id,
+                    stripe_payment_intent_id: charge.payment_intent,
                     percent_off: Number(product.metadata?.voucher_percent_off),
                     claim_batch: 1,
                 })),

@@ -43,6 +43,9 @@ export default (sequelize, DataTypes) => {
                     key: 'id',
                 },
             },
+            stripe_payment_intent_id: {
+                type: DataTypes.STRING,
+            },
             expires_at: {
                 type: DataTypes.DATE,
             },
