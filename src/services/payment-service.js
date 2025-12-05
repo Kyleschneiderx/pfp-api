@@ -203,6 +203,8 @@ export default class PaymentService {
 
             const product = await this.stripe.products.retrieve(data.product_id);
 
+            const { metadata: productMetadata } = product;
+
             if (!product) {
                 throw new exceptions.UnprocessableEntity('Selected product does not exist.');
             }
@@ -219,9 +221,11 @@ export default class PaymentService {
                 customer: user.stripe_id,
                 payment_method_types: ['card'],
                 billing_address_collection: 'required',
-                shipping_address_collection: {
-                    allowed_countries: allowedCountries,
-                },
+                ...(Number(productMetadata?.required_shipping_address ?? 0) && {
+                    shipping_address_collection: {
+                        allowed_countries: allowedCountries,
+                    },
+                }),
                 payment_intent_data: {
                     setup_future_usage: 'off_session',
                     metadata: metadata,
