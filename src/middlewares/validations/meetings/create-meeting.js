@@ -25,12 +25,14 @@ export default ({ scheduleService, paymentService, database }) => [
         .withMessage('Voucher id is required')
         .custom(async (value) => {
             try {
-                await database.models.UserPromoCodes.count({ where: { id: value, claimed_at: null } });
+                if (!(await database.models.UserPromoCodes.count({ where: { id: value, claimed_at: null } }))) {
+                    throw new Error('Voucher id does not exist');
+                }
+
+                return true;
             } catch (error) {
                 throw new Error('Voucher id does not exist');
             }
-
-            return true;
         }),
     body('starts_at')
         .exists({ values: 'falsy' })
