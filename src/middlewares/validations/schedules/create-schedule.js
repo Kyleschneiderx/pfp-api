@@ -60,5 +60,9 @@ export default () => {
 
                 return true;
             }),
+        body('is_active')
+            .optional()
+            .isBoolean()
+            .withMessage('Is active should be boolean.'),
     ];
 };

@@ -270,6 +270,7 @@ export default async () => {
             logger: serviceContainer.logger,
             accountService: serviceContainer.accountService,
             loggerService: serviceContainer.loggerService,
+            scheduleService: serviceContainer.scheduleService,
         }),
         practiceControllerAdmin: new controllers.admin.PracticeController({
             logger: serviceContainer.logger,
@@ -366,6 +367,12 @@ export default async () => {
             emailService: serviceContainer.emailService,
             userService: serviceContainer.userService,
             stripe: serviceContainer.stripe,
+        }),
+        scheduleControllerAdmin: new controllers.admin.ScheduleController({
+            logger: serviceContainer.logger,
+            scheduleService: serviceContainer.scheduleService,
+            loggerService: serviceContainer.loggerService,
+            meetingService: serviceContainer.meetingService,
         }),
     });
 

@@ -17,3 +17,4 @@ export { default as UserController } from './user-controller.js';
 export { default as MeetingController } from './meeting-controller.js';
 export { default as PromoCodeController } from './promo-code-controller.js';
 export { default as MiscellaneousController } from './miscellaneous-controller.js';
+export { default as ScheduleController } from './schedule-controller.js';

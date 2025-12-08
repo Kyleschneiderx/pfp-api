@@ -2,10 +2,10 @@ import express from 'express';
 import * as validations from '../../middlewares/validations/schedules/index.js';
 import * as commonValidations from '../../middlewares/validations/common/index.js';
 
-export default ({ scheduleController, routeResolver, ...container }) => {
+export default ({ scheduleControllerAdmin, routeResolver, ...container }) => {
     const router = express.Router();
 
-    const resolver = routeResolver.create(scheduleController);
+    const resolver = routeResolver.create(scheduleControllerAdmin);
 
     router.get(
         '/:id',

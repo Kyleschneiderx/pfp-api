@@ -2,8 +2,9 @@ import { ADMIN_ACCOUNT_TYPE_ID, ROLES, SYSTEM_AUDITS } from '../../constants/ind
 import UserResource from '../../resources/user-resource.js';
 
 export default class AccountController {
-    constructor({ accountService, loggerService }) {
+    constructor({ accountService, loggerService, scheduleService }) {
         this.accountService = accountService;
+        this.scheduleService = scheduleService;
         this.loggerService = loggerService;
     }
 
@@ -134,5 +135,11 @@ export default class AccountController {
         });
 
         return res.json({ msg: 'Two-factor authentication successfully reset.' });
+    }
+
+    async handleGetAccountScheduleRoute({ res, user }) {
+        const schedule = await this.scheduleService.getScheduleByUserId(user.id);
+
+        return res.json(schedule);
     }
 }
