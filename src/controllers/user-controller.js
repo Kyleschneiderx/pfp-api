@@ -76,7 +76,10 @@ export default class UserController {
 
         await this.userService.updateUserLastLogin(user.id);
 
-        this.loggerService.logSystemAudit(user.id, SYSTEM_AUDITS.REGISTER);
+        this.loggerService.logSystemAudit(user.id, SYSTEM_AUDITS.REGISTER, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         this.emailService.sendWelcomeEmail({
             receiver: {
@@ -109,7 +112,10 @@ export default class UserController {
 
         this.chatService.createInitialProviderConversation({ userId: user.id });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_ACCOUNT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_ACCOUNT, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.status(201).json(user);
     }
@@ -128,15 +134,23 @@ export default class UserController {
             gender: req.body.gender,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_ACCOUNT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_ACCOUNT, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.json(user);
     }
 
     async handleRemoveUserRoute({ req, res }) {
+        const user = await this.userService.getUserDetails(req.params.user_id);
+
         await this.userService.removeUserAccount(req.params.user_id);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_ACCOUNT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_ACCOUNT, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.json({ msg: 'Successfully removed patient.' });
     }
@@ -173,9 +187,14 @@ export default class UserController {
     }
 
     async handleChangePasswordRoute({ req, res }) {
+        const user = await this.userService.getUserDetails(req.params.user_id);
+
         await this.userService.resetUserPassword(req.params.user_id, req.body.password);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CHANGE_PASSWORD);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CHANGE_PASSWORD, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.json({ msg: 'Password successfully changed.' });
     }
@@ -186,7 +205,10 @@ export default class UserController {
             photo: req.files?.photo,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_ACCOUNT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_ACCOUNT, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.json({ photo: user.user_profile.photo });
     }
@@ -265,11 +287,16 @@ export default class UserController {
     }
 
     async handleUpdateUserSurveyRoute({ req, res }) {
+        const user = await this.userService.getUserDetails(req.params.user_id);
+
         await this.miscellaneousService.updateUserSurveyAnswer(req.params.user_id, req.body.answers);
 
         this.chatAiService.initiateAiCoach(req.params.user_id);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.SUBMIT_SURVEY);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.SUBMIT_SURVEY, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.json({ msg: 'Survey successfully submitted' });
     }
@@ -289,9 +316,14 @@ export default class UserController {
             throw new exceptions.Forbidden('You cannot access this content.');
         }
 
+        const user = await this.userService.getUserDetails(req.params.user_id);
+
         await this.userService.removeUserSubscription(req.params.user_id);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_SUBSCRIPTION);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_SUBSCRIPTION, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.json({ msg: 'Subscription successfully removed' });
     }
@@ -309,7 +341,10 @@ export default class UserController {
             },
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.SEND_INVITE);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.SEND_INVITE, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.json({ msg: 'Invite email successfully sent.' });
     }
@@ -326,7 +361,10 @@ export default class UserController {
             await this.notificationService.addUserDeviceToken(req.auth.user_id, req.body.device_token);
         }
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.SETUP_PASSWORD);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.SETUP_PASSWORD, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         await this.userService.updateUserLastLogin(user.id);
 
@@ -350,9 +388,14 @@ export default class UserController {
     }
 
     async handleRemoveUserViaAppRoute({ req, res }) {
+        const user = await this.userService.getUserDetails(req.auth.user_id);
+
         await this.userService.removeUserAccountViaApp(req.auth.user_id);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_ACCOUNT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_ACCOUNT, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.json({ msg: 'Successfully removed account.' });
     }
@@ -397,7 +440,10 @@ export default class UserController {
             dailies: req.body.dailies,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PF_PLAN);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PF_PLAN, {
+            resource_id: pfPlan.id,
+            resource_type: pfPlan.constructor.getTableName(),
+        });
 
         return res.status(201).json(pfPlan);
     }
@@ -416,7 +462,10 @@ export default class UserController {
             dailies: req.body.dailies,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PF_PLAN);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PF_PLAN, {
+            resource_id: pfPlan.id,
+            resource_type: pfPlan.constructor.getTableName(),
+        });
 
         return res.json(pfPlan);
     }

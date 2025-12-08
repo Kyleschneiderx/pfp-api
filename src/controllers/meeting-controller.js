@@ -16,7 +16,10 @@ export default class MeetingController {
             startsAt: req.body.starts_at,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_MEETING);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_MEETING, {
+            resource_id: meeting.id,
+            resource_type: meeting.constructor.getTableName(),
+        });
 
         return res.status(201).json(meeting);
     }
@@ -45,9 +48,14 @@ export default class MeetingController {
     }
 
     async handleRemoveMeetingRoute({ req, res }) {
+        const meeting = await this.meetingService.getMeetingById(req.params.id);
+
         await this.meetingService.removeMeeting(req.params.id);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_MEETING);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_MEETING, {
+            resource_id: meeting.id,
+            resource_type: meeting.constructor.getTableName(),
+        });
 
         return res.json({ msg: 'Successfully removed meeting.' });
     }
@@ -59,15 +67,21 @@ export default class MeetingController {
             startsAt: req.body.starts_at,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_MEETING);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_MEETING, {
+            resource_id: meeting.id,
+            resource_type: meeting.constructor.getTableName(),
+        });
 
         return res.json(meeting);
     }
 
     async handleCancelMeetingRoute({ req, res }) {
-        await this.meetingService.cancelMeeting(req.params.id);
+        const meeting = await this.meetingService.cancelMeeting(req.params.id);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CANCEL_MEETING);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CANCEL_MEETING, {
+            resource_id: meeting.id,
+            resource_type: meeting.constructor.getTableName(),
+        });
 
         return res.json({ msg: 'Successfully canceled meeting.' });
     }
@@ -77,7 +91,10 @@ export default class MeetingController {
 
         await this.inviteService.createVisitDiscount(meeting.user_id);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.COMPLETE_MEETING);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.COMPLETE_MEETING, {
+            resource_id: meeting.id,
+            resource_type: meeting.constructor.getTableName(),
+        });
 
         return res.json(meeting);
     }
@@ -85,7 +102,10 @@ export default class MeetingController {
     async handleDraftMeetingRoute({ req, res }) {
         const meeting = await this.meetingService.draftMeeting({ id: req.params.id, soapNotes: req.body.soap_notes });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.DRAFT_MEETING);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.DRAFT_MEETING, {
+            resource_id: meeting.id,
+            resource_type: meeting.constructor.getTableName(),
+        });
 
         return res.json(meeting);
     }

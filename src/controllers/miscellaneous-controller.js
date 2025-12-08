@@ -27,7 +27,10 @@ export default class MiscellaneousController {
             userId: req.auth.user_id,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_SUBSCRIPTION_PAYMENT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_SUBSCRIPTION_PAYMENT, {
+            resource_id: payment.id,
+            resource_type: payment.constructor.getTableName(),
+        });
 
         return res.status(201).json(payment);
     }

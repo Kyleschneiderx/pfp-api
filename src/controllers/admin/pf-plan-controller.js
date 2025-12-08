@@ -14,7 +14,11 @@ export default class PfPlanController {
             ...req.files,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PF_PLAN);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PF_PLAN, {
+            resource_id: pfPlan.id,
+            resource_type: pfPlan.constructor.getTableName(),
+            name: pfPlan.name,
+        });
 
         return res.status(201).json(new PfPlanResource(pfPlan));
     }
@@ -64,7 +68,11 @@ export default class PfPlanController {
     async handleRemovePfPlanRoute({ req, res, pfPlan }) {
         await this.pfPlanService.remove(pfPlan);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_PF_PLAN);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_PF_PLAN, {
+            resource_id: pfPlan.id,
+            resource_type: pfPlan.constructor.getTableName(),
+            name: pfPlan.name,
+        });
 
         return res.json({ msg: 'Successfully removed PF plan.' });
     }
@@ -75,7 +83,11 @@ export default class PfPlanController {
             ...req.files,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PF_PLAN);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PF_PLAN, {
+            resource_id: pfPlan.id,
+            resource_type: pfPlan.constructor.getTableName(),
+            name: pfPlan.name,
+        });
 
         return res.json(new PfPlanResource(pfPlan));
     }
@@ -83,7 +95,11 @@ export default class PfPlanController {
     async handleDuplicatePfPlanRoute({ req, res, pfPlan }) {
         pfPlan = await this.pfPlanService.duplicate(pfPlan);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.DUPLICATE_PF_PLAN);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.DUPLICATE_PF_PLAN, {
+            resource_id: pfPlan.id,
+            resource_type: pfPlan.constructor.getTableName(),
+            name: pfPlan.name,
+        });
 
         return res.status(201).json(new PfPlanResource(pfPlan));
     }

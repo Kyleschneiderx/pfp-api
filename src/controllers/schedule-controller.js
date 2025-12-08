@@ -16,7 +16,10 @@ export default class ScheduleController {
             duration: req.body.duration,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_SCHEDULE);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_SCHEDULE, {
+            resource_id: schedule.id,
+            resource_type: schedule.constructor.getTableName(),
+        });
 
         return res.status(201).json(schedule);
     }
@@ -53,9 +56,14 @@ export default class ScheduleController {
     }
 
     async handleRemoveScheduleRoute({ req, res }) {
+        const schedule = await this.scheduleService.getScheduleById(req.params.id);
+
         await this.scheduleService.removeSchedule(req.params.id);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_SCHEDULE);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_SCHEDULE, {
+            resource_id: schedule.id,
+            resource_type: schedule.constructor.getTableName(),
+        });
 
         return res.json({ msg: 'Successfully removed schedule.' });
     }
@@ -69,7 +77,10 @@ export default class ScheduleController {
             duration: req.body.duration,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_SCHEDULE);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_SCHEDULE, {
+            resource_id: schedule.id,
+            resource_type: schedule.constructor.getTableName(),
+        });
 
         return res.json(schedule);
     }

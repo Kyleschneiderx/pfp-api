@@ -44,22 +44,34 @@ export default class EducationController {
         return res.json(new EducationResource(education));
     }
 
-    async handleAddFavoriteEducationRoute({ req, res }) {
-        const userWorkoutFavorite = await this.educationService.updateUserFavoriteEducations(
+    async handleAddFavoriteEducationRoute({ req, res, education }) {
+        const userEducationFavorite = await this.educationService.updateUserFavoriteEducations(
             req.auth.user_id,
-            req.params.id,
+            education.id,
             FAVORITE_EDUCATION_STATUS,
         );
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.ADD_FAVORITE_EDUCATION);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.ADD_FAVORITE_EDUCATION, {
+            resource_id: userEducationFavorite.id,
+            resource_type: userEducationFavorite.constructor.getTableName(),
+            title: education.title,
+        });
 
-        return res.json(userWorkoutFavorite);
+        return res.json(userEducationFavorite);
     }
 
-    async handleRemoveFavoriteEducationRoute({ req, res }) {
-        await this.educationService.updateUserFavoriteEducations(req.auth.user_id, req.params.id, UNFAVORITE_EDUCATION_STATUS);
+    async handleRemoveFavoriteEducationRoute({ req, res, education }) {
+        const userEducationFavorite = await this.educationService.updateUserFavoriteEducations(
+            req.auth.user_id,
+            education.id,
+            UNFAVORITE_EDUCATION_STATUS,
+        );
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_FAVORITE_EDUCATION);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_FAVORITE_EDUCATION, {
+            resource_id: userEducationFavorite.id,
+            resource_type: userEducationFavorite.constructor.getTableName(),
+            title: education.title,
+        });
 
         return res.json({ msg: 'Successfully removed education to favorites.' });
     }

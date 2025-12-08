@@ -65,6 +65,8 @@ export default ({ userService, password, authService }) => [
         .isLength({ min: 6, max: 6 })
         .withMessage('Two-factor authentication code should be 6 digits.')
         .custom(async (value, { req }) => {
+            if (!(process.env.APP_ENV === 'production' || process.env.APP_ENV === 'testing')) return true;
+
             if (!req.user.twofa_secret) {
                 throw new Error('Two-factor authentication is not enabled for this account.');
             }

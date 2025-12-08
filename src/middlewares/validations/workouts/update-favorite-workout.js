@@ -1,7 +1,7 @@
-import * as commonValidation from '../common/index.js';
+import { param } from 'express-validator';
 
 export default ({ workoutService, isFavorite = false, isUnfavorite = false }) =>
-    commonValidation.workoutIdValidation({ workoutService, field: 'id' }).custom(async (value, { req }) => {
+    param('workout').custom(async (value, { req }) => {
         const isFavoriteExist = await workoutService.isFavoriteWorkoutExistById(value, req.auth.user_id);
 
         if (isFavoriteExist && isFavorite) {

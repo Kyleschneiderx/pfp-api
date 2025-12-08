@@ -69,18 +69,26 @@ export default class PfPlanController {
         return res.json(new PfPlanResource(pfPlan));
     }
 
-    async handleAddFavoritePfPlanRoute({ req, res }) {
-        const userWorkoutFavorite = await this.pfPlanService.updateUserFavoritePfPlans(req.auth.user_id, req.params.id, FAVORITE_PF_PLAN_STATUS);
+    async handleAddFavoritePfPlanRoute({ req, res, pfPlan }) {
+        const userPfPlanFavorite = await this.pfPlanService.updateUserFavoritePfPlans(req.auth.user_id, pfPlan.id, FAVORITE_PF_PLAN_STATUS);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.ADD_FAVORITE_PF_PLAN);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.ADD_FAVORITE_PF_PLAN, {
+            resource_id: userPfPlanFavorite.id,
+            resource_type: userPfPlanFavorite.constructor.getTableName(),
+            name: pfPlan.name,
+        });
 
-        return res.json(userWorkoutFavorite);
+        return res.json(userPfPlanFavorite);
     }
 
-    async handleRemoveFavoritePfPlanRoute({ req, res }) {
-        await this.pfPlanService.updateUserFavoritePfPlans(req.auth.user_id, req.params.id, UNFAVORITE_PF_PLAN_STATUS);
+    async handleRemoveFavoritePfPlanRoute({ req, res, pfPlan }) {
+        const userPfPlanFavorite = await this.pfPlanService.updateUserFavoritePfPlans(req.auth.user_id, pfPlan.id, UNFAVORITE_PF_PLAN_STATUS);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_FAVORITE_PF_PLAN);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_FAVORITE_PF_PLAN, {
+            resource_id: userPfPlanFavorite.id,
+            resource_type: userPfPlanFavorite.constructor.getTableName(),
+            name: pfPlan.name,
+        });
 
         return res.json({ msg: 'Successfully removed PF plan to favorites.' });
     }
@@ -104,7 +112,11 @@ export default class PfPlanController {
     async handleSelectPfPlanRoute({ req, res, pfPlan }) {
         await this.pfPlanService.selectPfPlan(pfPlan.id, req.auth.user_id, { isStartOver: req.body.is_start_over ?? false });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.SELECT_PF_PLAN);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.SELECT_PF_PLAN, {
+            resource_id: pfPlan.id,
+            resource_type: pfPlan.constructor.getTableName(),
+            name: pfPlan.name,
+        });
 
         return res.json({ msg: 'Successfully selected PF plan.' });
     }
@@ -112,7 +124,11 @@ export default class PfPlanController {
     async handleDeselectPfPlanRoute({ req, res, pfPlan }) {
         await this.pfPlanService.deselectPfPlan(pfPlan.id, req.auth.user_id);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.DESELECT_PF_PLAN);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.DESELECT_PF_PLAN, {
+            resource_id: pfPlan.id,
+            resource_type: pfPlan.constructor.getTableName(),
+            name: pfPlan.name,
+        });
 
         return res.json({ msg: 'Successfully deselected PF plan.' });
     }
@@ -125,7 +141,11 @@ export default class PfPlanController {
             isSkip: req.body.is_skip,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PF_PLAN_PROGRESS);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PF_PLAN_PROGRESS, {
+            resource_id: pfPlanProgress.id,
+            resource_type: pfPlanProgress.constructor.getTableName(),
+            name: pfPlan.name,
+        });
 
         return res.json(pfPlanProgress);
     }

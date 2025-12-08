@@ -1,7 +1,7 @@
-import * as commonValidation from '../common/index.js';
+import { param } from 'express-validator';
 
 export default ({ educationService, isFavorite = false, isUnfavorite = false }) =>
-    commonValidation.educationIdValidation({ educationService, field: 'id' }).custom(async (value, { req }) => {
+    param('education').custom(async (value, { req }) => {
         const isFavoriteExist = await educationService.isFavoriteEducationExistById(value, req.auth.user_id);
 
         if (isFavoriteExist && isFavorite) {

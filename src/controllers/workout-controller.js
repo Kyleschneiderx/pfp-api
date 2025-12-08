@@ -37,18 +37,26 @@ export default class WorkoutController {
         return res.json(new WorkoutResource(workout));
     }
 
-    async handleAddFavoriteWorkoutRoute({ req, res }) {
-        const userWorkoutFavorite = await this.workoutService.updateUserFavoriteWorkouts(req.auth.user_id, req.params.id, FAVORITE_WORKOUT_STATUS);
+    async handleAddFavoriteWorkoutRoute({ req, res, workout }) {
+        const userWorkoutFavorite = await this.workoutService.updateUserFavoriteWorkouts(req.auth.user_id, workout.id, FAVORITE_WORKOUT_STATUS);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.ADD_FAVORITE_WORKOUT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.ADD_FAVORITE_WORKOUT, {
+            resource_id: userWorkoutFavorite.id,
+            resource_type: userWorkoutFavorite.constructor.getTableName(),
+            name: workout.name,
+        });
 
         return res.json(userWorkoutFavorite);
     }
 
-    async handleRemoveFavoriteWorkoutRoute({ req, res }) {
-        await this.workoutService.updateUserFavoriteWorkouts(req.auth.user_id, req.params.id, UNFAVORITE_WORKOUT_STATUS);
+    async handleRemoveFavoriteWorkoutRoute({ req, res, workout }) {
+        const userWorkoutFavorite = await this.workoutService.updateUserFavoriteWorkouts(req.auth.user_id, workout.id, UNFAVORITE_WORKOUT_STATUS);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_FAVORITE_WORKOUT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_FAVORITE_WORKOUT, {
+            resource_id: userWorkoutFavorite.id,
+            resource_type: userWorkoutFavorite.constructor.getTableName(),
+            name: workout.name,
+        });
 
         return res.json({ msg: 'Successfully removed workout to favorites.' });
     }

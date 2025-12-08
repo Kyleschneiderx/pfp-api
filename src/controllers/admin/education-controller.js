@@ -16,7 +16,11 @@ export default class EducationController {
             ...req.files,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_EDUCATION);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_EDUCATION, {
+            resource_id: education.id,
+            resource_type: education.constructor.getTableName(),
+            title: education.title,
+        });
 
         return res.status(201).json(new EducationResource(education));
     }
@@ -44,7 +48,11 @@ export default class EducationController {
 
         await this.educationService.remove(education);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_EDUCATION);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_EDUCATION, {
+            resource_id: education.id,
+            resource_type: education.constructor.getTableName(),
+            title: education.title,
+        });
 
         return res.json({ msg: 'Successfully removed education.' });
     }
@@ -55,7 +63,11 @@ export default class EducationController {
             ...req.files,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_EDUCATION);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_EDUCATION, {
+            resource_id: education.id,
+            resource_type: education.constructor.getTableName(),
+            title: education.title,
+        });
 
         return res.json(new EducationResource(education));
     }
