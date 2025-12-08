@@ -18,19 +18,21 @@ export default class AuthController {
 
         await user.reload({ include: [{ association: 'user_profile' }, { association: 'roles' }] });
 
-        if (!req.body.twofa_secret && !req.body.twofa_code) {
-            const twoFADetails = this.authService.setupTwoFactorAuthentication(user);
-            return res.json({
-                msg: 'Two-factor authentication is not enabled. Please set up two-factor authentication to login.',
-                has_twofa: !!user.twofa_secret,
-                ...(!user.twofa_secret && { twofa_secret: twoFADetails.twofa_secret, qr_code: twoFADetails.qr_code }),
-            });
-        }
+        if (process.env.APP_ENV === 'production' || process.env.APP_ENV === 'testing') {
+            if (!req.body.twofa_secret && !req.body.twofa_code) {
+                const twoFADetails = this.authService.setupTwoFactorAuthentication(user);
+                return res.json({
+                    msg: 'Two-factor authentication is not enabled. Please set up two-factor authentication to login.',
+                    has_twofa: !!user.twofa_secret,
+                    ...(!user.twofa_secret && { twofa_secret: twoFADetails.twofa_secret, qr_code: twoFADetails.qr_code }),
+                });
+            }
 
-        if (!user.twofa_secret && req.body.twofa_secret && req.body.twofa_code) {
-            const isVerified = await this.authService.verifySetupTwoFactorAuthentication(user, req.body.twofa_secret, req.body.twofa_code);
-            if (!isVerified) {
-                throw new exceptions.BadRequest('Invalid two-factor authentication code.');
+            if (!user.twofa_secret && req.body.twofa_secret && req.body.twofa_code) {
+                const isVerified = await this.authService.verifySetupTwoFactorAuthentication(user, req.body.twofa_secret, req.body.twofa_code);
+                if (!isVerified) {
+                    throw new exceptions.BadRequest('Invalid two-factor authentication code.');
+                }
             }
         }
 
