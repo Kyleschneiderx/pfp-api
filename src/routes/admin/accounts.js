@@ -17,6 +17,8 @@ export default ({ accountControllerAdmin, routeResolver, ...container }) => {
 
     router.put('/:user', resolver.validate(validations.updateAccountValidation(container)).resolve('handleUpdateAccountRoute'));
 
+    router.get('/:user/schedule', resolver.resolve('handleGetAccountScheduleRoute'));
+
     router.put('/:user/change-password', resolver.validate(validations.changePasswordValidation(container)).resolve('handleChangePasswordRoute'));
 
     router.delete('/:user/reset-2fa', resolver.resolve('handleResetTwoFactorAuthenticationRoute'));

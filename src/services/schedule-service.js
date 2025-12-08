@@ -1,3 +1,4 @@
+import { ROLES } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 
 export default class ScheduleService {
@@ -17,6 +18,7 @@ export default class ScheduleService {
      * @param {number} data.availabilities[].day Schedule available day
      * @param {string} data.availabilities[].starts_at Schedule available day start
      * @param {string} data.availabilities[].ends_at Schedule available day end
+     * @param {boolean} data.is_active Schedule active status
      * @param {number} data.duration Schedule duration
      * @returns {Promise<Schedules>} Schedules model instance
      * @throws {InternalServerError} If failed to create schedule
@@ -28,6 +30,7 @@ export default class ScheduleService {
                 timezone: data.timezone,
                 description: data.description,
                 availabilities: data.availabilities,
+                is_active: data.is_active,
             });
 
             return schedule;
@@ -64,8 +67,15 @@ export default class ScheduleService {
             attributes: {
                 exclude: ['deleted_at'],
             },
+            // include: [
+            //     {
+            //         association: 'user',
+            //         required: true,
+            //         include: [{ association: 'roles', required: true, where: { role_id: ROLES.PROVIDER }, attributes: [] }],
+            //     },
+            // ],
             order: [['id', 'DESC']],
-            where: {},
+            where: { is_active: true },
         };
 
         if (filter.sort !== undefined) {
@@ -187,6 +197,7 @@ export default class ScheduleService {
      * @param {number} data.availabilities[].day Schedule available day
      * @param {string} data.availabilities[].starts_at Schedule available day start
      * @param {string} data.availabilities[].ends_at Schedule available day end
+     * @param {boolean} data.is_active Schedule active status
      * @param {number} data.duration Schedule duration
      * @returns {Promise<Schedules>} Schedules model instance
      * @throws {InternalServerError} If failed to create schedule
@@ -200,6 +211,8 @@ export default class ScheduleService {
             schedule.description = data.description;
 
             schedule.availabilities = data.availabilities;
+
+            schedule.is_active = data.is_active;
 
             await schedule.save();
 
