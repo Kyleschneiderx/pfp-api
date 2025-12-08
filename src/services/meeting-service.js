@@ -160,6 +160,7 @@ export default class MeetingService {
      * @throws {InternalServerError} If failed to create meeting
      */
     async createMeeting(data) {
+        const t = await this.database.transaction();
         try {
             const [schedule, user] = await Promise.all([
                 this.database.models.Schedules.findOne({
@@ -171,7 +172,7 @@ export default class MeetingService {
 
             let visitDiscount = null;
             if (data.voucher_id) {
-                visitDiscount = this.database.models.UserPromoCodes.findOne({
+                visitDiscount = await this.database.models.UserPromoCodes.findOne({
                     where: { user_id: data.userId, id: data.voucher_id, claimed_at: null },
                     order: [['id', 'ASC']],
                 });
@@ -184,7 +185,7 @@ export default class MeetingService {
                 });
 
                 user.stripe_id = customer.id;
-                await user.save();
+                await user.save({ transaction: t });
             }
 
             const price = await this.stripe.prices.retrieve(data.stripePriceId);
@@ -212,28 +213,34 @@ export default class MeetingService {
                 throw new exceptions.Conflict('Time slot already booked. Try to look for another available slot.');
             }
 
-            const meeting = await this.database.models.Meetings.create({
-                user_id: data.userId,
-                schedule_id: schedule.id,
-                slug: uuid(),
-                duration: duration,
-                timezone: schedule.timezone,
-                status_id: UPCOMING_STATUS_ID,
-                stripe_price_id: data.stripePriceId,
-                benefit_id: visitDiscount?.id,
-                starts_at: data.startsAt,
-                ends_at: dateFns.addMinutes(data.startsAt, duration),
-            });
+            const meeting = await this.database.models.Meetings.create(
+                {
+                    user_id: data.userId,
+                    schedule_id: schedule.id,
+                    slug: uuid(),
+                    duration: duration,
+                    timezone: schedule.timezone,
+                    status_id: UPCOMING_STATUS_ID,
+                    stripe_price_id: data.stripePriceId,
+                    benefit_id: visitDiscount?.id,
+                    starts_at: data.startsAt,
+                    ends_at: dateFns.addMinutes(data.startsAt, duration),
+                },
+                { transaction: t },
+            );
 
             if (visitDiscount) {
                 visitDiscount.claimed_at = new Date().toISOString();
-                await visitDiscount.save();
+                await visitDiscount.save({ transaction: t });
             }
 
             meeting.setDataValue('schedule', schedule);
 
+            await t.commit();
+
             return meeting;
         } catch (error) {
+            await t.rollback();
             if (error instanceof exceptions.Conflict) {
                 throw error;
             }
