@@ -61,7 +61,10 @@ export default class UserController {
 
         this.chatService.createInitialProviderConversation({ userId: user.id });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_ACCOUNT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_ACCOUNT, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.status(201).json(user);
     }
@@ -83,15 +86,23 @@ export default class UserController {
             gender: req.body.gender,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_ACCOUNT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_ACCOUNT, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.json(user);
     }
 
     async handleRemoveUserRoute({ req, res }) {
+        const user = await this.userService.getUserDetails(req.params.user_id);
+
         await this.userService.removeUserAccount(req.params.user_id);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_ACCOUNT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_ACCOUNT, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.json({ msg: 'Successfully removed patient.' });
     }
@@ -147,7 +158,10 @@ export default class UserController {
             },
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.SEND_INVITE);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.SEND_INVITE, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.json({ msg: 'Invite email successfully sent.' });
     }
@@ -165,7 +179,10 @@ export default class UserController {
             dailies: req.body.dailies,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PF_PLAN);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PF_PLAN, {
+            resource_id: pfPlan.id,
+            resource_type: pfPlan.constructor.getTableName(),
+        });
 
         return res.status(201).json(pfPlan);
     }
@@ -184,7 +201,10 @@ export default class UserController {
             dailies: req.body.dailies,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PF_PLAN);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PF_PLAN, {
+            resource_id: pfPlan.id,
+            resource_type: pfPlan.constructor.getTableName(),
+        });
 
         return res.json(pfPlan);
     }

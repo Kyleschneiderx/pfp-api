@@ -14,7 +14,7 @@ export default ({ verifyPremiumUser, educationController, routeResolver, ...cont
     );
 
     router.post(
-        '/:id/favorite',
+        '/:education/favorite',
         resolver
             .middleware(verifyPremiumUser)
             .validate(validations.updateFavoriteEducationValidation({ ...container, isFavorite: true }))
@@ -22,7 +22,7 @@ export default ({ verifyPremiumUser, educationController, routeResolver, ...cont
     );
 
     router.delete(
-        '/:id/favorite',
+        '/:education/favorite',
         resolver
             .middleware(verifyPremiumUser)
             .validate(validations.updateFavoriteEducationValidation({ ...container, isUnfavorite: true }))

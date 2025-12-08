@@ -16,7 +16,7 @@ export default ({ verifyPremiumUser, pfPlanController, routeResolver, ...contain
     );
 
     router.post(
-        '/:id/favorite',
+        '/:pfPlan/favorite',
         resolver
             .middleware(verifyPremiumUser)
             .validate(validations.updateFavoritePfPlanValidation({ ...container, isFavorite: true }))
@@ -24,7 +24,7 @@ export default ({ verifyPremiumUser, pfPlanController, routeResolver, ...contain
     );
 
     router.delete(
-        '/:id/favorite',
+        '/:pfPlan/favorite',
         resolver
             .middleware(verifyPremiumUser)
             .validate(validations.updateFavoritePfPlanValidation({ ...container, isUnfavorite: true }))

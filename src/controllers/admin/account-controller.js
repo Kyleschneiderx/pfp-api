@@ -14,9 +14,15 @@ export default class AccountController {
         });
 
         if (req.body.role_id === ROLES.ADMIN) {
-            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_ADMIN);
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_ADMIN, {
+                resource_id: account.id,
+                resource_type: account.constructor.getTableName(),
+            });
         } else if (req.body.role_id === ROLES.PROVIDER) {
-            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PROVIDER);
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PROVIDER, {
+                resource_id: account.id,
+                resource_type: account.constructor.getTableName(),
+            });
         }
 
         return res.status(201).json(new UserResource(account));
@@ -51,9 +57,15 @@ export default class AccountController {
         await user.destroy();
 
         if (roles?.includes(ROLES.ADMIN)) {
-            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_ADMIN);
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_ADMIN, {
+                resource_id: user.id,
+                resource_type: user.constructor.getTableName(),
+            });
         } else if (roles?.includes(ROLES.PROVIDER)) {
-            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_PROVIDER);
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_PROVIDER, {
+                resource_id: user.id,
+                resource_type: user.constructor.getTableName(),
+            });
         }
 
         return res.json({ msg: 'Successfully removed account.' });
@@ -76,9 +88,15 @@ export default class AccountController {
         });
 
         if (roles?.includes(ROLES.ADMIN)) {
-            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_ADMIN);
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_ADMIN, {
+                resource_id: user.id,
+                resource_type: user.constructor.getTableName(),
+            });
         } else if (roles?.includes(ROLES.PROVIDER)) {
-            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PROVIDER);
+            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PROVIDER, {
+                resource_id: user.id,
+                resource_type: user.constructor.getTableName(),
+            });
         }
 
         return res.json(new UserResource(user));
@@ -87,7 +105,10 @@ export default class AccountController {
     async handleChangePasswordRoute({ req, res, user }) {
         user = await this.accountService.changePassword(user, req.body.password);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CHANGE_PASSWORD_ACCOUNT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CHANGE_PASSWORD_ACCOUNT, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.json(new UserResource(user));
     }
@@ -107,7 +128,10 @@ export default class AccountController {
     async handleResetTwoFactorAuthenticationRoute({ req, res, user }) {
         await this.accountService.resetTwoFactorAuthentication(user);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CHANGE_PASSWORD_ACCOUNT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CHANGE_PASSWORD_ACCOUNT, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.json({ msg: 'Two-factor authentication successfully reset.' });
     }

@@ -20,7 +20,10 @@ export default class ForgotPasswordController {
             link: `${WEB_RESET_PASSWORD_URL}/${token}`,
         });
 
-        this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.FORGOT_PASSWORD);
+        this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.FORGOT_PASSWORD, {
+            resource_id: req.user.id,
+            resource_type: req.user.constructor.getTableName(),
+        });
 
         return res.json({
             msg: 'Successfully sent reset password link to your email.',
@@ -33,7 +36,10 @@ export default class ForgotPasswordController {
 
         await this.authService.updateResetPasswordRequestStatus(req.resetRequest.id, USED_RESET_PASSWORD_REQUEST_STATUS_ID);
 
-        this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.RESET_PASSWORD);
+        this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.RESET_PASSWORD, {
+            resource_id: req.user.id,
+            resource_type: req.user.constructor.getTableName(),
+        });
 
         return res.json({ msg: 'Password successfully reset.' });
     }

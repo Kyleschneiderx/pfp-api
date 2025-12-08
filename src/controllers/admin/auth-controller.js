@@ -44,7 +44,10 @@ export default class AuthController {
 
         const permissions = await this.accountService.getPermissions(user);
 
-        this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.LOGIN);
+        this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.LOGIN, {
+            resource_id: user.id,
+            resource_type: user.constructor.getTableName(),
+        });
 
         return res.json({
             user: new UserResource(user),

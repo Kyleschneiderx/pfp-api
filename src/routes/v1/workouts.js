@@ -16,7 +16,7 @@ export default ({ workoutController, routeResolver, verifyPremiumUser, ...contai
     router.get('/:workout', resolver.resolve('handleGetWorkoutRoute'));
 
     router.post(
-        '/:id/favorite',
+        '/:workout/favorite',
         resolver
             .middleware(verifyPremiumUser)
             .validate(validations.updateFavoriteWorkoutValidation({ ...container, isFavorite: true }))
@@ -24,7 +24,7 @@ export default ({ workoutController, routeResolver, verifyPremiumUser, ...contai
     );
 
     router.delete(
-        '/:id/favorite',
+        '/:workout/favorite',
         resolver
             .middleware(verifyPremiumUser)
             .validate(validations.updateFavoriteWorkoutValidation({ ...container, isUnfavorite: true }))

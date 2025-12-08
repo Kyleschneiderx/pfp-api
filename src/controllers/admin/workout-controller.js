@@ -14,7 +14,11 @@ export default class WorkoutController {
             ...req.files,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_WORKOUT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_WORKOUT, {
+            resource_id: workout.id,
+            resource_type: workout.constructor.getTableName(),
+            name: workout.name,
+        });
 
         return res.status(201).json(new WorkoutResource(workout));
     }
@@ -48,7 +52,11 @@ export default class WorkoutController {
     async handleRemoveWorkoutRoute({ req, res, workout }) {
         await this.workoutService.remove(workout);
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_WORKOUT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_WORKOUT, {
+            resource_id: workout.id,
+            resource_type: workout.constructor.getTableName(),
+            name: workout.name,
+        });
 
         return res.json({ msg: 'Successfully removed workout.' });
     }
@@ -59,7 +67,11 @@ export default class WorkoutController {
             ...req.files,
         });
 
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_WORKOUT);
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_WORKOUT, {
+            resource_id: workout.id,
+            resource_type: workout.constructor.getTableName(),
+            name: workout.name,
+        });
 
         return res.json(new WorkoutResource(workout));
     }

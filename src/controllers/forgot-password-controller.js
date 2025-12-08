@@ -18,7 +18,10 @@ export default class ForgotPasswordController {
             statusId: DEFAULT_RESET_PASSWORD_REQUEST_STATUS_ID,
         });
 
-        this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.FORGOT_PASSWORD);
+        this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.FORGOT_PASSWORD, {
+            resource_id: req.user.id,
+            resource_type: req.user.constructor.getTableName(),
+        });
 
         return res.json({
             msg: 'Successfully sent OTP to your email for reset password. Check your OTP to proceed with your action.',
@@ -31,7 +34,10 @@ export default class ForgotPasswordController {
 
         await this.authService.updateResetPasswordRequestStatus(req.resetRequest.id, USED_RESET_PASSWORD_REQUEST_STATUS_ID);
 
-        this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.RESET_PASSWORD);
+        this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.RESET_PASSWORD, {
+            resource_id: req.user.id,
+            resource_type: req.user.constructor.getTableName(),
+        });
 
         return res.json({ msg: 'Password successfully reset.' });
     }

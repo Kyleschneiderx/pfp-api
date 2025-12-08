@@ -23,7 +23,10 @@ export default class AuthController {
 
         req.user.dataValues.has_answered_survey = await this.userService.hasUserAnsweredSurvey(req.user.id);
 
-        this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.LOGIN);
+        this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.LOGIN, {
+            resource_id: req.user.id,
+            resource_type: req.user.constructor.getTableName(),
+        });
 
         const firebaseToken = await this.authService.generateFirebaseCustomAuthToken(req.user.id);
 

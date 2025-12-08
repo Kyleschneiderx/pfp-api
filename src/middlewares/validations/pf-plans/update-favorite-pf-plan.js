@@ -1,7 +1,7 @@
-import * as commonValidation from '../common/index.js';
+import { param } from 'express-validator';
 
 export default ({ pfPlanService, isFavorite = false, isUnfavorite = false }) =>
-    commonValidation.pfPlanIdValidation({ pfPlanService, field: 'id' }).custom(async (value, { req }) => {
+    param('pfPlan').custom(async (value, { req }) => {
         const isFavoriteExist = await pfPlanService.isFavoritePfPlanExistById(value, req.auth.user_id);
 
         if (isFavoriteExist && isFavorite) {
