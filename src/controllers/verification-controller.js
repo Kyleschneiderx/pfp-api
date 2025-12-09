@@ -28,11 +28,14 @@ export default class VerificationController {
 
         const response = {
             invited_email: isInvitedEmail,
+            invited_user_id: null,
             token: null,
         };
 
         if (isInvitedEmail) {
             const user = await this.userService.getUser({ email, withProfile: true });
+
+            response.invited_user_id = user.id;
 
             if (user) {
                 const token = this.authService.generateSession(user);
