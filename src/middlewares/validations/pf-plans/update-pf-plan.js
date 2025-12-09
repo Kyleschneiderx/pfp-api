@@ -51,7 +51,7 @@ export default ({ exerciseService, educationService, pfPlanService, selectionSer
         .if(body('trimester').exists({ values: 'falsy' }))
         .isNumeric()
         .withMessage('Trimester should be a number.')
-        .isInt({ gt: 0, lt: 4 })
+        .isInt({ gte: 0, lt: 4 })
         .withMessage('Trimester should be 1 - 3.'),
     body('content').trim().optional().notEmpty().isString().withMessage('Content should be string.'),
     commonValidation
