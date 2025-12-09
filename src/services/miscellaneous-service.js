@@ -118,7 +118,7 @@ export default class MiscellaneousService {
                 userSurveyQuestionAnswerScores,
                 userPfPlan,
             ] = await Promise.all([
-                this.database.models.Users.findOne({ where: { id: userId }, include: [{ assiciation: 'user_profile' }] }),
+                this.database.models.Users.findOne({ where: { id: userId }, include: [{ association: 'user_profile' }] }),
                 this.database.models.SurveyQuestionGroups.findAll({
                     include: { model: this.database.models.SurveyQuestionGroupIds, as: 'question_ids', separate: true },
                 }),
@@ -252,7 +252,12 @@ export default class MiscellaneousService {
                       ]).findOne({
                           nest: true,
                           subQuery: false,
-                          where: { status_id: PUBLISHED_PF_PLAN_STATUS_ID, is_custom: true, user_id: null },
+                          where: {
+                              status_id: PUBLISHED_PF_PLAN_STATUS_ID,
+                              is_custom: true,
+                              user_id: null,
+                              [Sequelize.Op.or]: [{ trimester: null }, { trimester: 0 }],
+                          },
                       });
 
                 const dateToday = new dateFnsUtc.UTCDate();

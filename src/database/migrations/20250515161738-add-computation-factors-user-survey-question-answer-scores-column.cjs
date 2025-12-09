@@ -11,11 +11,11 @@ module.exports = createMigration({
         },
         avg_score: {
             type: DataTypes.DOUBLE(20, 2),
-            after: 'final_score',
+            after: 'score',
         },
         group_weight: {
             type: DataTypes.DOUBLE(20, 2),
-            after: 'avg_score',
+            after: 'score',
         },
     },
     indexes: [],
