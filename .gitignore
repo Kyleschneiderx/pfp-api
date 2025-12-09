@@ -10,3 +10,4 @@ diagrams
 sonar-scanner
 sonar-project.properties
 temporary-files/
+context/
