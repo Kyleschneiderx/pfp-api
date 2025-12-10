@@ -2008,14 +2008,15 @@ export default class PfPlanService {
                             },
                             { association: 'user_pf_plan_progress', where: { user_id: userId, pf_plan_id: pfPlan.id }, required: false },
                         ],
+                        separate: true,
+                        order: [['day', 'ASC']],
                     },
                 ],
-                order: [['pf_plan_dailies', 'day', 'ASC']],
             });
 
             if (pfPlan.pf_plan_dailies) {
                 pfPlan.pf_plan_dailies.forEach((pfPlanDaily) => {
-                    pfPlanDaily.photo = pfPlanDaily.pf_plan_daily_contents.find((content) => content.exercise_id !== null)?.photo ?? null;
+                    pfPlanDaily.photo = pfPlanDaily.pf_plan_daily_contents.find((content) => content.exercise_id !== null)?.exercise?.photo ?? null;
                     delete pfPlanDaily?.pf_plan_daily_contents;
                 });
             }
