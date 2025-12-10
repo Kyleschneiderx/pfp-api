@@ -181,6 +181,7 @@ export default class PromoCodeService {
                                 },
                             ],
                         },
+                        claimed_at: null,
                         ...builder.allowedFilter('id'),
                         ...builder.allowedFilter('user_id'),
                         ...builder.allowedFilter('promo_code_id'),
