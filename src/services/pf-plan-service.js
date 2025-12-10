@@ -2013,6 +2013,13 @@ export default class PfPlanService {
                 order: [['pf_plan_dailies', 'day', 'ASC']],
             });
 
+            if (pfPlan.pf_plan_dailies) {
+                pfPlan.pf_plan_dailies.forEach((pfPlanDaily) => {
+                    pfPlanDaily.photo = pfPlanDaily.pf_plan_daily_contents.find((content) => content.exercise_id !== null)?.photo ?? null;
+                    delete pfPlanDaily?.pf_plan_daily_contents;
+                });
+            }
+
             return pfPlan;
         } catch (error) {
             this.logger.error(error.message, error);
