@@ -2002,8 +2002,8 @@ export default class PfPlanService {
                             {
                                 association: 'pf_plan_daily_contents',
                                 include: [
-                                    { association: 'exercise', attributes: { exclude: ['content'] } },
-                                    { association: 'education', attributes: { exclude: ['content'] } },
+                                    { association: 'exercise', attributes: { exclude: ['content', 'description', 'how_to'] } },
+                                    { association: 'education', attributes: { exclude: ['content', 'description'] } },
                                 ],
                             },
                             { association: 'user_pf_plan_progress', where: { user_id: userId, pf_plan_id: pfPlan.id }, required: false },
