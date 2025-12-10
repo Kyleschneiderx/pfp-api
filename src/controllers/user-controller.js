@@ -10,6 +10,7 @@ import {
 import * as exceptions from '../exceptions/index.js';
 import PfPlanResource from '../resources/pf-plan-resource.js';
 import UserPromoCodeResource from '../resources/user-promo-code-resource.js';
+import PfPlanDailyResource from '../resources/pf-plan-daily-resource.js';
 
 export default class UserController {
     constructor({
@@ -274,6 +275,36 @@ export default class UserController {
         pfPlan.content = undefined;
 
         return res.json(new PfPlanResource(pfPlan));
+    }
+
+    async handleGetUserPfPlanProgressDailiesRoute({ req, res }) {
+        const selectedPlan = await this.pfPlanService.getUserPfPlan(req.auth.user_id);
+        if (!selectedPlan) {
+            throw new exceptions.BadRequest('User does not have a selected PF plan.');
+        }
+
+        let pfPlan = selectedPlan.pf_plan;
+
+        pfPlan = await this.pfPlanService.getUserPfPlanDailies(selectedPlan.user_id, pfPlan);
+
+        pfPlan.user_pf_plan = [selectedPlan];
+        pfPlan.start_at = selectedPlan.start_at;
+        pfPlan.content = undefined;
+
+        return res.json(new PfPlanResource(pfPlan));
+    }
+
+    async handleGetUserPfPlanProgressDailiesContentsRoute({ req, res }) {
+        const selectedPlan = await this.pfPlanService.getUserPfPlan(req.auth.user_id);
+        if (!selectedPlan) {
+            throw new exceptions.BadRequest('User does not have a selected PF plan.');
+        }
+
+        const pfPlan = selectedPlan.pf_plan;
+
+        const day = await this.pfPlanService.getUserPfPlanDailiesContents(selectedPlan.user_id, pfPlan, req.params.pfPlanDaily);
+
+        return res.json(new PfPlanDailyResource(day));
     }
 
     async handleGetUserPfPlanProgressRouteDeprecated({ req, res }) {

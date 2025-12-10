@@ -24,9 +24,9 @@ export default class PfPlanDailyResource extends BaseResource {
             name: this.resource.name,
             day: this.resource.day,
             contents: this.when(
-                this.resource.pf_plan_daily_contents,
+                this.resource.pf_plan_daily_contents?.length,
                 () => {
-                    this.resource.pf_plan_daily_contents = this.resource.pf_plan_daily_contents.map((r) => {
+                    this.resource.pf_plan_daily_contents = this.resource.pf_plan_daily_contents?.map((r) => {
                         r.start_at = this.resource.start_at;
                         r.day = this.resource.day;
                         return r;

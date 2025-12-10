@@ -42,6 +42,10 @@ export default ({ verifyPremiumUser, verifyUser, userController, routeResolver, 
 
     router.get('/:user_id/pf-plan-recommended', resolver.resolve('handleGetPfPlanRecommended'));
 
+    router.get('/:user_id/pf-plan-progress/dailies', resolver.resolve('handleGetUserPfPlanProgressDailiesRoute'));
+
+    router.get('/:user_id/pf-plan-progress/dailies/:pfPlanDaily', resolver.resolve('handleGetUserPfPlanProgressDailiesContentsRoute'));
+
     router.get('/:user_id/pf-plan-progress', resolver.resolve('handleGetUserPfPlanProgressRoute'));
 
     router.get(
