@@ -2005,6 +2005,8 @@ export default class PfPlanService {
                                     { association: 'exercise', attributes: { exclude: ['content', 'description', 'how_to'] } },
                                     { association: 'education', attributes: { exclude: ['content', 'description'] } },
                                 ],
+                                separate: true,
+                                order: [['arrangement', 'ASC']],
                             },
                             { association: 'user_pf_plan_progress', where: { user_id: userId, pf_plan_id: pfPlan.id }, required: false },
                         ],
@@ -2013,13 +2015,6 @@ export default class PfPlanService {
                     },
                 ],
             });
-
-            if (pfPlan.pf_plan_dailies) {
-                pfPlan.pf_plan_dailies.forEach((pfPlanDaily) => {
-                    pfPlanDaily.photo = pfPlanDaily.pf_plan_daily_contents.find((content) => content.exercise_id !== null)?.exercise?.photo ?? null;
-                    delete pfPlanDaily?.pf_plan_daily_contents;
-                });
-            }
 
             return pfPlan;
         } catch (error) {
@@ -2050,10 +2045,11 @@ export default class PfPlanService {
                             { association: 'education' },
                             { association: 'user_pf_plan_daily_progress', where: { user_id: userId }, required: false },
                         ],
+                        separate: true,
+                        order: [['arrangement', 'ASC']],
                     },
                     { association: 'user_pf_plan_progress', where: { user_id: userId, pf_plan_id: pfPlan.id }, required: false },
                 ],
-                order: [['pf_plan_daily_contents', 'arrangement', 'ASC']],
             });
         } catch (error) {
             this.logger.error(error.message, error);
