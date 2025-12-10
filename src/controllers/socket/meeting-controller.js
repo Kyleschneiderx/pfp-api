@@ -1,5 +1,5 @@
 import * as dateFns from 'date-fns';
-import { SYSTEM_AUDITS, USER_ACCOUNT_TYPE_ID } from '../../constants/index.js';
+import { ADMIN_ACCOUNT_TYPE_ID, SYSTEM_AUDITS, USER_ACCOUNT_TYPE_ID } from '../../constants/index.js';
 import BaseController from './base-controller.js';
 
 export default class MeetingController extends BaseController {
@@ -31,9 +31,11 @@ export default class MeetingController extends BaseController {
             return null;
         }
 
-        if (auth.user_id !== room.user_id && auth.user_id !== room.schedule.user_id) {
-            socket.emit('server_error', this.errMsg('Meeting does not exist.'));
-            return null;
+        if (auth.user_id !== ADMIN_ACCOUNT_TYPE_ID) {
+            if (auth.user_id !== room.user_id) {
+                socket.emit('server_error', this.errMsg('Meeting does not exist.'));
+                return null;
+            }
         }
 
         return room;
