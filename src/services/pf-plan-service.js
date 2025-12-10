@@ -1978,6 +1978,83 @@ export default class PfPlanService {
     }
 
     /**
+     * Get user pf plan dailies
+     *
+     * @param {number} userId User account id
+     * @param {PfPlans} pfPlan PfPlans model instance
+     * @returns {Promise<PfPlans>} PfPlans instance
+     * @throws {InternalServerError} If failed to get user pf plan dailies
+     */
+    async getUserPfPlanDailies(userId, pfPlan) {
+        try {
+            await pfPlan.reload({
+                include: [
+                    { association: 'status' },
+                    {
+                        association: 'user_pf_plan_progress',
+                        required: false,
+                        order: [['updated_at', 'DESC']],
+                        where: { user_id: userId },
+                    },
+                    {
+                        association: 'pf_plan_dailies',
+                        include: [
+                            {
+                                association: 'pf_plan_daily_contents',
+                                include: [
+                                    { association: 'exercise', attributes: { exclude: ['content'] } },
+                                    { association: 'education', attributes: { exclude: ['content'] } },
+                                ],
+                            },
+                            { association: 'user_pf_plan_progress', where: { user_id: userId, pf_plan_id: pfPlan.id }, required: false },
+                        ],
+                    },
+                ],
+                order: [['pf_plan_dailies', 'day', 'ASC']],
+            });
+
+            return pfPlan;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get user pf plan dailies', error);
+        }
+    }
+
+    /**
+     * Get user pf plan dailies contents
+     *
+     * @param {number} userId User account id
+     * @param {PfPlans} pfPlan PfPlans model instance
+     * @param {number} dailyId PF plan daily id
+     * @returns {Promise<PfPlanDailies>} PfPlanDailies instance
+     * @throws {InternalServerError} If failed to get user pf plan dailies contents
+     */
+    async getUserPfPlanDailiesContents(userId, pfPlan, dailyId) {
+        try {
+            return await this.database.models.PfPlanDailies.findOne({
+                where: { pf_plan_id: pfPlan.id, id: dailyId },
+                include: [
+                    {
+                        association: 'pf_plan_daily_contents',
+                        include: [
+                            { association: 'exercise' },
+                            { association: 'education' },
+                            { association: 'user_pf_plan_daily_progress', where: { user_id: userId }, required: false },
+                        ],
+                    },
+                    { association: 'user_pf_plan_progress', where: { user_id: userId, pf_plan_id: pfPlan.id }, required: false },
+                ],
+                order: [['pf_plan_daily_contents', 'arrangement', 'ASC']],
+            });
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get user pf plan dailies contents', error);
+        }
+    }
+
+    /**
      * Get pf plan details including all exercises in it
      *
      * @param {number} userPfPlan UserPfPlans model instance
