@@ -208,6 +208,8 @@ export const GOOGLE_PAYMENT_PLATFORM = 'google_play';
 
 export const APPLE_PAYMENT_PLATFORM = 'app_store';
 
+export const STRIPE_PAYMENT_PLATFORM = 'stripe';
+
 export const PAID_PURCHASE_STATUS = 'purchased';
 
 export const EXPIRED_PURCHASE_STATUS = 'expired';

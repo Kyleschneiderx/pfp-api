@@ -15,6 +15,7 @@ import {
     CONVERSION_API_EVENTS,
     PUBLISHED_PF_PLAN_STATUS_ID,
     DATETIME_FORMAT,
+    STRIPE_PAYMENT_PLATFORM,
 } from '../constants/index.js';
 import { WEBHOOK_EVENTS as REVENUECAT_WEBHOOK_EVENTS, CANCELLATION_REASON as REVENUECAT_CANCELLATION_REASON } from '../common/revenuecat/index.js';
 import * as exceptions from '../exceptions/index.js';
@@ -375,7 +376,7 @@ export default class MiscellaneousService {
         let subscription = null;
         try {
             subscription = await this.database.models.UserSubscriptions.findOne({
-                attributes: ['package_id', 'expires_at'],
+                attributes: ['package_id', 'expires_at', 'platform'],
                 where: {
                     user_id: userId,
                     status: {
@@ -397,7 +398,12 @@ export default class MiscellaneousService {
             };
         }
 
-        subscription.dataValues.package_id = SUBSCRIPTION_PRODUCTS[subscription.dataValues.package_id];
+        if (subscription.platform === STRIPE_PAYMENT_PLATFORM) {
+            const product = await this.stripe.products.retrieve(subscription.package_id);
+            subscription.dataValues.package_id = product.name;
+        } else {
+            subscription.dataValues.package_id = SUBSCRIPTION_PRODUCTS[subscription.dataValues.package_id];
+        }
 
         return subscription;
     }
@@ -1059,7 +1065,7 @@ export default class MiscellaneousService {
                 expires_at: null,
                 cancel_at: null,
                 trial_started_at: null,
-                platform: 'stripe',
+                platform: STRIPE_PAYMENT_PLATFORM,
                 shipping_address: charge?.shipping?.address,
                 billing_address: charge?.billing_details?.address,
                 response: JSON.stringify(charge),
