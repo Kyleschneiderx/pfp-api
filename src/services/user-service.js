@@ -26,6 +26,7 @@ import {
     SUBSCRIPTION_PRODUCTS,
     CONVERSION_API_EVENTS,
     ROLES,
+    STRIPE_PAYMENT_PLATFORM,
 } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 
@@ -288,7 +289,7 @@ export default class UserService {
             user.user_profile.photo = this.helper.generatePublicAssetUrl(user.user_profile.photo);
 
             user.dataValues.user_subscription = await this.database.models.UserSubscriptions.findOne({
-                attributes: ['package_id', 'expires_at'],
+                attributes: ['package_id', 'expires_at', 'platform'],
                 where: {
                     user_id: id,
                     status: {
@@ -299,8 +300,13 @@ export default class UserService {
             });
 
             if (user.dataValues.user_subscription !== null) {
-                user.dataValues.user_subscription.dataValues.package_id =
-                    SUBSCRIPTION_PRODUCTS[user.dataValues.user_subscription.dataValues.package_id];
+                if (user.dataValues.user_subscription.dataValues.platform === STRIPE_PAYMENT_PLATFORM) {
+                    const product = await this.stripe.products.retrieve(user.dataValues.user_subscription.dataValues.package_id);
+                    user.dataValues.user_subscription.dataValues.package_id = product.name;
+                } else {
+                    user.dataValues.user_subscriptionption.dataValues.package_id =
+                        SUBSCRIPTION_PRODUCTS[user.dataValues.user_subscription.dataValues.package_id];
+                }
             }
 
             return user;
