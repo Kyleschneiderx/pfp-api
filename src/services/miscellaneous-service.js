@@ -374,17 +374,23 @@ export default class MiscellaneousService {
      */
     async getPaymentByUserId(userId) {
         let subscription = null;
+        let user = null;
         try {
-            subscription = await this.database.models.UserSubscriptions.findOne({
-                attributes: ['package_id', 'expires_at', 'platform'],
-                where: {
-                    user_id: userId,
-                    status: {
-                        [Sequelize.Op.notIn]: [EXPIRED_PURCHASE_STATUS, CANCELLED_PURCHASE_STATUS],
+            [subscription, user] = await Promise.all([
+                this.database.models.UserSubscriptions.findOne({
+                    attributes: ['package_id', 'expires_at', 'platform'],
+                    where: {
+                        user_id: userId,
+                        status: {
+                            [Sequelize.Op.notIn]: [EXPIRED_PURCHASE_STATUS, CANCELLED_PURCHASE_STATUS],
+                        },
                     },
-                },
-                order: [['id', 'DESC']],
-            });
+                    order: [['id', 'DESC']],
+                }),
+                this.database.models.Users.findOne({
+                    where: { id: userId },
+                }),
+            ]);
         } catch (error) {
             this.logger.error('Failed to get subscription by user id', error);
 
@@ -395,6 +401,8 @@ export default class MiscellaneousService {
             return {
                 package_id: null,
                 expires_at: null,
+                invited: user.type_id === PREMIUM_USER_TYPE_ID,
+                platform: null,
             };
         }
 
@@ -402,8 +410,10 @@ export default class MiscellaneousService {
             const product = await this.stripe.products.retrieve(subscription.package_id);
             subscription.dataValues.package_id = product.name;
         } else {
-            subscription.dataValues.package_id = SUBSCRIPTION_PRODUCTS[subscription.dataValues.package_id];
+            subscription.dataValues.package_id = SUBSCRIPTION_PRODUCTS[subscription.dataValues.package_id] ?? 'Validating';
         }
+
+        subscription.dataValues.invited = false;
 
         return subscription;
     }

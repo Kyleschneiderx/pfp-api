@@ -290,6 +290,7 @@ export default class UserService {
 
             user.dataValues.user_subscription = await this.database.models.UserSubscriptions.findOne({
                 attributes: ['package_id', 'expires_at', 'platform'],
+                raw: true,
                 where: {
                     user_id: id,
                     status: {
@@ -299,13 +300,22 @@ export default class UserService {
                 order: [['id', 'DESC']],
             });
 
-            if (user.dataValues.user_subscription !== null) {
-                if (user.dataValues.user_subscription.dataValues.platform === STRIPE_PAYMENT_PLATFORM) {
-                    const product = await this.stripe.products.retrieve(user.dataValues.user_subscription.dataValues.package_id);
-                    user.dataValues.user_subscription.dataValues.package_id = product.name;
+            if (!user.dataValues.user_subscription) {
+                user.dataValues.user_subscription = {
+                    package_id: null,
+                    expires_at: null,
+                    invited: user.type_id === PREMIUM_USER_TYPE_ID,
+                    platform: null,
+                };
+            } else {
+                user.dataValues.user_subscription.invited = false;
+
+                if (user.dataValues.user_subscription.platform === STRIPE_PAYMENT_PLATFORM) {
+                    const product = await this.stripe.products.retrieve(user.dataValues.user_subscription.package_id);
+                    user.dataValues.user_subscription.package_id = product.name;
                 } else {
-                    user.dataValues.user_subscriptionption.dataValues.package_id =
-                        SUBSCRIPTION_PRODUCTS[user.dataValues.user_subscription.dataValues.package_id];
+                    user.dataValues.user_subscription.package_id =
+                        SUBSCRIPTION_PRODUCTS[user.dataValues.user_subscription?.package_id] ?? 'Validating';
                 }
             }
 
