@@ -259,14 +259,14 @@ export default class UserController {
                                 { association: 'education' },
                                 { association: 'user_pf_plan_daily_progress', where: { user_id: req.auth.user_id }, required: false },
                             ],
+                            separate: true,
+                            order: [['arrangement', 'ASC']],
                         },
                         { association: 'user_pf_plan_progress', where: { user_id: req.auth.user_id, pf_plan_id: pfPlan.id }, required: false },
                     ],
+                    separate: true,
+                    order: [['day', 'ASC']],
                 },
-            ],
-            order: [
-                ['pf_plan_dailies', 'day', 'ASC'],
-                ['pf_plan_dailies', 'pf_plan_daily_contents', 'arrangement', 'ASC'],
             ],
         });
 
