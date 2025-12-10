@@ -23,6 +23,7 @@ export default class PfPlanDailyResource extends BaseResource {
             id: this.resource.id,
             name: this.resource.name,
             day: this.resource.day,
+            photo: this.resource.photo,
             contents: this.when(
                 this.resource.pf_plan_daily_contents?.length,
                 () => {
