@@ -67,13 +67,13 @@ export default class ScheduleService {
             attributes: {
                 exclude: ['deleted_at'],
             },
-            // include: [
-            //     {
-            //         association: 'user',
-            //         required: true,
-            //         include: [{ association: 'roles', required: true, where: { role_id: ROLES.PROVIDER }, attributes: [] }],
-            //     },
-            // ],
+            include: [
+                {
+                    association: 'user',
+                    required: true,
+                    include: [{ association: 'roles', required: true, where: { role_id: ROLES.PROVIDER }, attributes: [] }],
+                },
+            ],
             order: [['id', 'DESC']],
             where: { is_active: true },
         };
