@@ -1,3 +1,4 @@
+import { validate as validateUuid } from 'uuid';
 import * as exceptions from '../exceptions/index.js';
 
 export default class ResourceResolver {
@@ -15,7 +16,12 @@ export default class ResourceResolver {
     }
 
     async _findResource(model, value, options) {
-        const resource = await model.findByPk(value, options);
+        let resource = null;
+        if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+            resource = await model.findOne({ where: value, ...options });
+        } else {
+            resource = await model.findByPk(value, options);
+        }
 
         if (!resource) throw new exceptions.NotFound('No record found');
 
@@ -120,5 +126,27 @@ export default class ResourceResolver {
         const resource = await this._findResource(this.database.models.SurveyQuestionGroups, fieldValue);
 
         return ['contentCategory', resource];
+    }
+
+    async meeting(req) {
+        const fieldValue = this._extractFieldValue(req, 'meeting');
+
+        if (!fieldValue) return null;
+
+        const resource = await this._findResource(this.database.models.Meetings, {
+            ...(validateUuid(fieldValue) ? { slug: fieldValue } : { id: fieldValue }),
+        });
+
+        return ['meeting', resource];
+    }
+
+    async schedule(req) {
+        const fieldValue = this._extractFieldValue(req, 'schedule');
+
+        if (!fieldValue) return null;
+
+        const resource = await this._findResource(this.database.models.Schedules, fieldValue);
+
+        return ['schedule', resource];
     }
 }

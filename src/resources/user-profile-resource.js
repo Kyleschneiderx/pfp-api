@@ -15,6 +15,11 @@ export default class UserProfileResource extends BaseResource {
             npi: this.resource.npi,
             license: this.resource.license,
             photo: this.resource.photo,
+            is_pregnant: this.resource.is_pregnant,
+            trimester: this.resource.trimester,
+            given_birth_last_six_months: this.resource.given_birth_last_six_months,
+            months_postpartum: this.resource.months_postpartum,
+            gender: this.resource.gender,
             created_at: this.resource.created_at,
             updated_at: this.resource.updated_at,
         };

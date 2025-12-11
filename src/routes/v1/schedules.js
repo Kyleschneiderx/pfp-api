@@ -9,7 +9,7 @@ export default ({ scheduleController, routeResolver, ...container }) => {
 
     router.get('/', resolver.validate(validations.getSchedulesValidation()).resolve('handleGetSchedulesRoute'));
 
-    router.get('/:id/meetings', resolver.validate(commonValidations.scheduleIdValidation(container)).resolve('handleGetScheduleMeetingsRoute'));
+    router.get('/:schedule/meetings', resolver.resolve('handleGetScheduleMeetingsRoute'));
 
     router.get(
         '/:id',

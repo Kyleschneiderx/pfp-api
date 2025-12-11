@@ -49,27 +49,6 @@ export default class ScheduleController {
         return res.json(schedule);
     }
 
-    /**
-     *
-     * @deprecated
-     * @returns
-     */
-    async handleGetScheduleMeetingsRoute({ req, res }) {
-        const list = await this.meetingService.getMeetingList({
-            scheduleId: req.params.id,
-            meetingDate: req.query.meeting_date,
-            page: Number(req.query.page ?? REPORT_DEFAULT_PAGE),
-            pageItems: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),
-        });
-
-        list.data.forEach((d) => {
-            delete d.dataValues.user_profile;
-            delete d.dataValues.schedule;
-        });
-
-        return res.json(list);
-    }
-
     async handleRemoveScheduleRoute({ req, res }) {
         const schedule = await this.scheduleService.getScheduleById(req.params.id);
 
