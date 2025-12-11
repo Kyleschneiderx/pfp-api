@@ -359,24 +359,18 @@ export default class SelectionService {
 
     /**
      * Update exercise category
-     * @param {number} id Exercise category id
+     *
+     * @param {ExerciseCategories} exerciseCategory ExerciseCategories instance
      * @param {object} data
      * @param {string} data.value Exercise category value
-     * @returns {Promise<boolean>}
+     * @returns {Promise<ExerciseCategories>}
      * @throws {InternalServerError} If failed to update exercise category
      */
-    async updateExerciseCategory(id, data) {
+    async updateExerciseCategory(exerciseCategory, data) {
         try {
-            await this.database.models.ExerciseCategories.update(data, {
-                where: { id: id },
-            });
+            exerciseCategory = await exerciseCategory.update(data);
 
-            return await this.database.models.ExerciseCategories.findOne({
-                attributes: {
-                    exclude: ['deleted_at'],
-                },
-                where: { id: id },
-            });
+            return exerciseCategory;
         } catch (error) {
             this.logger.error('Failed to update exercise category', error);
 
@@ -387,6 +381,7 @@ export default class SelectionService {
     /**
      * Remove exercise category
      *
+     * @deprecated
      * @param {number} id Exercise category id
      * @returns {Promise<boolean>}
      * @throws {InternalServerError} If failed to remove exercise category
@@ -523,6 +518,7 @@ export default class SelectionService {
      * @throws {InternalServerError} If failed to create content category
      */
     async createContentCategory(data) {
+        const t = await this.database.transaction();
         try {
             const surveyGroup = await this.database.models.SurveyQuestionGroups.create(
                 {
@@ -534,17 +530,21 @@ export default class SelectionService {
                 {
                     include: [
                         {
-                            model: this.database.models.SurveyQuestionGroupIds,
-                            as: 'question_ids',
+                            association: 'question_ids',
                         },
                     ],
+                    transaction: t,
                 },
             );
+
+            await t.commit();
 
             delete surveyGroup.dataValues.question_ids;
 
             return surveyGroup;
         } catch (error) {
+            await t.rollback();
+
             this.logger.error('Failed to create content category', error);
 
             throw new exceptions.InternalServerError('Failed to create content category', error);
@@ -553,41 +553,40 @@ export default class SelectionService {
 
     /**
      * Update content category
-     * @param {number} id Content category id
+     *
+     * @param {SurveyQuestionGroups} contentCategory SurveyQuestionGroups instance
      * @param {object} data
      * @param {string} data.description Content category value
      * @param {object} data.questionId Survey question ids
      * @returns {Promise<SurveyQuestionGroups>}
      * @throws {InternalServerError} If failed to update content category
      */
-    async updateContentCategory(id, data) {
+    async updateContentCategory(contentCategory, data) {
+        const t = await this.database.transaction();
         try {
-            await this.database.models.SurveyQuestionGroups.update(
-                { description: data.description },
-                {
-                    where: { id: id },
-                },
-            );
-
-            await this.database.models.SurveyQuestionGroupIds.destroy({
-                where: { group_id: id },
-                force: true,
-            });
+            [contentCategory] = await Promise.all([
+                contentCategory.update(data, { transaction: t }),
+                this.database.models.SurveyQuestionGroupIds.destroy({
+                    where: { group_id: contentCategory.id },
+                    force: true,
+                    transaction: t,
+                }),
+            ]);
 
             await this.database.models.SurveyQuestionGroupIds.bulkCreate(
                 data.questionId.map((questionId) => ({
-                    group_id: id,
+                    group_id: contentCategory.id,
                     question_id: questionId,
                 })),
+                { transaction: t },
             );
 
-            return await this.database.models.SurveyQuestionGroups.findOne({
-                attributes: {
-                    exclude: ['deleted_at', 'value'],
-                },
-                where: { id: id },
-            });
+            await t.commit();
+
+            return contentCategory;
         } catch (error) {
+            await t.rollback();
+
             this.logger.error('Failed to update content category', error);
 
             throw new exceptions.InternalServerError('Failed to update content category', error);
@@ -597,24 +596,24 @@ export default class SelectionService {
     /**
      * Remove content category
      *
-     * @param {number} id Content category id
-     * @returns {Promise<boolean>}
+     * @param {ContentCategories} contentCategory ContentCategories instance
+     * @returns {Promise<void>}
      * @throws {InternalServerError} If failed to remove content category
      */
-    async removeContentCategory(id) {
+    async removeContentCategory(contentCategory) {
+        const t = await this.database.transaction();
         try {
-            return this.database.transaction(async (transaction) => {
-                await this.database.models.SurveyQuestionGroupIds.destroy({
-                    where: { group_id: id },
-                    transaction: transaction,
-                });
+            await contentCategory.destroy({ transaction: t });
 
-                return this.database.models.SurveyQuestionGroups.destroy({
-                    where: { id },
-                    transaction: transaction,
-                });
+            await this.database.models.SurveyQuestionGroupIds.destroy({
+                where: { group_id: contentCategory.id },
+                transaction: t,
             });
+
+            await t.commit();
         } catch (error) {
+            await t.rollback();
+
             this.logger.error('Failed to remove content category', error);
 
             throw new exceptions.InternalServerError('Failed to remove content category', error);

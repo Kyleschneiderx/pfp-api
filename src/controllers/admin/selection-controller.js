@@ -17,16 +17,16 @@ export default class SelectionController {
         return res.status(201).json(category);
     }
 
-    async handleUpdateExerciseCategoryRoute({ req, res }) {
-        const category = await this.selectionService.updateExerciseCategory(req.params.id, {
+    async handleUpdateExerciseCategoryRoute({ req, res, exerciseCategory }) {
+        const category = await this.selectionService.updateExerciseCategory(exerciseCategory, {
             value: req.body.name,
         });
 
         return res.json(category);
     }
 
-    async handleRemoveExerciseCategoryRoute({ req, res }) {
-        await this.selectionService.removeExerciseCategory(req.params.id);
+    async handleRemoveExerciseCategoryRoute({ res, exerciseCategory }) {
+        await exerciseCategory.destroy();
 
         return res.json({ msg: 'Successfully removed category.' });
     }
@@ -40,8 +40,8 @@ export default class SelectionController {
         return res.status(201).json(category);
     }
 
-    async handleUpdateContentCategoryRoute({ req, res }) {
-        const category = await this.selectionService.updateContentCategory(req.params.id, {
+    async handleUpdateContentCategoryRoute({ req, res, contentCategory }) {
+        const category = await this.selectionService.updateContentCategory(contentCategory, {
             description: req.body.description,
             questionId: req.body.question_id,
         });
@@ -49,8 +49,8 @@ export default class SelectionController {
         return res.json(category);
     }
 
-    async handleRemoveContentCategoryRoute({ req, res }) {
-        await this.selectionService.removeContentCategory(req.params.id);
+    async handleRemoveContentCategoryRoute({ res, contentCategory }) {
+        await this.selectionService.removeContentCategory(contentCategory);
 
         return res.json({ msg: 'Successfully removed category.' });
     }
@@ -62,12 +62,12 @@ export default class SelectionController {
     }
 
     async handleUpdateRolePermissionRoute({ req, res, permission }) {
-        permission = await this.selectionService.updateRolePermission({
+        const rolePermission = await this.selectionService.updateRolePermission({
             role_id: req.params.role,
-            permission_id: req.params.permission,
+            permission_id: permission.id,
             is_active: req.body.is_active,
         });
 
-        return res.json(permission);
+        return res.json(rolePermission);
     }
 }
