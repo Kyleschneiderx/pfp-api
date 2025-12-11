@@ -1,4 +1,5 @@
 import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, SYSTEM_AUDITS } from '../constants/index.js';
+import MeetingResource from '../resources/meeting-resource.js';
 
 export default class ScheduleController {
     constructor({ scheduleService, loggerService, meetingService }) {
@@ -39,20 +40,20 @@ export default class ScheduleController {
         return res.json(schedule);
     }
 
-    async handleGetScheduleMeetingsRoute({ req, res }) {
-        const list = await this.meetingService.getMeetingList({
-            scheduleId: req.params.id,
-            meetingDate: req.query.meeting_date,
-            page: Number(req.query.page ?? REPORT_DEFAULT_PAGE),
-            pageItems: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),
+    async handleGetScheduleMeetingsRoute({ req, res, schedule }) {
+        const list = await this.meetingService.list({
+            schedule_id: schedule.id,
+            ...req.query,
         });
 
-        list.data.forEach((d) => {
+        const { data, ...metadata } = list;
+
+        data.forEach((d) => {
             delete d.dataValues.user_profile;
             delete d.dataValues.schedule;
         });
 
-        return res.json(list);
+        return res.json({ data: MeetingResource.collection(data), ...metadata });
     }
 
     async handleRemoveScheduleRoute({ req, res }) {

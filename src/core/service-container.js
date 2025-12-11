@@ -26,6 +26,8 @@ export default async () => {
 
     const resourceResolver = new utils.ResourceResolver({ logger: logger, database: database });
 
+    const keyManager = await database.models.EncryptKeys.attachKeyManager();
+
     const serviceContainer = {
         database: sequelize,
         repositories: repositories(fireStore),
@@ -60,10 +62,7 @@ export default async () => {
         revenuecat: revenuecat,
         facebookPixel: facebookPixel,
         openAiChat: openAiChat,
-        keyManager: await new utils.KeyManager({
-            model: sequelize.models.EncryptKeys,
-            masterKey: process.env.ENCRYPT_MASTER_KEY,
-        }).init(),
+        keyManager: keyManager,
         twilio: twilio,
         stripe: stripe,
         awsStorage: awsStorage,

@@ -3,14 +3,7 @@ import { v7 as uuid, validate as validateUuid } from 'uuid';
 import { Visibility } from '@flystorage/file-storage';
 import * as dateFns from 'date-fns';
 import * as exceptions from '../exceptions/index.js';
-import {
-    CANCELED_STATUS_ID,
-    COMPLETE_STATUS_ID,
-    INCOMPLETE_STATUS_ID,
-    INVITE_CREDIT_TYPE,
-    MEETING_AUDIO_PATH,
-    UPCOMING_STATUS_ID,
-} from '../constants/index.js';
+import { CANCELED_STATUS_ID, COMPLETE_STATUS_ID, INCOMPLETE_STATUS_ID, MEETING_AUDIO_PATH, UPCOMING_STATUS_ID } from '../constants/index.js';
 
 export default class MeetingService {
     constructor({ logger, database, helper, keyManager, twilio, awsStorage, openai, stripe, openAiChat, queryBuilder }) {
@@ -151,11 +144,11 @@ export default class MeetingService {
      * Create schedule
      *
      * @param {object} data
-     * @param {string} data.userId User id
-     * @param {string} data.scheduleId Schedule id
-     * @param {string} data.stripePriceId Stripe price id
+     * @param {string} data.user_id User id
+     * @param {string} data.schedule_id Schedule id
+     * @param {string} data.stripe_price_id Stripe price id
      * @param {string} data.voucher_id Voucher id
-     * @param {string} data.startsAt Meeting start date
+     * @param {string} data.starts_at Meeting start date
      * @returns {Promise<Meetings>} Meetings model instance
      * @throws {InternalServerError} If failed to create meeting
      */
@@ -165,15 +158,18 @@ export default class MeetingService {
             const [schedule, user] = await Promise.all([
                 this.database.models.Schedules.findOne({
                     attributes: { exclude: ['deleted_at'] },
-                    where: { id: data.scheduleId },
+                    where: { id: data.schedule_id },
                 }),
-                this.database.models.Users.scope(['withProfile']).findOne({ where: { id: data.userId } }),
+                this.database.models.Users.findOne({
+                    where: { id: data.user_id },
+                    include: [{ association: 'user_profile' }],
+                }),
             ]);
 
             let visitDiscount = null;
             if (data.voucher_id) {
                 visitDiscount = await this.database.models.UserPromoCodes.findOne({
-                    where: { user_id: data.userId, id: data.voucher_id, claimed_at: null },
+                    where: { user_id: data.user_id, id: data.voucher_id, claimed_at: null },
                     order: [['id', 'ASC']],
                 });
             }
@@ -188,7 +184,7 @@ export default class MeetingService {
                 await user.save({ transaction: t });
             }
 
-            const price = await this.stripe.prices.retrieve(data.stripePriceId);
+            const price = await this.stripe.prices.retrieve(data.stripe_price_id);
 
             const duration = Number(price.metadata.duration ?? 0);
 
@@ -200,12 +196,12 @@ export default class MeetingService {
                     },
                     [Sequelize.Op.or]: {
                         starts_at: {
-                            [Sequelize.Op.gte]: data.startsAt,
-                            [Sequelize.Op.lte]: dateFns.addMinutes(data.startsAt, duration),
+                            [Sequelize.Op.gte]: data.starts_at,
+                            [Sequelize.Op.lte]: dateFns.addMinutes(data.starts_at, duration),
                         },
                         ends_at: {
-                            [Sequelize.Op.gt]: data.startsAt,
-                            [Sequelize.Op.lt]: dateFns.addMinutes(data.startsAt, duration),
+                            [Sequelize.Op.gt]: data.starts_at,
+                            [Sequelize.Op.lt]: dateFns.addMinutes(data.starts_at, duration),
                         },
                     },
                 },
@@ -216,16 +212,16 @@ export default class MeetingService {
 
             const meeting = await this.database.models.Meetings.create(
                 {
-                    user_id: data.userId,
+                    user_id: data.user_id,
                     schedule_id: schedule.id,
                     slug: uuid(),
                     duration: duration,
                     timezone: schedule.timezone,
                     status_id: UPCOMING_STATUS_ID,
-                    stripe_price_id: data.stripePriceId,
+                    stripe_price_id: data.stripe_price_id,
                     benefit_id: visitDiscount?.id,
-                    starts_at: data.startsAt,
-                    ends_at: dateFns.addMinutes(data.startsAt, duration),
+                    starts_at: data.starts_at,
+                    ends_at: dateFns.addMinutes(data.starts_at, duration),
                 },
                 { transaction: t },
             );
@@ -235,9 +231,9 @@ export default class MeetingService {
                 await visitDiscount.save({ transaction: t });
             }
 
-            meeting.setDataValue('schedule', schedule);
-
             await t.commit();
+
+            meeting.schedule = schedule;
 
             return meeting;
         } catch (error) {
@@ -280,6 +276,82 @@ export default class MeetingService {
     /**
      * Get meeting list
      *
+     * @param {object} filter
+     * @param {string=} filter.user_id Meeting user id
+     * @param {string=} filter.search Meeting searchable (schedule name, user name, user email, etc...)
+     * @param {number=} filter.schedule_id Schedule id
+     * @param {number=} filter.status_id Status id
+     * @param {string=} filter.slug Meeting slug
+     * @param {string=} filter.name Meeting name
+     * @param {string=} filter.starts_at Meeting start date
+     * @param {string=} filter.ends_at Meeting end date
+     * @param {string=} filter.meeting_date Meeting date
+     * @param {Array=} filter.sort Field and order to be use for sorting
+     * @example [ [ {field}:{order} ] ]
+     * @param {number=} filter.page Page for list to navigate
+     * @param {number=} filter.page_items Number of items return per page
+     * @returns {Promise<{
+     * data: Schedules[],
+     * page: number,
+     * page_items: number,
+     * max_page: number
+     * }>} Schedules instance and pagination details
+     * @throws {InternalServerError} If failed to get schedule list
+     * @throws {NotFoundError} If no records found
+     */
+    async list(filter) {
+        const builder = this.queryBuilder.init(filter);
+
+        try {
+            const list = builder.paginateResult(
+                await this.database.models.Meetings.findAndCountAll({
+                    nest: true,
+                    subQuery: false,
+                    attributes: {
+                        exclude: ['transcription'],
+                    },
+                    where: {
+                        ...builder.allowedFilter('user_id'),
+                        ...builder.allowedFilter('schedule_id'),
+                        ...builder.allowedFilter('status_id'),
+                        ...builder.allowedFilter('slug'),
+                        ...builder.allowedSearch(['schedule.name', 'user.user_profile.name', 'user.email']),
+                        ...builder.allowedFilter({ field: 'name', op: 'substring' }),
+                        ...(filter.starts_at && { starts_at: { [Sequelize.Op.gte]: filter.starts_at } }),
+                        ...(filter.starts_at && filter.ends_at && { ends_at: { [Sequelize.Op.lte]: filter.ends_at } }),
+                        ...builder.allowedFilter({
+                            field: 'meeting_date',
+                            column: 'starts_at',
+                            op: 'and',
+                            callback: (value) => [{ [Sequelize.Op.gte]: `${value}T00:00:00.000Z` }, { [Sequelize.Op.lte]: `${value}T23:59:59.000Z` }],
+                        }),
+                    },
+                    ...builder.allowedInclude([['schedule', () => ({ include: [{ association: 'user_profile' }] })], 'user_profile', 'status']),
+                    ...builder.allowedSort(['id', 'name', 'starts_at', 'ends_at']),
+                    ...builder.allowedPaginate(),
+                }),
+            );
+
+            if (!list.data.length) throw new exceptions.NotFound('No records found.');
+
+            list.data.forEach((row) => {
+                row.decryptData();
+            });
+
+            return list;
+        } catch (error) {
+            if (error instanceof exceptions.NotFound) throw error;
+
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get meetings', error);
+        }
+    }
+
+    /**
+     * Get meeting list
+     *
+     * @deprecated
      * @param {object} filter
      * @param {string=} filter.userId Meeting user id
      * @param {string=} filter.search Meeting searchable (schedule name, user name, user email, etc...)
@@ -383,6 +455,7 @@ export default class MeetingService {
     /**
      * Get meeting by id
      *
+     * @deprecated
      * @param {number} id Meeting id/slug
      * @returns {Promise<Meetings>} Meeting instance
      * @throws {InternalServerError} If failed to get meeting
@@ -462,6 +535,7 @@ export default class MeetingService {
     /**
      * Remove meeting
      *
+     * @deprecated
      * @param {number} id Meeting id
      * @returns {boolean}
      * @throws {InternalServerError} If failed to remove meeting
@@ -479,23 +553,24 @@ export default class MeetingService {
     /**
      * Update meeting
      *
+     * @param {Meetings} meeting Meeting instance
      * @param {object} data
      * @param {number} data.id Meeting id
-     * @param {string=} data.stripePriceId Stripe price id
-     * @param {string=} data.startsAt Meeting start date
+     * @param {string=} data.stripe_price_id Stripe price id
+     * @param {string=} data.starts_at Meeting start date
      * @returns {Promise<Meetings>} Schedules model instance
      * @throws {InternalServerError} If failed to update meeting
      */
-    async updateMeeting(data) {
+    async updateMeeting(meeting, data) {
         try {
-            const meeting = await this.database.models.Meetings.scope(['withSchedule']).findOne({ where: { id: data.id } });
+            await meeting.reload({ include: [{ association: 'schedule' }] });
 
-            meeting.stripe_price_id = data.stripePriceId ?? meeting.stripe_price_id;
+            meeting.stripe_price_id = data.stripe_price_id ?? meeting.stripe_price_id;
 
-            if (!dateFns.isEqual(new Date(meeting.starts_at), new Date(data.startsAt))) {
-                meeting.ends_at = dateFns.addMinutes(data.startsAt, meeting.schedule.duration);
+            if (!dateFns.isEqual(new Date(meeting.starts_at), new Date(data.starts_at))) {
+                meeting.ends_at = dateFns.addMinutes(data.starts_at, meeting.schedule.duration);
             }
-            meeting.starts_at = data.startsAt ?? meeting.starts_at;
+            meeting.starts_at = data.starts_at ?? meeting.starts_at;
 
             await meeting.save();
 
@@ -514,13 +589,14 @@ export default class MeetingService {
     /**
      * Cancel meeting
      *
-     * @param {number} id Meeting id
+     * @param {Meetings} meeting Meeting instance
      * @returns {Promise<Meeting>}
      * @throws {InternalServerError} If failed to cancel meeting
      */
-    async cancelMeeting(id) {
+    async cancelMeeting(meeting) {
+        const t = await this.database.transaction();
         try {
-            const meeting = await this.database.models.Meetings.scope(['withBenefit']).findOne({ where: { id: id } });
+            await meeting.reload({ include: [{ association: 'benefit' }] });
 
             meeting.canceled_at = new Date();
 
@@ -529,13 +605,17 @@ export default class MeetingService {
             if (meeting.benefit) {
                 meeting.benefit.claimed_at = null;
 
-                await meeting.benefit.save();
+                await meeting.benefit.save({ transaction: t });
             }
 
-            await meeting.save();
+            await meeting.save({ transaction: t });
+
+            await t.commit();
 
             return meeting;
         } catch (error) {
+            await t.rollback();
+
             this.logger.error(error.message, error);
 
             throw new exceptions.InternalServerError('Failed to cancel meeting', error);
@@ -545,23 +625,22 @@ export default class MeetingService {
     /**
      * Draft meeting
      *
+     * @param {Meetings} meeting Meeting instance
      * @param {object} data
      * @param {number} data.id Meeting id
-     * @param {object} data.soapNotes Meeting SOAP notes
+     * @param {object} data.soap_notes Meeting SOAP notes
      * @returns {Promise<Meeting>}
      * @throws {InternalServerError} If failed to draft meeting
      */
-    async draftMeeting(data) {
+    async draftMeeting(meeting, data) {
         try {
-            const meeting = await this.database.models.Meetings.findOne({ where: { id: data.id } });
-
             const activeKey = this.keyManager.getActiveKey();
 
             const encryptMeta = { ...(meeting.encrypt_meta ?? {}) };
 
             meeting.status_id = INCOMPLETE_STATUS_ID;
 
-            const encryptedSoapNotes = this.keyManager.encrypt(activeKey.key, JSON.stringify(data.soapNotes));
+            const encryptedSoapNotes = this.keyManager.encrypt(activeKey.key, JSON.stringify(data.soap_notes));
             encryptMeta.soap_notes = {
                 iv: encryptedSoapNotes.iv,
                 tag: encryptedSoapNotes.tag,
@@ -573,7 +652,7 @@ export default class MeetingService {
 
             await meeting.save();
 
-            meeting.dataValues.soap_notes = data.soapNotes;
+            meeting.soap_notes = data.soap_notes;
 
             delete meeting.dataValues.encrypt_meta;
 
@@ -590,25 +669,21 @@ export default class MeetingService {
     /**
      * Complete meeting
      *
+     * @param {Meetings} meeting Meeting instance
      * @param {object} data
      * @param {number} data.id Meeting id
-     * @param {object} data.soapNotes Meeting SOAP notes
+     * @param {object} data.soap_notes Meeting SOAP notes
      * @returns {Promise<Meeting>}
      * @throws {InternalServerError} If failed to complete meeting
      */
-    async completeMeeting(data) {
+    async completeMeeting(meeting, data) {
         try {
-            const meeting = await this.database.models.Meetings.scope(['withBenefit']).findOne({ where: { id: data.id } });
+            await meeting.reload({ include: [{ association: 'benefit' }] });
 
             const [user, price] = await Promise.all([
                 this.database.models.Users.findOne({ where: { id: meeting.user_id } }),
                 this.stripe.prices.retrieve(meeting.stripe_price_id),
             ]);
-
-            let coupon = null;
-            if (meeting?.stripe_coupon_id) {
-                coupon = await this.stripe.coupons.retrieve(meeting?.stripe_coupon_id);
-            }
 
             const activeKey = this.keyManager.getActiveKey();
 
@@ -618,11 +693,11 @@ export default class MeetingService {
 
             meeting.status_id = COMPLETE_STATUS_ID;
 
-            if (!data.soapNotes.subjective || !data.soapNotes.objective || !data.soapNotes.assessment || !data.soapNotes.progress) {
+            if (!data.soap_notes.subjective || !data.soap_notes.objective || !data.soap_notes.assessment || !data.soap_notes.progress) {
                 throw new exceptions.UnprocessableEntity('You have to complete the SOAP notes to complete the meeting');
             }
 
-            const encryptedSoapNotes = this.keyManager.encrypt(activeKey.key, JSON.stringify(data.soapNotes));
+            const encryptedSoapNotes = this.keyManager.encrypt(activeKey.key, JSON.stringify(data.soap_notes));
             encryptMeta.soap_notes = {
                 iv: encryptedSoapNotes.iv,
                 tag: encryptedSoapNotes.tag,
@@ -632,21 +707,19 @@ export default class MeetingService {
 
             meeting.encrypt_meta = encryptMeta;
 
-            if (meeting?.benefit?.type !== INVITE_CREDIT_TYPE.DISCOVERY_CALL) {
-                await this.stripe.paymentIntents.create({
-                    customer: user.stripe_id,
-                    payment_method: user.default_card_id,
-                    description: 'Pelvic Floor Pro Telehealth Visit Payment',
-                    confirm: true,
-                    off_session: true,
-                    amount: coupon ? price.unit_amount * (coupon.percent_off / 100) : price.unit_amount,
-                    currency: price.currency,
-                });
-            }
+            await this.stripe.paymentIntents.create({
+                customer: user.stripe_id,
+                payment_method: user.default_card_id,
+                description: 'Pelvic Floor Pro Telehealth Visit Payment',
+                confirm: true,
+                off_session: true,
+                amount: meeting.benefit ? price.unit_amount * (meeting.benefit.percent_off / 100) : price.unit_amount,
+                currency: price.currency,
+            });
 
             await meeting.save();
 
-            meeting.dataValues.soap_notes = data.soapNotes;
+            meeting.soap_notes = data.soap_notes;
 
             delete meeting.dataValues.encrypt_meta;
 
@@ -747,34 +820,23 @@ export default class MeetingService {
     /**
      * Transcribe meeting audio
      *
-     * @param {number} meetingId Meeting id
+     * @param {Meetings} meeting Meeting instance
      * @throws {UnprocessableEntity} If meeting captured audio not found
      * @throws {InternalServerError} If failed to transcribe
      */
-    async generateTranscription(meetingId) {
-        let meeting;
-        try {
-            meeting = await this.database.models.Meetings.findOne({ where: { id: meetingId } });
-        } catch (error) {
-            this.logger.error(error.message, error);
-
-            throw error;
-        }
-
+    async generateTranscription(meeting) {
         this._transcribeAudio(meeting).catch((error) => this.logger.error(error.message, error));
     }
 
     /**
      * Transcribe meeting audio
      *
-     * @param {number} meetingId Meeting id
+     * @param {Meetings} meeting Meeting instance
      * @throws {UnprocessableEntity} If meeting captured audio not found
      * @throws {InternalServerError} If failed to transcribe
      */
-    async generateSoapNotes(meetingId) {
+    async generateSoapNotes(meeting) {
         try {
-            const meeting = await this.database.models.Meetings.findOne({ where: { id: meetingId } });
-
             const encryptMeta = meeting.encrypt_meta;
 
             const transcriptionEncryptKey = encryptMeta?.transcription ? this.keyManager.getKeyById(encryptMeta.transcription.kid) : null;

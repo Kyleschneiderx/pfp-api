@@ -1,3 +1,5 @@
+import KeyManager from '../../utils/key-manager.js';
+
 export default (sequelize, DataTypes) => {
     const model = sequelize.define(
         'EncryptKeys',
@@ -36,5 +38,18 @@ export default (sequelize, DataTypes) => {
             indexes: [],
         },
     );
+    model.attachKeyManager = async function () {
+        if (this.keyManager) return null;
+
+        const keyManager = new KeyManager({
+            model: model,
+            masterKey: process.env.ENCRYPT_MASTER_KEY,
+        });
+        await keyManager.init();
+
+        this.keyManager = keyManager;
+
+        return keyManager;
+    };
     return model;
 };
