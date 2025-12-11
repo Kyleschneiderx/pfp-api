@@ -101,4 +101,24 @@ export default class ResourceResolver {
 
         return ['promoCode', resource];
     }
+
+    async exerciseCategory(req) {
+        const fieldValue = this._extractFieldValue(req, 'exerciseCategory');
+
+        if (!fieldValue) return null;
+
+        const resource = await this._findResource(this.database.models.ExerciseCategories, fieldValue);
+
+        return ['exerciseCategory', resource];
+    }
+
+    async contentCategory(req) {
+        const fieldValue = this._extractFieldValue(req, 'contentCategory');
+
+        if (!fieldValue) return null;
+
+        const resource = await this._findResource(this.database.models.SurveyQuestionGroups, fieldValue);
+
+        return ['contentCategory', resource];
+    }
 }

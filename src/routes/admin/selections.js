@@ -14,14 +14,11 @@ export default ({ selectionControllerAdmin, routeResolver, ...container }) => {
     );
 
     router.put(
-        '/exercise-categories/:id',
-        resolver.validate(validations.exerciseCategoryValidation({ ...container, isUpdate: true })).resolve('handleUpdateExerciseCategoryRoute'),
+        '/exercise-categories/:exerciseCategory',
+        resolver.validate(validations.exerciseCategoryValidation(container)).resolve('handleUpdateExerciseCategoryRoute'),
     );
 
-    router.delete(
-        '/exercise-categories/:id',
-        resolver.validate(validations.exerciseCategoryValidation({ ...container, isDelete: true })).resolve('handleRemoveExerciseCategoryRoute'),
-    );
+    router.delete('/exercise-categories/:exerciseCategory', resolver.resolve('handleRemoveExerciseCategoryRoute'));
 
     router.post(
         '/content-categories',
@@ -29,14 +26,11 @@ export default ({ selectionControllerAdmin, routeResolver, ...container }) => {
     );
 
     router.put(
-        '/content-categories/:id',
-        resolver.validate(validations.contentCategoryValidation({ ...container, isUpdate: true })).resolve('handleUpdateContentCategoryRoute'),
+        '/content-categories/:contentCategory',
+        resolver.validate(validations.contentCategoryValidation(container)).resolve('handleUpdateContentCategoryRoute'),
     );
 
-    router.delete(
-        '/content-categories/:id',
-        resolver.validate(validations.contentCategoryValidation({ ...container, isDelete: true })).resolve('handleRemoveContentCategoryRoute'),
-    );
+    router.delete('/content-categories/:contentCategory', resolver.resolve('handleRemoveContentCategoryRoute'));
 
     router.get('/roles/:role/permissions', resolver.resolve('handleGetRolePermissionsRoute'));
 
