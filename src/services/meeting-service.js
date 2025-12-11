@@ -194,6 +194,7 @@ export default class MeetingService {
 
             const hasConflictSlot = await this.database.models.Meetings.count({
                 where: {
+                    schedule_id: schedule.id,
                     status_id: {
                         [Sequelize.Op.ne]: CANCELED_STATUS_ID,
                     },
