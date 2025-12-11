@@ -326,7 +326,11 @@ export default class MeetingService {
                             callback: (value) => [{ [Sequelize.Op.gte]: `${value}T00:00:00.000Z` }, { [Sequelize.Op.lte]: `${value}T23:59:59.000Z` }],
                         }),
                     },
-                    ...builder.allowedInclude([['schedule', () => ({ include: [{ association: 'user_profile' }] })], 'user_profile', 'status']),
+                    ...builder.allowedInclude([
+                        ['schedule', () => ({ include: [{ association: 'user_profile' }] })],
+                        ['user_profile', () => ({ required: true })],
+                        'status',
+                    ]),
                     ...builder.allowedSort(['id', 'name', 'starts_at', 'ends_at']),
                     ...builder.allowedPaginate(),
                 }),
