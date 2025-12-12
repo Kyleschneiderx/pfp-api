@@ -25,7 +25,7 @@ export default class MeetingController extends BaseController {
             return null;
         }
 
-        const room = await this.meetingService.getMeetingById(roomId);
+        const room = await this.meetingService.get({ id: roomId });
         if (!room) {
             socket.emit('server_error', this.errMsg('Meeting does not exist.'));
             return null;

@@ -152,7 +152,7 @@ export default class MeetingService {
      * @returns {Promise<Meetings>} Meetings model instance
      * @throws {InternalServerError} If failed to create meeting
      */
-    async createMeeting(data) {
+    async create(data) {
         const t = await this.database.transaction();
         try {
             const [schedule, user] = await Promise.all([
@@ -537,6 +537,41 @@ export default class MeetingService {
     }
 
     /**
+     * Get meeting
+     *
+     * @param {object} filter
+     * @param {string=} filter.id Meeting id
+     * @returns {Promise<Meetings>} Meeting instance
+     * @throws {InternalServerError} If failed to get meeting
+     */
+    async get(filter) {
+        const builder = this.queryBuilder.init(filter);
+        try {
+            const meeting = await this.database.models.Meetings.findOne({
+                nest: true,
+                subQuery: false,
+                logging: console.log,
+                ...builder.allowedInclude([
+                    ['schedule', () => ({ include: [{ association: 'user_profile' }] })],
+                    ['user_profile', () => ({ required: true })],
+                    'status',
+                ]),
+                where: {
+                    ...(validateUuid(filter.id) ? { slug: filter.id } : { id: filter.id }),
+                },
+            });
+
+            meeting.decryptData();
+
+            return meeting;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get meeting', error);
+        }
+    }
+
+    /**
      * Remove meeting
      *
      * @deprecated
@@ -544,7 +579,7 @@ export default class MeetingService {
      * @returns {boolean}
      * @throws {InternalServerError} If failed to remove meeting
      */
-    async removeMeeting(id) {
+    async remove(id) {
         try {
             return await this.database.models.Meetings.destroy({ where: { id: id } });
         } catch (error) {
@@ -565,7 +600,7 @@ export default class MeetingService {
      * @returns {Promise<Meetings>} Schedules model instance
      * @throws {InternalServerError} If failed to update meeting
      */
-    async updateMeeting(meeting, data) {
+    async update(meeting, data) {
         try {
             await meeting.reload({ include: [{ association: 'schedule' }] });
 
@@ -917,6 +952,12 @@ export default class MeetingService {
         }
     }
 
+    /**
+     * Get daily meeting reminder
+     *
+     * @returns {Promise<Meetings[]>} Daily meeting reminder list
+     * @throws {InternalServerError} If failed to get daily meeting reminder
+     */
     async getDailyMeetingReminder() {
         try {
             const dateNow = new Date();
@@ -937,6 +978,12 @@ export default class MeetingService {
         }
     }
 
+    /**
+     * Get incoming meeting reminder
+     *
+     * @returns {Promise<Meetings[]>} Incoming meeting reminder list
+     * @throws {InternalServerError} If failed to get incoming meeting reminder
+     */
     async getIncomingMeetingReminder() {
         try {
             const dateNow = new Date();
@@ -957,6 +1004,11 @@ export default class MeetingService {
         }
     }
 
+    /**
+     * Cleanup expired meeting
+     *
+     * @throws {InternalServerError} If failed to cleanup expired meeting
+     */
     async cleanupExpiredMeeting() {
         try {
             const dateNow = new Date().toISOString();
