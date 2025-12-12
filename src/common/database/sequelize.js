@@ -28,7 +28,6 @@ Object.keys(sequelize.models).forEach(async (key) => {
 
             let decryptedData = keyManager.decrypt(encryptKey.key, this[metaKey], meta.iv, meta.tag);
 
-            // console.log('here', encryptKey);
             try {
                 decryptedData = JSON.parse(decryptedData);
             } catch (e) {

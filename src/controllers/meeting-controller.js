@@ -1,4 +1,4 @@
-import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, SYSTEM_AUDITS } from '../constants/index.js';
+import { SYSTEM_AUDITS } from '../constants/index.js';
 import MeetingResource from '../resources/meeting-resource.js';
 
 export default class MeetingController {
@@ -9,7 +9,7 @@ export default class MeetingController {
     }
 
     async handleCreateMeetingRoute({ req, res }) {
-        const meeting = await this.meetingService.createMeeting({
+        const meeting = await this.meetingService.create({
             user_id: req.auth.user_id,
             ...req.body,
         });

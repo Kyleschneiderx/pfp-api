@@ -1,12 +1,4 @@
-import {
-    REPORT_DEFAULT_PAGE,
-    REPORT_DEFAULT_ITEMS,
-    INACTIVE_STATUS_ID,
-    APP_SETUP_ACCOUNT_URL,
-    SYSTEM_AUDITS,
-    ADMIN_ACCOUNT_TYPE_ID,
-    ROLES,
-} from '../../constants/index.js';
+import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, INACTIVE_STATUS_ID, APP_SETUP_ACCOUNT_URL, SYSTEM_AUDITS, ROLES } from '../../constants/index.js';
 
 export default class UserController {
     constructor({

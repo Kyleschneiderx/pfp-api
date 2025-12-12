@@ -50,7 +50,7 @@ export default class MeetingController {
     }
 
     async handleUpdateMeetingRoute({ req, res, meeting }) {
-        meeting = await this.meetingService.updateMeeting(meeting, {
+        meeting = await this.meetingService.update(meeting, {
             stripe_price_id: req.body.stripe_price_id,
             starts_at: req.body.starts_at,
         });
