@@ -308,7 +308,7 @@ export default class MiscellaneousService {
                     {
                         model: this.database.models.UserSurveyQuestionAnswers,
                         as: 'user_survey_question_answer',
-                        attributes: ['yes_no', 'if_yes_how_much_bother'],
+                        attributes: ['yes_no', 'if_yes_how_much_bother', 'updated_at'],
                         required: false,
                         where: {
                             user_id: userId,
