@@ -1147,34 +1147,4 @@ export default class UserService {
             throw new exceptions.InternalServerError('Failed to get user recommended pf plan', error);
         }
     }
-
-    /**
-     * Link stripe custom id to user
-     * @param {number} userId User account id
-     * @param {string} stripeId Stripe customer id
-     * @returns {Promise<void>}
-     * @throws {InternalServerError} If failed to link stripe id
-     */
-    async linkStripe(userId, stripeId) {
-        try {
-            const user = await this.database.models.Users.findOne({
-                nest: true,
-                subQuery: false,
-                attributes: ['id', 'email', 'stripe_id', 'last_login_at', 'verified_at', 'created_at', 'updated_at'],
-                where: {
-                    id: userId,
-                },
-            });
-
-            user.stripe_id = stripeId;
-
-            await user.save();
-
-            return user;
-        } catch (error) {
-            this.logger.error(error.message, error);
-
-            throw new exceptions.InternalServerError('Failed to link stripe id', error);
-        }
-    }
 }
