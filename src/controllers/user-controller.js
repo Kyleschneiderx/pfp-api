@@ -4,6 +4,7 @@ import PfPlanResource from '../resources/pf-plan-resource.js';
 import UserPromoCodeResource from '../resources/user-promo-code-resource.js';
 import PfPlanDailyResource from '../resources/pf-plan-daily-resource.js';
 import UserResource from '../resources/user-resource.js';
+import UserProfileResource from '../resources/user-profile-resource.js';
 
 export default class UserController {
     constructor({
@@ -92,11 +93,10 @@ export default class UserController {
         });
     }
 
-    async handleUpdateUserRoute({ req, res }) {
-        const user = await this.userService.updateUserAccount({
-            userId: req.params.user_id,
+    async handleUpdateUserRoute({ req, res, user }) {
+        user = await this.userService.update(user, {
             name: req.body.name,
-            contactNumber: req.body.contact_number,
+            contact_number: req.body.contact_number,
             birthdate: req.body.birthdate,
             description: req.body.description,
             is_pregnant: req.body.is_pregnant,
@@ -137,9 +137,8 @@ export default class UserController {
         return res.json({ msg: 'Password successfully changed.' });
     }
 
-    async handleUploadUserPhotoRoute({ req, res }) {
-        const user = await this.userService.updateUserAccount({
-            userId: req.params.user_id,
+    async handleUploadUserPhotoRoute({ req, res, user }) {
+        user = await this.userService.update(user, {
             photo: req.files?.photo,
         });
 
@@ -148,7 +147,9 @@ export default class UserController {
             resource_type: user.constructor.getTableName(),
         });
 
-        return res.json({ photo: user.user_profile.photo });
+        const userProfile = new UserProfileResource(user.user_profile).toJSON();
+
+        return res.json({ photo: userProfile.photo });
     }
 
     async handleGetUserPfPlanProgressRoute({ req, res }) {

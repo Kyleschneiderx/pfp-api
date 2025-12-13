@@ -34,7 +34,7 @@ export default ({ userControllerAdmin, routeResolver, ...container }) => {
 
     router.post('/', resolver.validate(validations.createUserValidation(container)).resolve('handleCreateUserRoute'));
 
-    router.put('/:user_id', resolver.validate(validations.updateUserValidation(container)).resolve('handleUpdateUserRoute'));
+    router.put('/:user', resolver.validate(validations.updateUserValidation(container)).resolve('handleUpdateUserRoute'));
 
     router.delete('/:user_id', resolver.validate(validations.removeUserValidation(container)).resolve('handleRemoveUserRoute'));
 

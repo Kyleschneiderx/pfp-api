@@ -17,7 +17,6 @@ export default (sequelize, DataTypes) => {
         }
 
         if (uploads.length) {
-            console.log('uploading');
             await Promise.all(uploads);
         }
     };

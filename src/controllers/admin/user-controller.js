@@ -56,15 +56,14 @@ export default class UserController {
         return res.status(201).json(new UserResource(user));
     }
 
-    async handleUpdateUserRoute({ req, res }) {
-        const user = await this.userService.updateUserAccount({
-            userId: req.params.user_id,
+    async handleUpdateUserRoute({ req, res, user }) {
+        user = await this.userService.update(user, {
             email: req.body.email,
             name: req.body.name,
-            contactNumber: req.body.contact_number,
+            contact_number: req.body.contact_number,
             birthdate: req.body.birthdate,
             description: req.body.description,
-            typeId: req.body.type_id,
+            type_id: req.body.type_id,
             photo: req.files?.photo,
             is_pregnant: req.body.is_pregnant,
             trimester: req.body.trimester,
@@ -78,7 +77,7 @@ export default class UserController {
             resource_type: user.constructor.getTableName(),
         });
 
-        return res.json(user);
+        return res.json(new UserResource(user));
     }
 
     async handleRemoveUserRoute({ req, res }) {

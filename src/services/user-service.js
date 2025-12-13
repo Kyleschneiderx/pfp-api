@@ -467,6 +467,11 @@ export default class UserService {
         }
     }
 
+    /**
+     * @deprecated
+     * @param {*} data
+     * @returns
+     */
     async createUserAccount(data) {
         let storeResponse;
         try {
@@ -680,22 +685,71 @@ export default class UserService {
 
     /**
      * Update user account
+     *
+     * @param {Users} user Users model instance
      * @param {object} data
-     * @param {number} data.userId User account id
      * @param {string=} data.email User account email address
+     * @param {number=} data.type_id User account user type id
      * @param {string=} data.name User account full name
      * @param {string=} data.birthdate User account birthdate
-     * @param {string=} data.contactNumber User account contact number
+     * @param {string=} data.contact_number User account contact number
      * @param {string=} data.description User account description
-     * @param {number=} data.typeId User account user type id
+     * @param {boolean=} data.given_birth_last_six_months User account given birth last six months
+     * @param {number=} data.months_postpartum User account months postpartum
      * @param {boolean=} data.is_pregnant User account is pregnant
      * @param {number=} data.trimester User account trimester
      * @param {string=} data.gender User account gender
      * @param {object=} data.photo User account photo
      * @returns {Promise<Users>} Users model instance
-     * @throws {InternalServerError} If failed to process photo
      * @throws {InternalServerError} If failed to update user
-     * @throws {InternalServerError} If failed to update profile
+     */
+    async update(user, data) {
+        const t = await this.database.transaction();
+        try {
+            await user.reload({ include: ['user_profile'] });
+
+            await Promise.all([
+                user.update(
+                    {
+                        email: data.email,
+                        type_id: data.type_id,
+                    },
+                    { transaction: t },
+                ),
+                user.user_profile.update(
+                    {
+                        name: data.name,
+                        contact_number: data.contactNumber,
+                        birthdate: data.birthdate,
+                        description: data.description,
+                        photo: JSON.stringify(data.photo),
+                        is_pregnant: data.is_pregnant,
+                        trimester: data.trimester,
+                        gender: data.gender,
+                        given_birth_last_six_months: data.given_birth_last_six_months,
+                        months_postpartum: data.months_postpartum,
+                    },
+                    { transaction: t },
+                ),
+            ]);
+
+            await t.commit();
+
+            return user;
+        } catch (error) {
+            await t.rollback();
+
+            this.logger.error('Failed to update user', error);
+
+            throw new exceptions.InternalServerError('Failed to update user', error);
+        }
+    }
+
+    /**
+     *
+     * @deprecated
+     * @param {*} data
+     * @returns
      */
     async updateUserAccount(data) {
         let storeResponse;

@@ -15,7 +15,7 @@ export default ({ verifyPremiumUser, verifyUser, userController, routeResolver, 
 
     router.delete('/delete-account', resolver.resolve('handleRemoveUserViaAppRoute'));
 
-    router.put('/:user_id', resolver.validate(validations.updateUserValidation(container)).resolve('handleUpdateUserRoute'));
+    router.put('/:user', resolver.validate(validations.updateUserValidation(container)).resolve('handleUpdateUserRoute'));
 
     router.get('/:user_id', resolver.validate(commonValidations.userAccessUserIdValidation(container)).resolve('handleGetUserRoute'));
 
@@ -33,7 +33,7 @@ export default ({ verifyPremiumUser, verifyUser, userController, routeResolver, 
     );
 
     router.put(
-        '/:user_id/photo',
+        '/:user/photo',
         resolver
             .validate(commonValidations.userAccessUserIdValidation(container))
             .validate(commonValidations.photoValidation({ field: 'photo', ...container, isRequired: true }))
