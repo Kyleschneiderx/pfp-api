@@ -1,4 +1,5 @@
 import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, INACTIVE_STATUS_ID, APP_SETUP_ACCOUNT_URL, SYSTEM_AUDITS, ROLES } from '../../constants/index.js';
+import UserResource from '../../resources/user-resource.js';
 
 export default class UserController {
     constructor({
@@ -30,20 +31,14 @@ export default class UserController {
     }
 
     async handleCreateUserRoute({ req, res }) {
-        try {
-            req.body.is_pregnant = JSON.parse(req.body.is_pregnant);
-        } catch (error) {
-            /** empty */
-        }
-
-        const user = await this.userService.createUserAccount({
+        const user = await this.userService.create({
             email: req.body.email,
             name: req.body.name,
-            contactNumber: req.body.contact_number,
+            contact_number: req.body.contact_number,
             birthdate: req.body.birthdate,
             description: req.body.description,
-            typeId: req.body.type_id,
-            statusId: INACTIVE_STATUS_ID,
+            type_id: req.body.type_id,
+            status_id: INACTIVE_STATUS_ID,
             photo: req.files?.photo,
             is_pregnant: req.body.is_pregnant,
             trimester: req.body.trimester,
@@ -58,7 +53,7 @@ export default class UserController {
             resource_type: user.constructor.getTableName(),
         });
 
-        return res.status(201).json(user);
+        return res.status(201).json(new UserResource(user));
     }
 
     async handleUpdateUserRoute({ req, res }) {

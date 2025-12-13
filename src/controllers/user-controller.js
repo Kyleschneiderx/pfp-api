@@ -3,6 +3,7 @@ import * as exceptions from '../exceptions/index.js';
 import PfPlanResource from '../resources/pf-plan-resource.js';
 import UserPromoCodeResource from '../resources/user-promo-code-resource.js';
 import PfPlanDailyResource from '../resources/pf-plan-daily-resource.js';
+import UserResource from '../resources/user-resource.js';
 
 export default class UserController {
     constructor({
@@ -41,12 +42,12 @@ export default class UserController {
             email: req.body.email,
             password: req.body.password,
             name: req.body.name,
-            contactNumber: req.body.contact_number,
+            contact_number: req.body.contact_number,
             birthdate: req.body.birthdate,
-            googleId: req.body.google_id,
-            appleId: req.body.apple_id,
+            google_id: req.body.google_id,
+            apple_id: req.body.apple_id,
             photo: req.files?.photo,
-            statusId: ACTIVE_STATUS_ID,
+            status_id: ACTIVE_STATUS_ID,
             is_pregnant: req.body.is_pregnant,
             trimester: req.body.trimester,
             gender: req.body.gender,
@@ -59,7 +60,7 @@ export default class UserController {
             createUserPayload.verified_at = now;
         }
 
-        const user = await this.userService.createUserAccount(createUserPayload);
+        const user = await this.userService.create(createUserPayload);
 
         this.chatService.createInitialProviderConversation({ userId: user.id });
 
@@ -86,7 +87,7 @@ export default class UserController {
         token.firestore = firebaseToken;
 
         return res.status(201).json({
-            user: user,
+            user: new UserResource(user),
             token: token,
         });
     }
@@ -110,7 +111,7 @@ export default class UserController {
             resource_type: user.constructor.getTableName(),
         });
 
-        return res.json(user);
+        return res.json(new UserResource(user));
     }
 
     async handleGetUserRoute({ req, res }) {
