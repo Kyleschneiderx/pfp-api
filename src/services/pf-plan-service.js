@@ -1159,6 +1159,7 @@ export default class PfPlanService {
                 pfPlan.destroy(),
                 this.database.models.PfPlanDailies.destroy({ where: { pf_plan_id: pfPlan.id } }),
                 this.database.models.PfPlanDailyContents.destroy({ where: { pf_plan_id: pfPlan.id } }),
+                this.database.models.UserPfPlans.destroy({ where: { pf_plan_id: pfPlan.id } }),
             ]);
 
             return isRemoved;
