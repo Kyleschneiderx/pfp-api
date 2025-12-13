@@ -2345,4 +2345,24 @@ export default class PfPlanService {
             max_page: Math.ceil(count / filter.pageItems),
         };
     }
+
+    /**
+     * Get user recommended pf plan
+     *
+     * @param {number} userId User account id
+     * @returns {Promise<PfPlans>} PfPlans instance
+     * @throws {InternalServerError} If ailed to get user recommended pf plan
+     */
+    async getUserRecommendedPfPlan(userId) {
+        try {
+            return await this.database.models.PfPlans.findOne({
+                include: [{ association: 'user_recommended_pf_plan', where: { user_id: userId } }, { association: 'status' }],
+                order: [['user_recommended_pf_plan', 'id', 'DESC']],
+            });
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get user recommended pf plan', error);
+        }
+    }
 }
