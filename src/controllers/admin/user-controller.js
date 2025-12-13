@@ -121,6 +121,12 @@ export default class UserController {
         return res.json(user);
     }
 
+    async handleRemoveUserPhotoRoute({ req, res }) {
+        await this.userService.removeUserPhoto(req.params.user_id);
+
+        return res.json({ msg: 'Successfully removed patient photo.' });
+    }
+
     async handleGetUserPfPlanProgressRoute({ req, res }) {
         const progress = await this.pfPlanService.getPfPlanProgress(req.selectedPlan, { authenticatedUser: req.auth });
 

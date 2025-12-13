@@ -1,12 +1,4 @@
-import * as dateFnsUtc from '@date-fns/utc';
-import {
-    REPORT_DEFAULT_PAGE,
-    REPORT_DEFAULT_ITEMS,
-    ACTIVE_STATUS_ID,
-    INACTIVE_STATUS_ID,
-    APP_SETUP_ACCOUNT_URL,
-    SYSTEM_AUDITS,
-} from '../constants/index.js';
+import { ACTIVE_STATUS_ID, SYSTEM_AUDITS } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 import PfPlanResource from '../resources/pf-plan-resource.js';
 import UserPromoCodeResource from '../resources/user-promo-code-resource.js';
@@ -44,6 +36,7 @@ export default class UserController {
     }
 
     async handleUserSignupRoute({ req, res }) {
+        const now = new Date().toISOString();
         const createUserPayload = {
             email: req.body.email,
             password: req.body.password,
@@ -59,10 +52,11 @@ export default class UserController {
             gender: req.body.gender,
             inviter_id: req.body.inviter_id,
             verified_at: null,
+            last_login_at: now,
         };
 
         if (req.body.google_id !== undefined || req.body.apple_id !== undefined) {
-            createUserPayload.verified_at = new dateFnsUtc.UTCDate();
+            createUserPayload.verified_at = now;
         }
 
         const user = await this.userService.createUserAccount(createUserPayload);
@@ -74,8 +68,6 @@ export default class UserController {
         }
 
         const token = this.authService.generateSession(user);
-
-        await this.userService.updateUserLastLogin(user.id);
 
         this.loggerService.logSystemAudit(user.id, SYSTEM_AUDITS.REGISTER, {
             resource_id: user.id,
@@ -97,28 +89,6 @@ export default class UserController {
             user: user,
             token: token,
         });
-    }
-
-    async handleCreateUserRoute({ req, res }) {
-        const user = await this.userService.createUserAccount({
-            email: req.body.email,
-            name: req.body.name,
-            contactNumber: req.body.contact_number,
-            birthdate: req.body.birthdate,
-            description: req.body.description,
-            typeId: req.body.type_id,
-            statusId: INACTIVE_STATUS_ID,
-            photo: req.files?.photo,
-        });
-
-        this.chatService.createInitialProviderConversation({ userId: user.id });
-
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_ACCOUNT, {
-            resource_id: user.id,
-            resource_type: user.constructor.getTableName(),
-        });
-
-        return res.status(201).json(user);
     }
 
     async handleUpdateUserRoute({ req, res }) {
@@ -143,44 +113,10 @@ export default class UserController {
         return res.json(user);
     }
 
-    async handleRemoveUserRoute({ req, res }) {
-        const user = await this.userService.getUserDetails(req.params.user_id);
-
-        await this.userService.removeUserAccount(req.params.user_id);
-
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_ACCOUNT, {
-            resource_id: user.id,
-            resource_type: user.constructor.getTableName(),
-        });
-
-        return res.json({ msg: 'Successfully removed patient.' });
-    }
-
-    async handleGetUsersRoute({ req, res }) {
-        const users = await this.userService.getUsers({
-            email: req.query.email,
-            userId: req.query.id,
-            name: req.query.name,
-            search: req.query.search,
-            statusId: req.query.status_id,
-            sort: req.query.sort,
-            page: req.query.page ?? REPORT_DEFAULT_PAGE,
-            pageItems: req.query.page_items ?? REPORT_DEFAULT_ITEMS,
-        });
-
-        return res.json(users);
-    }
-
     async handleGetUserRoute({ req, res }) {
         const user = await this.userService.getUserDetails(req.params.user_id);
 
         return res.json(user);
-    }
-
-    async handleRemoveUserPhotoRoute({ req, res }) {
-        await this.userService.removeUserPhoto(req.params.user_id);
-
-        return res.json({ msg: 'Successfully removed patient photo.' });
     }
 
     async handleVerifyEmailExist({ req, res }) {
@@ -212,16 +148,6 @@ export default class UserController {
         });
 
         return res.json({ photo: user.user_profile.photo });
-    }
-
-    async handleGetUserSummaryRoute({ req, res }) {
-        return res.json(
-            await this.userService.getUserSummary({
-                period: req.query.period,
-                dateFrom: req.query.date_from,
-                dateTo: req.query.date_to,
-            }),
-        );
     }
 
     async handleGetUserPfPlanProgressRoute({ req, res }) {
@@ -359,27 +285,6 @@ export default class UserController {
         return res.json({ msg: 'Subscription successfully removed' });
     }
 
-    async handleSendUserInviteRoute({ req, res }) {
-        const user = req.params.user_id;
-
-        const token = this.authService.generateSession(user);
-
-        await this.emailService.sendInviteEmail({
-            link: `${APP_SETUP_ACCOUNT_URL}${token.access}`,
-            receiver: {
-                address: user.email,
-                name: user.user_profile.name,
-            },
-        });
-
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.SEND_INVITE, {
-            resource_id: user.id,
-            resource_type: user.constructor.getTableName(),
-        });
-
-        return res.json({ msg: 'Invite email successfully sent.' });
-    }
-
     async handleSetupPasswordRoute({ req, res }) {
         const user = await this.userService.getUser({
             userId: req.auth.user_id,
@@ -458,66 +363,13 @@ export default class UserController {
         return res.json(user);
     }
 
-    async handleCreatePersonalizedPfPlan({ req, res }) {
-        const pfPlan = await this.pfPlanService.createPfPlan({
-            userId: req.params.user_id,
-            name: req.body.name,
-            description: req.body.description,
-            categoryId: req.body.category_id,
-            isCustom: req.body.is_custom,
-            content: req.body.content,
-            statusId: req.body.status_id,
-            photo: req?.files?.photo,
-            dailies: req.body.dailies,
-        });
-
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PF_PLAN, {
-            resource_id: pfPlan.id,
-            resource_type: pfPlan.constructor.getTableName(),
-        });
-
-        return res.status(201).json(pfPlan);
-    }
-
-    async handleUpdatePersonalizedPfPlan({ req, res }) {
-        const pfPlan = await this.pfPlanService.updatePfPlan({
-            id: req.params.pfPlan,
-            userId: req.params.user_id,
-            name: req.body.name,
-            description: req.body.description,
-            categoryId: req.body.category_id,
-            isCustom: req.body.is_custom,
-            content: req.body.content,
-            statusId: req.body.status_id,
-            photo: req?.files?.photo,
-            dailies: req.body.dailies,
-        });
-
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PF_PLAN, {
-            resource_id: pfPlan.id,
-            resource_type: pfPlan.constructor.getTableName(),
-        });
-
-        return res.json(pfPlan);
-    }
-
-    async handleGetPersonalizedPfPlan({ req, res }) {
-        const pfPlan = await this.pfPlanService.getPfPlanByUserId(req.params.user_id);
-
-        return res.json(pfPlan);
-    }
-
     async handleGetPfPlanRecommended({ req, res }) {
-        const recommendedPfPlan = await this.userService.getUserRecommendedPfPlan(req.params.user_id);
+        const recommendedPfPlan = await this.pfPlanService.getUserRecommendedPfPlan(req.params.user_id);
         if (!recommendedPfPlan) {
             throw new exceptions.NotFound('No Recommended PF plan found.');
         }
 
-        const pfPlan = await this.pfPlanService.getPfPlanDetails(recommendedPfPlan?.pf_plan_id, {
-            authenticatedUser: req.auth,
-        });
-
-        return res.json(pfPlan);
+        return res.json(new PfPlanResource(recommendedPfPlan));
     }
 
     async handleGetUserScheduleRoute({ req, res }) {
