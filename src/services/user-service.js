@@ -118,10 +118,6 @@ export default class UserService {
                 ...builder.allowedInclude(['user_profile', 'roles', 'user_survey']),
             });
 
-            if (user?.user_profile) {
-                user.user_profile.photo = this.helper.generatePublicAssetUrl(user.user_profile.photo);
-            }
-
             return user;
         } catch (error) {
             this.logger.error(error.message, error);
@@ -266,6 +262,7 @@ export default class UserService {
     /**
      * Retrieve user account information
      *
+     * @deprecated
      * @param {number} userId User account id
      * @returns {Promise<Users>} Users instance
      * @throws {InternalServerError} If failed to get user

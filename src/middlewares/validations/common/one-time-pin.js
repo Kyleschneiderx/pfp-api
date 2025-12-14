@@ -12,8 +12,8 @@ export default ({ verificationService, userService = null }) =>
         .custom(async (value, { req }) => {
             let { email } = req.body;
 
-            if (req.params.user_id !== undefined) {
-                const user = await userService.getUser({ userId: req.params.user_id });
+            if (req.params.user !== undefined) {
+                const user = await userService.getUser({ userId: req.params.user });
 
                 email = user.email;
             }

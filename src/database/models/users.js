@@ -132,7 +132,7 @@ export default (sequelize, DataTypes) => {
         },
     );
     model.associate = () => {
-        const { Users, UserProfiles, UserTypes, AccountTypes, Statuses, UserRoles, UserSurveyQuestionAnswers } = sequelize.models;
+        const { Users, UserProfiles, UserTypes, AccountTypes, Statuses, UserRoles, UserSurveyQuestionAnswers, Waitlist, PfPlans } = sequelize.models;
 
         Users.hasOne(UserProfiles, { as: 'user_profile', foreignKey: 'user_id' });
 
@@ -145,6 +145,10 @@ export default (sequelize, DataTypes) => {
         Users.hasMany(UserRoles, { as: 'roles', foreignKey: 'user_id' });
 
         Users.hasOne(UserSurveyQuestionAnswers, { as: 'user_survey', foreignKey: 'user_id' });
+
+        Users.hasOne(Waitlist, { as: 'waitlist', foreignKey: 'user_id' });
+
+        Users.hasOne(PfPlans, { as: 'personalized_pf_plan', foreignKey: 'user_id' });
     };
     return model;
 };

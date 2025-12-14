@@ -560,7 +560,7 @@ export default class PfPlanService {
 
             pfPlan.set({
                 ...data,
-                photo: JSON.stringify(data.photo),
+                photo: data.photo ? JSON.stringify(data.photo) : pfPlan.photo,
             });
 
             await pfPlan.save({ transaction: t });
@@ -588,11 +588,11 @@ export default class PfPlanService {
                 ]);
             }
 
+            await t.commit();
+
             if (pfPlan.user_id) {
                 await this.selectPfPlan(pfPlan.id, pfPlan.user_id, {});
             }
-
-            await t.commit();
 
             if (oldStatus === DRAFT_PF_PLAN_STATUS_ID && data.status_id === PUBLISHED_PF_PLAN_STATUS_ID && !pfPlan.is_custom && !pfPlan.user_id) {
                 this.notificationService.createNotification({
@@ -2277,8 +2277,6 @@ export default class PfPlanService {
         }
 
         if (!pfPlan) throw new exceptions.NotFound('No records found.');
-
-        pfPlan.photo = this.helper.generateAssetUrl(pfPlan?.photo);
 
         return pfPlan;
     }

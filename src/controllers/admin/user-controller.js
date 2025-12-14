@@ -1,5 +1,8 @@
 import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, INACTIVE_STATUS_ID, APP_SETUP_ACCOUNT_URL, SYSTEM_AUDITS, ROLES } from '../../constants/index.js';
 import UserResource from '../../resources/user-resource.js';
+import * as exceptions from '../../exceptions/index.js';
+import ScheduleResource from '../../resources/schedule-resource.js';
+import PfPlanResource from '../../resources/pf-plan-resource.js';
 
 export default class UserController {
     constructor({
@@ -80,12 +83,10 @@ export default class UserController {
         return res.json(new UserResource(user));
     }
 
-    async handleRemoveUserRoute({ req, res }) {
-        const user = await this.userService.getUserDetails(req.params.user_id);
+    async handleRemoveUserRoute({ res, user }) {
+        await user.destroy();
 
-        await this.userService.removeUserAccount(req.params.user_id);
-
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_ACCOUNT, {
+        this.loggerService.logSystemAudit(user.id, SYSTEM_AUDITS.REMOVE_ACCOUNT, {
             resource_id: user.id,
             resource_type: user.constructor.getTableName(),
         });
@@ -109,36 +110,57 @@ export default class UserController {
         return res.json(users);
     }
 
-    async handleGetUserRoute({ req, res }) {
-        const user = await this.userService.getUserDetails(req.params.user_id);
+    async handleGetUserRoute({ res, user }) {
+        await user.reload({ include: ['user_profile', 'account_type', 'user_type', 'status', 'waitlist', 'user_survey'] });
 
-        return res.json(user);
+        return res.json(new UserResource(user));
     }
 
-    async handleRemoveUserPhotoRoute({ req, res }) {
-        await this.userService.removeUserPhoto(req.params.user_id);
+    async handleRemoveUserPhotoRoute({ res, user }) {
+        await this.userService.removeUserPhoto(user.id);
 
         return res.json({ msg: 'Successfully removed patient photo.' });
     }
 
-    async handleGetUserPfPlanProgressRoute({ req, res }) {
-        const progress = await this.pfPlanService.getPfPlanProgress(req.selectedPlan, { authenticatedUser: req.auth });
+    async handleGetUserPfPlanProgressRoute({ req, res, user }) {
+        const selectedPlan = await this.pfPlanService.getUserPfPlan(user.id);
+        if (!selectedPlan) {
+            throw new exceptions.BadRequest('User does not have a selected PF plan.');
+        }
 
-        return res.json(progress);
+        const pfPlan = selectedPlan.pf_plan;
+
+        await pfPlan.reload({
+            include: [
+                { association: 'status' },
+                { association: 'categories', through: { association: 'content_categories' } },
+                {
+                    association: 'user_pf_plan_progress',
+                    required: false,
+                    order: [['updated_at', 'DESC']],
+                    where: { user_id: req.auth.user_id },
+                },
+            ],
+        });
+
+        pfPlan.user_pf_plan = [selectedPlan];
+        pfPlan.start_at = selectedPlan.start_at;
+
+        return res.json(new PfPlanResource(pfPlan));
     }
 
-    async handleGetUserPfPlanProgressStatisticsRoute({ req, res }) {
-        return res.json(await this.pfPlanService.getPfPlanProgressStatistics(req.selectedPlan));
-    }
-
-    async handleGetUserSurveyRoute({ req, res }) {
-        const surveyAnswers = await this.miscellaneousService.getUserSurveyAnswers(req.params.user_id);
+    async handleGetUserSurveyRoute({ res, user }) {
+        const surveyAnswers = await this.miscellaneousService.getUserSurveyAnswers(user.id);
 
         return res.json(surveyAnswers);
     }
 
-    async handleSendUserInviteRoute({ req, res }) {
-        const user = req.params.user_id;
+    async handleSendUserInviteRoute({ req, res, user }) {
+        if (user.password) {
+            throw new exceptions.Conflict('User already has a password');
+        }
+
+        await user.reload({ include: ['user_profile'] });
 
         const token = this.authService.generateSession(user);
 
@@ -158,9 +180,9 @@ export default class UserController {
         return res.json({ msg: 'Invite email successfully sent.' });
     }
 
-    async handleCreatePersonalizedPfPlan({ req, res }) {
+    async handleCreatePersonalizedPfPlan({ req, res, user }) {
         const pfPlan = await this.pfPlanService.createPfPlan({
-            userId: req.params.user_id,
+            userId: user.id,
             name: req.body.name,
             description: req.body.description,
             categoryId: req.body.category_id,
@@ -176,19 +198,18 @@ export default class UserController {
             resource_type: pfPlan.constructor.getTableName(),
         });
 
-        return res.status(201).json(pfPlan);
+        return res.status(201).json(new PfPlanResource(pfPlan));
     }
 
-    async handleUpdatePersonalizedPfPlan({ req, res }) {
-        const pfPlan = await this.pfPlanService.updatePfPlan({
-            id: req.params.pfPlan,
-            userId: req.params.user_id,
+    async handleUpdatePersonalizedPfPlan({ req, res, user, pfPlan }) {
+        pfPlan = await this.pfPlanService.update(pfPlan, {
+            user_id: user.id,
             name: req.body.name,
             description: req.body.description,
-            categoryId: req.body.category_id,
-            isCustom: req.body.is_custom,
+            category_id: req.body.category_id,
+            is_custom: req.body.is_custom,
             content: req.body.content,
-            statusId: req.body.status_id,
+            status_id: req.body.status_id,
             photo: req?.files?.photo,
             dailies: req.body.dailies,
         });
@@ -198,18 +219,20 @@ export default class UserController {
             resource_type: pfPlan.constructor.getTableName(),
         });
 
-        return res.json(pfPlan);
+        return res.json(new PfPlanResource(pfPlan));
     }
 
-    async handleGetPersonalizedPfPlan({ req, res }) {
-        const pfPlan = await this.pfPlanService.getPfPlanByUserId(req.params.user_id);
+    async handleGetPersonalizedPfPlan({ res, user }) {
+        await user.reload({ include: ['personalized_pf_plan'] });
 
-        return res.json(pfPlan);
+        const pfPlan = user.personalized_pf_plan;
+
+        return res.json(new PfPlanResource(pfPlan));
     }
 
-    async handleGetUserScheduleRoute({ req, res }) {
-        const schedule = await this.scheduleService.getScheduleByUserId(req.params.user_id);
+    async handleGetUserScheduleRoute({ res, user }) {
+        const schedule = await this.scheduleService.getScheduleByUserId(user.id);
 
-        return res.json(schedule);
+        return res.json(new ScheduleResource(schedule));
     }
 }

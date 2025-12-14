@@ -1,4 +1,5 @@
 import { SYSTEM_AUDITS } from '../constants/index.js';
+import UserResource from '../resources/user-resource.js';
 
 export default class AuthController {
     constructor({ authService, userService, notificationService, loggerService }) {
@@ -17,11 +18,7 @@ export default class AuthController {
             await this.notificationService.addUserDeviceToken(req.user.id, req.body.device_token);
         }
 
-        delete req.user.dataValues.password;
-        delete req.user.dataValues.google_id;
-        delete req.user.dataValues.apple_id;
-
-        req.user.dataValues.has_answered_survey = await this.userService.hasUserAnsweredSurvey(req.user.id);
+        req.user.has_answered_survey = await this.userService.hasUserAnsweredSurvey(req.user.id);
 
         this.loggerService.logSystemAudit(req.user.id, SYSTEM_AUDITS.LOGIN, {
             resource_id: req.user.id,
@@ -33,7 +30,7 @@ export default class AuthController {
         token.firestore = firebaseToken;
 
         return res.json({
-            user: req.user,
+            user: new UserResource(req.user),
             token: token,
         });
     }

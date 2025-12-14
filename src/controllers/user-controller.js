@@ -114,20 +114,18 @@ export default class UserController {
         return res.json(new UserResource(user));
     }
 
-    async handleGetUserRoute({ req, res }) {
-        const user = await this.userService.getUserDetails(req.params.user_id);
+    async handleGetUserRoute({ res, user }) {
+        await user.reload({ include: ['user_profile', 'account_type', 'user_type', 'status', 'waitlist', 'user_survey'] });
 
-        return res.json(user);
+        return res.json(new UserResource(user));
     }
 
-    async handleVerifyEmailExist({ req, res }) {
+    async handleVerifyEmailExist({ res }) {
         return res.status(204).send();
     }
 
-    async handleChangePasswordRoute({ req, res }) {
-        const user = await this.userService.getUserDetails(req.params.user_id);
-
-        await this.userService.resetUserPassword(req.params.user_id, req.body.password);
+    async handleChangePasswordRoute({ req, res, user }) {
+        await this.userService.resetUserPassword(user.id, req.body.password);
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CHANGE_PASSWORD, {
             resource_id: user.id,
@@ -152,8 +150,8 @@ export default class UserController {
         return res.json({ photo: userProfile.photo });
     }
 
-    async handleGetUserPfPlanProgressRoute({ req, res }) {
-        const selectedPlan = await this.pfPlanService.getUserPfPlan(req.auth.user_id);
+    async handleGetUserPfPlanProgressRoute({ req, res, user }) {
+        const selectedPlan = await this.pfPlanService.getUserPfPlan(user.id);
         if (!selectedPlan) {
             throw new exceptions.BadRequest('User does not have a selected PF plan.');
         }
@@ -205,8 +203,8 @@ export default class UserController {
         return res.json(new PfPlanResource(pfPlan));
     }
 
-    async handleGetUserPfPlanProgressDailiesRoute({ req, res }) {
-        const selectedPlan = await this.pfPlanService.getUserPfPlan(req.auth.user_id);
+    async handleGetUserPfPlanProgressDailiesRoute({ res, user }) {
+        const selectedPlan = await this.pfPlanService.getUserPfPlan(user.id);
         if (!selectedPlan) {
             throw new exceptions.BadRequest('User does not have a selected PF plan.');
         }
@@ -222,8 +220,8 @@ export default class UserController {
         return res.json(new PfPlanResource(pfPlan));
     }
 
-    async handleGetUserPfPlanProgressDailiesContentsRoute({ req, res }) {
-        const selectedPlan = await this.pfPlanService.getUserPfPlan(req.auth.user_id);
+    async handleGetUserPfPlanProgressDailiesContentsRoute({ req, res, user }) {
+        const selectedPlan = await this.pfPlanService.getUserPfPlan(user.id);
         if (!selectedPlan) {
             throw new exceptions.BadRequest('User does not have a selected PF plan.');
         }
@@ -245,14 +243,12 @@ export default class UserController {
         return res.json(await this.pfPlanService.getPfPlanProgressStatistics(req.selectedPlan));
     }
 
-    async handleUpdateUserSurveyRoute({ req, res }) {
-        const user = await this.userService.getUserDetails(req.params.user_id);
+    async handleUpdateUserSurveyRoute({ req, res, user }) {
+        await this.miscellaneousService.updateUserSurveyAnswer(user.id, req.body.answers);
 
-        await this.miscellaneousService.updateUserSurveyAnswer(req.params.user_id, req.body.answers);
+        this.chatAiService.initiateAiCoach(user.id);
 
-        this.chatAiService.initiateAiCoach(req.params.user_id);
-
-        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.SUBMIT_SURVEY, {
+        this.loggerService.logSystemAudit(user.id, SYSTEM_AUDITS.SUBMIT_SURVEY, {
             resource_id: user.id,
             resource_type: user.constructor.getTableName(),
         });
@@ -260,13 +256,13 @@ export default class UserController {
         return res.json({ msg: 'Survey successfully submitted' });
     }
 
-    async handleGetUserSurveyRoute({ req, res }) {
-        const surveyScore = await this.miscellaneousService.getUserSurveyScore(req.auth.user_id);
+    async handleGetUserSurveyRoute({ res, user }) {
+        const surveyScore = await this.miscellaneousService.getUserSurveyScore(user.id);
 
         return res.json(surveyScore);
     }
 
-    async handleVerifySsoExist({ req, res }) {
+    async handleVerifySsoExist({ res }) {
         return res.status(204).send();
     }
 
@@ -275,7 +271,7 @@ export default class UserController {
             throw new exceptions.Forbidden('You cannot access this content.');
         }
 
-        const user = await this.userService.getUserDetails(req.params.user_id);
+        const user = await this.userService.getUser({ userId: req.params.user_id });
 
         await this.userService.removeUserSubscription(req.params.user_id);
 
@@ -317,16 +313,12 @@ export default class UserController {
         return res.json({ msg: 'Password successfully set.', user: user });
     }
 
-    async handleVerifyUserType({ req, res }) {
-        const user = await this.userService.getUser({
-            userId: req.auth.user_id,
-        });
-
+    async handleVerifyUserType({ res, user }) {
         return res.json({ type_id: user.type_id });
     }
 
     async handleRemoveUserViaAppRoute({ req, res }) {
-        const user = await this.userService.getUserDetails(req.auth.user_id);
+        const user = await this.userService.getUser({ userId: req.auth.user_id });
 
         await this.userService.removeUserAccountViaApp(req.auth.user_id);
 
@@ -338,17 +330,13 @@ export default class UserController {
         return res.json({ msg: 'Successfully removed account.' });
     }
 
-    async handleVerifySubscription({ req, res }) {
-        const subscription = await this.miscellaneousService.getPaymentByUserId(req.auth.user_id);
+    async handleVerifySubscription({ res, user }) {
+        const subscription = await this.miscellaneousService.getPaymentByUserId(user.id);
 
         return res.json(subscription);
     }
 
-    async handleSendOtpRoute({ req, res }) {
-        const user = await this.userService.getUser({
-            userId: req.auth.user_id,
-        });
-
+    async handleSendOtpRoute({ res, user }) {
         const verificationCode = await this.verificationService.sendOtp(user.email);
 
         return res.status(200).json({
@@ -357,16 +345,14 @@ export default class UserController {
         });
     }
 
-    async handleVerifyOtp({ req, res }) {
-        await this.userService.updateUserVerifiedTime(req.auth.user_id);
+    async handleVerifyOtp({ res, user }) {
+        await this.userService.updateUserVerifiedTime(user.id);
 
-        const user = await this.userService.getUserDetails(req.auth.user_id);
-
-        return res.json(user);
+        return res.json(new UserResource(user));
     }
 
-    async handleGetPfPlanRecommended({ req, res }) {
-        const recommendedPfPlan = await this.pfPlanService.getUserRecommendedPfPlan(req.params.user_id);
+    async handleGetPfPlanRecommended({ res, user }) {
+        const recommendedPfPlan = await this.pfPlanService.getUserRecommendedPfPlan(user.id);
         if (!recommendedPfPlan) {
             throw new exceptions.NotFound('No Recommended PF plan found.');
         }
@@ -374,22 +360,16 @@ export default class UserController {
         return res.json(new PfPlanResource(recommendedPfPlan));
     }
 
-    async handleGetUserScheduleRoute({ req, res }) {
-        const schedule = await this.scheduleService.getScheduleByUserId(req.params.user_id);
-
-        return res.json(schedule);
-    }
-
-    async handleGetUserDiscoveryCallRoute({ req, res }) {
-        const discoveryCall = await this.inviteService.getUserDiscoveryCall(req.params.user_id);
+    async handleGetUserDiscoveryCallRoute({ res, user }) {
+        const discoveryCall = await this.inviteService.getUserDiscoveryCall(user.id);
 
         return res.json(discoveryCall);
     }
 
-    async handleGetUserVisitDiscountRoute({ req, res }) {
+    async handleGetUserVisitDiscountRoute({ req, res, user }) {
         const list = await this.promoCodeService.listVouchers({
             ...req.query,
-            user_id: req.auth.user_id,
+            user_id: user.id,
             include: ['promo_code'],
         });
 
