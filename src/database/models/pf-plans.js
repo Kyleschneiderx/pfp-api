@@ -232,6 +232,8 @@ export default (sequelize, DataTypes) => {
 
         PfPlans.hasMany(UserPfPlans, { as: 'user_pf_plan', foreignKey: 'pf_plan_id' });
 
+        PfPlans.hasOne(UserPfPlans, { as: 'user_recommended_pf_plan', foreignKey: 'pf_plan_id' });
+
         PfPlans.hasMany(ContentCategories, { as: 'content_categories', foreignKey: 'content_id' });
 
         PfPlans.belongsToMany(SurveyQuestionGroups, {

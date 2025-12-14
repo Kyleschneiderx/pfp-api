@@ -117,10 +117,6 @@ export default class UserService {
                 ...builder.allowedInclude(['user_profile', 'roles', 'user_survey']),
             });
 
-            if (user?.user_profile) {
-                user.user_profile.photo = this.helper.generatePublicAssetUrl(user.user_profile.photo);
-            }
-
             return user;
         } catch (error) {
             this.logger.error(error.message, error);
@@ -265,6 +261,7 @@ export default class UserService {
     /**
      * Retrieve user account information
      *
+     * @deprecated
      * @param {number} userId User account id
      * @returns {Promise<Users>} Users instance
      * @throws {InternalServerError} If failed to get user
@@ -379,16 +376,16 @@ export default class UserService {
      * @param {string} data.password User account password
      * @param {string} data.name User account full name
      * @param {string} data.birthdate User account birthdate
-     * @param {string} data.contactNumber User account contact number
+     * @param {string} data.contact_number User account contact number
      * @param {string=} data.description User account description
-     * @param {number} data.typeId User account user type id
+     * @param {number} data.type_id User account user type id
      * @param {object=} data.photo User account photo
-     * @param {string=} data.googleId User account google id
-     * @param {string=} data.appleId User account apple id
-     * @param {number} data.statusId User account status id
+     * @param {string=} data.google_id User account google id
+     * @param {string=} data.apple_id User account apple id
+     * @param {number} data.status_id User account status id
      * @param {number=} data.provider_id Provider id
      * @param {number=} data.inviter_id Inviter user id
-     * @param {number} data.statusId User account status id
+     * @param {number} data.status_id User account status id
      * @param {boolean=} data.is_pregnant User account is pregnant
      * @param {number=} data.trimester User account trimester
      * @param {string=} data.gender User account gender
@@ -396,6 +393,80 @@ export default class UserService {
      * @returns {Promise<Users>} Users model instance
      * @throws {InternalServerError} If failed to process photo
      * @throws {InternalServerError} If failed to create user account
+     */
+    async create(data) {
+        const t = await this.database.transaction();
+        try {
+            const user = await this.database.models.Users.create(
+                {
+                    email: data.email,
+                    password: data.password ? this.password.generate(data.password) : null,
+                    type_id: data.type_id ?? FREE_USER_TYPE_ID,
+                    google_id: data.google_id ?? null,
+                    apple_id: data.apple_id ?? null,
+                    account_type_id: USER_ACCOUNT_TYPE_ID,
+                    status_id: data.status_id ?? INACTIVE_STATUS_ID,
+                    verified_at: data.verified_at ?? null,
+                    provider_id: data.provider_id,
+                    inviter_id: data.inviter_id,
+                    last_login_at: data.last_login_at,
+                    roles: [{ role_id: ROLES.USER }],
+                    user_profile: {
+                        name: data.name,
+                        contact_number: data.contact_number ?? null,
+                        birthdate: data.birthdate,
+                        description: data.description,
+                        is_pregnant: data.is_pregnant,
+                        trimester: data.trimester,
+                        gender: data.gender ?? null,
+                        photo: JSON.stringify(data.photo),
+                    },
+                },
+                {
+                    transaction: t,
+                    include: [{ association: 'roles' }, { association: 'user_profile' }],
+                },
+            );
+
+            try {
+                this.facebookPixel.createEvent(CONVERSION_API_EVENTS.SIGNUP, {
+                    event_id: crypto.SHA256(`${user.id}|${CONVERSION_API_EVENTS.SIGNUP}|`).toString(),
+                    user_data: {
+                        em: crypto.SHA256(user.email).toString(),
+                    },
+                });
+            } catch (error) {
+                this.logger.error('Failed to send event to conversion api.', error);
+            }
+
+            await t.commit();
+
+            await this.notificationService.removeUserNotifications(user.id);
+
+            const customer = await this.stripe.customers.create({
+                email: user.email,
+                name: user.user_profile?.name ?? user.email,
+            });
+
+            user.stripe_id = customer.id;
+            user.save();
+
+            this.notificationService.createNotification({ userId: user.id, descriptionId: NOTIFICATIONS.WELCOME });
+
+            return user;
+        } catch (error) {
+            await t.rollback();
+
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to create user account', error);
+        }
+    }
+
+    /**
+     * @deprecated
+     * @param {*} data
+     * @returns
      */
     async createUserAccount(data) {
         let storeResponse;
@@ -422,6 +493,7 @@ export default class UserService {
                         verified_at: data.verified_at ?? null,
                         provider_id: data.provider_id,
                         inviter_id: data.inviter_id,
+                        last_login_at: data.last_login_at,
                         roles: [{ role_id: ROLES.USER }],
                     },
                     {
@@ -686,22 +758,71 @@ export default class UserService {
 
     /**
      * Update user account
+     *
+     * @param {Users} user Users model instance
      * @param {object} data
-     * @param {number} data.userId User account id
      * @param {string=} data.email User account email address
+     * @param {number=} data.type_id User account user type id
      * @param {string=} data.name User account full name
      * @param {string=} data.birthdate User account birthdate
-     * @param {string=} data.contactNumber User account contact number
+     * @param {string=} data.contact_number User account contact number
      * @param {string=} data.description User account description
-     * @param {number=} data.typeId User account user type id
+     * @param {boolean=} data.given_birth_last_six_months User account given birth last six months
+     * @param {number=} data.months_postpartum User account months postpartum
      * @param {boolean=} data.is_pregnant User account is pregnant
      * @param {number=} data.trimester User account trimester
      * @param {string=} data.gender User account gender
      * @param {object=} data.photo User account photo
      * @returns {Promise<Users>} Users model instance
-     * @throws {InternalServerError} If failed to process photo
      * @throws {InternalServerError} If failed to update user
-     * @throws {InternalServerError} If failed to update profile
+     */
+    async update(user, data) {
+        const t = await this.database.transaction();
+        try {
+            await user.reload({ include: ['user_profile'] });
+
+            await Promise.all([
+                user.update(
+                    {
+                        email: data.email,
+                        type_id: data.type_id,
+                    },
+                    { transaction: t },
+                ),
+                user.user_profile.update(
+                    {
+                        name: data.name,
+                        contact_number: data.contactNumber,
+                        birthdate: data.birthdate,
+                        description: data.description,
+                        photo: JSON.stringify(data.photo),
+                        is_pregnant: data.is_pregnant,
+                        trimester: data.trimester,
+                        gender: data.gender,
+                        given_birth_last_six_months: data.given_birth_last_six_months,
+                        months_postpartum: data.months_postpartum,
+                    },
+                    { transaction: t },
+                ),
+            ]);
+
+            await t.commit();
+
+            return user;
+        } catch (error) {
+            await t.rollback();
+
+            this.logger.error('Failed to update user', error);
+
+            throw new exceptions.InternalServerError('Failed to update user', error);
+        }
+    }
+
+    /**
+     *
+     * @deprecated
+     * @param {*} data
+     * @returns
      */
     async updateUserAccount(data) {
         let storeResponse;
@@ -1221,36 +1342,6 @@ export default class UserService {
             this.logger.error(error.message, error);
 
             throw new exceptions.InternalServerError('Failed to get user recommended pf plan', error);
-        }
-    }
-
-    /**
-     * Link stripe custom id to user
-     * @param {number} userId User account id
-     * @param {string} stripeId Stripe customer id
-     * @returns {Promise<void>}
-     * @throws {InternalServerError} If failed to link stripe id
-     */
-    async linkStripe(userId, stripeId) {
-        try {
-            const user = await this.database.models.Users.findOne({
-                nest: true,
-                subQuery: false,
-                attributes: ['id', 'email', 'stripe_id', 'last_login_at', 'verified_at', 'created_at', 'updated_at'],
-                where: {
-                    id: userId,
-                },
-            });
-
-            user.stripe_id = stripeId;
-
-            await user.save();
-
-            return user;
-        } catch (error) {
-            this.logger.error(error.message, error);
-
-            throw new exceptions.InternalServerError('Failed to link stripe id', error);
         }
     }
 }

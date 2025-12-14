@@ -560,7 +560,7 @@ export default class PfPlanService {
 
             pfPlan.set({
                 ...data,
-                photo: JSON.stringify(data.photo),
+                photo: data.photo ? JSON.stringify(data.photo) : pfPlan.photo,
             });
 
             await pfPlan.save({ transaction: t });
@@ -588,11 +588,11 @@ export default class PfPlanService {
                 ]);
             }
 
+            await t.commit();
+
             if (pfPlan.user_id) {
                 await this.selectPfPlan(pfPlan.id, pfPlan.user_id, {});
             }
-
-            await t.commit();
 
             if (oldStatus === DRAFT_PF_PLAN_STATUS_ID && data.status_id === PUBLISHED_PF_PLAN_STATUS_ID && !pfPlan.is_custom && !pfPlan.user_id) {
                 this.notificationService.createNotification({
@@ -1159,6 +1159,7 @@ export default class PfPlanService {
                 pfPlan.destroy(),
                 this.database.models.PfPlanDailies.destroy({ where: { pf_plan_id: pfPlan.id } }),
                 this.database.models.PfPlanDailyContents.destroy({ where: { pf_plan_id: pfPlan.id } }),
+                this.database.models.UserPfPlans.destroy({ where: { pf_plan_id: pfPlan.id } }),
             ]);
 
             return isRemoved;
@@ -2277,8 +2278,6 @@ export default class PfPlanService {
 
         if (!pfPlan) throw new exceptions.NotFound('No records found.');
 
-        pfPlan.photo = this.helper.generateAssetUrl(pfPlan?.photo);
-
         return pfPlan;
     }
 
@@ -2344,5 +2343,25 @@ export default class PfPlanService {
             page_items: filter.pageItems,
             max_page: Math.ceil(count / filter.pageItems),
         };
+    }
+
+    /**
+     * Get user recommended pf plan
+     *
+     * @param {number} userId User account id
+     * @returns {Promise<PfPlans>} PfPlans instance
+     * @throws {InternalServerError} If ailed to get user recommended pf plan
+     */
+    async getUserRecommendedPfPlan(userId) {
+        try {
+            return await this.database.models.PfPlans.findOne({
+                include: [{ association: 'user_recommended_pf_plan', where: { user_id: userId } }, { association: 'status' }],
+                order: [['user_recommended_pf_plan', 'id', 'DESC']],
+            });
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get user recommended pf plan', error);
+        }
     }
 }

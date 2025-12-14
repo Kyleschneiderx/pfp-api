@@ -15,60 +15,60 @@ export default ({ verifyPremiumUser, verifyUser, userController, routeResolver, 
 
     router.delete('/delete-account', resolver.resolve('handleRemoveUserViaAppRoute'));
 
-    router.put('/:user_id', resolver.validate(validations.updateUserValidation(container)).resolve('handleUpdateUserRoute'));
+    router.put('/:user', resolver.validate(validations.updateUserValidation(container)).resolve('handleUpdateUserRoute'));
 
-    router.get('/:user_id', resolver.validate(commonValidations.userAccessUserIdValidation(container)).resolve('handleGetUserRoute'));
+    router.get('/:user', resolver.validate(commonValidations.userAccessUserIdValidation(container)).resolve('handleGetUserRoute'));
 
-    router.post('/:user_id/otp/verify', resolver.validate(commonValidations.oneTimePinValidation(container)).resolve('handleVerifyOtp'));
+    router.post('/:user/otp/verify', resolver.validate(commonValidations.oneTimePinValidation(container)).resolve('handleVerifyOtp'));
 
-    router.post('/:user_id/otp', resolver.validate(commonValidations.userAccessUserIdValidation(container)).resolve('handleSendOtpRoute'));
+    router.post('/:user/otp', resolver.validate(commonValidations.userAccessUserIdValidation(container)).resolve('handleSendOtpRoute'));
 
-    router.put('/:user_id/survey', resolver.validate(validations.updateUserSurveyAnswerValidation(container)).resolve('handleUpdateUserSurveyRoute'));
+    router.put('/:user/survey', resolver.validate(validations.updateUserSurveyAnswerValidation(container)).resolve('handleUpdateUserSurveyRoute'));
 
-    router.get('/:user_id/account-type', resolver.validate(commonValidations.userAccessUserIdValidation(container)).resolve('handleVerifyUserType'));
+    router.get('/:user/account-type', resolver.validate(commonValidations.userAccessUserIdValidation(container)).resolve('handleVerifyUserType'));
 
-    router.get(
-        '/:user_id/subscription',
-        resolver.validate(commonValidations.userAccessUserIdValidation(container)).resolve('handleVerifySubscription'),
-    );
+    router.get('/:user/subscription', resolver.validate(commonValidations.userAccessUserIdValidation(container)).resolve('handleVerifySubscription'));
 
     router.put(
-        '/:user_id/photo',
+        '/:user/photo',
         resolver
             .validate(commonValidations.userAccessUserIdValidation(container))
             .validate(commonValidations.photoValidation({ field: 'photo', ...container, isRequired: true }))
             .resolve('handleUploadUserPhotoRoute'),
     );
 
-    router.get('/:user_id/pf-plan-recommended', resolver.resolve('handleGetPfPlanRecommended'));
+    router.get('/:user/pf-plan-recommended', resolver.resolve('handleGetPfPlanRecommended'));
 
-    router.get('/:user_id/pf-plan-progress/dailies', resolver.resolve('handleGetUserPfPlanProgressDailiesRoute'));
+    router.get(
+        '/:user/pf-plan-progress/dailies',
+        resolver.validate(commonValidations.userAccessUserIdValidation(container)).resolve('handleGetUserPfPlanProgressDailiesRoute'),
+    );
 
-    router.get('/:user_id/pf-plan-progress/dailies/:pfPlanDaily', resolver.resolve('handleGetUserPfPlanProgressDailiesContentsRoute'));
+    router.get(
+        '/:user/pf-plan-progress/dailies/:pfPlanDaily',
+        resolver.validate(commonValidations.userAccessUserIdValidation(container)).resolve('handleGetUserPfPlanProgressDailiesContentsRoute'),
+    );
 
-    router.get('/:user_id/pf-plan-progress', resolver.resolve('handleGetUserPfPlanProgressRoute'));
+    router.get(
+        '/:user/pf-plan-progress',
+        resolver.validate(commonValidations.userAccessUserIdValidation(container)).resolve('handleGetUserPfPlanProgressRoute'),
+    );
 
     router.get(
         '/:user_id/pf-plan-progress/old',
         resolver.validate(validations.getUserPfPlanProgressValidation(container)).resolve('handleGetUserPfPlanProgressRouteDeprecated'),
     );
 
-    router.put('/:user_id/password', resolver.validate(validations.changePasswordValidation(container)).resolve('handleChangePasswordRoute'));
+    router.put('/:user/password', resolver.validate(validations.changePasswordValidation(container)).resolve('handleChangePasswordRoute'));
 
-    router.get('/:user_id/survey', resolver.validate(commonValidations.userIdValidation(container)).resolve('handleGetUserSurveyRoute'));
+    router.get('/:user/survey', resolver.resolve('handleGetUserSurveyRoute'));
 
-    router.get(
-        '/:user_id/discovery-call',
-        resolver.validate(commonValidations.userIdValidation(container)).resolve('handleGetUserDiscoveryCallRoute'),
-    );
+    router.get('/:user/discovery-call', resolver.resolve('handleGetUserDiscoveryCallRoute'));
 
-    router.get(
-        '/:user_id/visit-discount',
-        resolver.validate(commonValidations.userIdValidation(container)).resolve('handleGetUserVisitDiscountRoute'),
-    );
+    router.get('/:user/visit-discount', resolver.resolve('handleGetUserVisitDiscountRoute'));
 
     router.get(
-        '/:user_id/pf-plan-progress/stats',
+        '/:user/pf-plan-progress/stats',
         resolver
             .middleware(verifyPremiumUser)
             .validate(validations.getUserPfPlanProgressValidation(container))

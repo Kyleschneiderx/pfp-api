@@ -2,13 +2,12 @@ import { body } from 'express-validator';
 import * as commonValidation from '../common/index.js';
 
 export default ({ userService, file, selectionService }) => [
-    commonValidation.userIdValidation({ userService }),
     commonValidation
         .emailValidation()
         .optional()
         .notEmpty()
         .custom(async (value, { req }) => {
-            if (await userService.isEmailExistByUserId(value, req.params.user_id)) {
+            if (await userService.isEmailExistByUserId(value, req.params.user)) {
                 throw new Error('Email already exist.');
             }
         }),

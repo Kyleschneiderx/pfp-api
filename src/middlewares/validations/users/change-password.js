@@ -9,7 +9,7 @@ export default ({ userService, password }) => {
         body('old_password')
             .trim()
             .customSanitizer(async (value, { req }) => {
-                req.user = await userService.getUser({ userId: req.params.user_id });
+                req.user = await userService.getUser({ userId: req.params.user });
                 return value;
             })
             .custom((value, { req }) => {

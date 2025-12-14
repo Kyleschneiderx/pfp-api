@@ -13,3 +13,4 @@ export { default as updatePersonalizedPfPlanValidation } from './update-personal
 export { default as signupGuestValidation } from './signup-guest.js';
 export { default as otpSendValidation } from './otp-send.js';
 export { default as otpVerifyValidation } from './otp-verify.js';
+export { default as getPersonalizedPfPlanValidation } from './get-personalized-pf-plan.js';

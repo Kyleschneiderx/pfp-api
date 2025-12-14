@@ -136,7 +136,7 @@ export default (container) => {
 
                                 if (!emailExist) {
                                     processed += 1;
-                                    const user = await container.userService.createUserAccount({
+                                    const user = await container.userService.create({
                                         email: email,
                                         name: `${row['First Name']} ${row.Lastname}`,
                                         birthdate: row?.DOB,
