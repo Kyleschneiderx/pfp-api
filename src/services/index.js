@@ -21,3 +21,4 @@ export { default as InviteService } from './invite-service.js';
 export { default as AccountService } from './account-service.js';
 export { default as PracticeService } from './practice-service.js';
 export { default as PromoCodeService } from './promo-code-service.js';
+export { default as EventService } from './event-service.js';

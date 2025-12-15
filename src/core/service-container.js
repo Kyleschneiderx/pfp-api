@@ -16,6 +16,7 @@ import twilio from '../common/twilio/index.js';
 import stripe from '../common/stripe/index.js';
 import awsStorage from '../common/aws-storage/index.js';
 import openai from '../common/openai/index.js';
+import luma from '../common/luma/index.js';
 
 export default async () => {
     const logger = createLogger();
@@ -71,6 +72,7 @@ export default async () => {
         resourceResolver: resourceResolver,
         routeResolver: utils.RouteResolver.init({ resourceResolver: resourceResolver }),
         twoFA: utils.TwoFA,
+        luma: luma,
     };
 
     Object.assign(serviceContainer, {
@@ -247,6 +249,10 @@ export default async () => {
             database: serviceContainer.database,
             helper: serviceContainer.helper,
             queryBuilder: serviceContainer.queryBuilder,
+        }),
+        eventService: new services.EventService({
+            logger: serviceContainer.logger,
+            luma: serviceContainer.luma,
         }),
     });
 
@@ -511,6 +517,11 @@ export default async () => {
             logger: serviceContainer.logger,
             loggerService: serviceContainer.loggerService,
             promoCodeService: serviceContainer.promoCodeService,
+        }),
+        eventController: new controllers.EventController({
+            logger: serviceContainer.logger,
+            eventService: serviceContainer.eventService,
+            loggerService: serviceContainer.loggerService,
         }),
     });
 
