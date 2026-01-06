@@ -48,6 +48,7 @@ export default class EventController {
         const events = await this.eventService.listEvents({
             pagination_limit: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),
             pagination_cursor: req.query.next_page_id,
+            after: new Date().toISOString(),
         });
 
         return res.json(events);
