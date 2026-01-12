@@ -31,7 +31,7 @@ export default class MeetingController extends BaseController {
             return null;
         }
 
-        if (auth.user_id !== ADMIN_ACCOUNT_TYPE_ID) {
+        if (auth.account_type_id !== ADMIN_ACCOUNT_TYPE_ID) {
             if (auth.user_id !== room.user_id) {
                 socket.emit('server_error', this.errMsg('Meeting does not exist.'));
                 return null;
