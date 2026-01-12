@@ -175,7 +175,9 @@ export default (container) => {
             });
     });
 
-    router.use(middlewares.apiLogger(container));
+    if (process.env.APP_ENV !== 'production') {
+        router.use(middlewares.apiLogger(container));
+    }
 
     router.use(
         '/v1/auths',

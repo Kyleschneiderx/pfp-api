@@ -550,7 +550,6 @@ export default class MeetingService {
             const meeting = await this.database.models.Meetings.findOne({
                 nest: true,
                 subQuery: false,
-                logging: console.log,
                 ...builder.allowedInclude([
                     ['schedule', () => ({ include: [{ association: 'user_profile' }] })],
                     ['user_profile', () => ({ required: true })],
