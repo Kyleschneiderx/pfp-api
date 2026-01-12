@@ -201,6 +201,16 @@ export default class PaymentService {
         try {
             const user = await this.database.models.Users.findOne({ where: { id: data.user_id }, include: [{ association: 'user_profile' }] });
 
+            if (!user.stripe_id) {
+                const customer = await this.stripe.customers.create({
+                    email: user.email,
+                    name: user.user_profile.name,
+                });
+
+                user.stripe_id = customer.id;
+                await user.save();
+            }
+
             const product = await this.stripe.products.retrieve(data.product_id);
 
             const { metadata: productMetadata } = product;
