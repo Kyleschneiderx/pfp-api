@@ -14,22 +14,22 @@ export default ({ accountService, file }) => [
         }),
     body('name').trim().exists({ values: 'falsy' }).withMessage('Name is required.').isString().isLength({ max: 150 }),
     body('birthdate')
-        .trim()
         .if(body('birthdate').exists({ values: 'falsy' }))
         .isDate()
         .withMessage('Birthdate should be a valid date.')
         .isISO8601()
         .withMessage('Invalid date format.')
         .isBefore(new Date().toUTCString())
-        .withMessage('Birthdate should be before today.'),
+        .withMessage('Birthdate should be before today.')
+        .trim(),
     body('contact_number')
-        .trim()
         .if(body('contact_number').exists({ values: 'falsy' }))
         .isString()
         .withMessage('Contact number should be string.')
         .isLength({ max: 20 })
         .withMessage('Contact number should not exceed 20 characters.')
-        .isNumeric(),
+        .isNumeric()
+        .trim(),
     body('role_id').exists({ values: 'falsy' }).withMessage('Role is required.'),
     body('license').customSanitizer((value) => {
         try {

@@ -1,3 +1,4 @@
+import { Sequelize } from 'sequelize';
 import { ROLES } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 
@@ -73,6 +74,20 @@ export default class ScheduleService {
                     required: true,
                     include: [{ association: 'roles', required: true, where: { role_id: ROLES.PROVIDER }, attributes: [] }],
                 },
+                {
+                    association: 'user_profile',
+                    where: {
+                        ...(filter.state
+                            ? {
+                                  [Sequelize.Op.and]: Sequelize.where(
+                                      Sequelize.fn('JSON_CONTAINS', Sequelize.col('user_profile.license'), JSON.stringify({ state: filter.state })),
+                                      1,
+                                  ),
+                              }
+                            : {}),
+                    },
+                    required: true,
+                },
             ],
             order: [['id', 'DESC']],
             where: { is_active: true },
@@ -91,7 +106,7 @@ export default class ScheduleService {
         let count;
         let rows;
         try {
-            ({ count, rows } = await this.database.models.Schedules.scope(['withProfile']).findAndCountAll(options));
+            ({ count, rows } = await this.database.models.Schedules.findAndCountAll(options));
         } catch (error) {
             this.logger.error(error.message, error);
 
@@ -99,10 +114,6 @@ export default class ScheduleService {
         }
 
         if (!rows.length) throw new exceptions.NotFound('No records found.');
-
-        rows.forEach((row) => {
-            row.user_profile.photo = this.helper.generatePublicAssetUrl(row.user_profile.photo);
-        });
 
         return {
             data: rows,

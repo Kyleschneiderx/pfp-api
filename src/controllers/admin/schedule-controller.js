@@ -1,4 +1,5 @@
 import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, SYSTEM_AUDITS } from '../../constants/index.js';
+import ScheduleResource from '../../resources/schedule-resource.js';
 
 export default class ScheduleController {
     constructor({ scheduleService, loggerService, meetingService }) {
@@ -21,7 +22,7 @@ export default class ScheduleController {
             resource_type: schedule.constructor.getTableName(),
         });
 
-        return res.status(201).json(schedule);
+        return res.status(201).json(new ScheduleResource(schedule));
     }
 
     /**
@@ -35,7 +36,9 @@ export default class ScheduleController {
             pageItems: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),
         });
 
-        return res.json(list);
+        const { data, ...metadata } = list;
+
+        return res.json({ data: ScheduleResource.collection(data), ...metadata });
     }
 
     /**
@@ -46,7 +49,7 @@ export default class ScheduleController {
     async handleGetScheduleRoute({ req, res }) {
         const schedule = await this.scheduleService.getScheduleById(req.params.id);
 
-        return res.json(schedule);
+        return res.json(new ScheduleResource(schedule));
     }
 
     async handleRemoveScheduleRoute({ req, res }) {
@@ -76,6 +79,6 @@ export default class ScheduleController {
             resource_type: schedule.constructor.getTableName(),
         });
 
-        return res.json(schedule);
+        return res.json(new ScheduleResource(schedule));
     }
 }
