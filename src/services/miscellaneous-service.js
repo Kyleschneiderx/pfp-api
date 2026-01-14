@@ -232,34 +232,39 @@ export default class MiscellaneousService {
                           where: { status_id: PUBLISHED_PF_PLAN_STATUS_ID, is_custom: true, user_id: null, trimester: user.user_profile.trimester },
                           order: this.database.literal(`RAND()`),
                       })
-                    : await this.database.models.PfPlans.scope([
-                          {
-                              method: [
-                                  'withCategories',
-                                  {
-                                      where: {
-                                          id:
-                                              highestScore === 0
-                                                  ? surveyQuestionGroups.filter((group) => group.question_ids.length === 0).map((group) => group.id)
-                                                  : Object.keys(userAnswerByGroupScores).filter(
-                                                        (groupId) => userAnswerByGroupScores[groupId].avg_score === highestScore,
-                                                    ),
-                                      },
-                                      required: true,
-                                  },
-                              ],
-                          },
-                          { method: ['defaultOrder', this.database.literal(`RAND()`)] },
-                      ]).findOne({
-                          nest: true,
-                          subQuery: false,
-                          where: {
-                              status_id: PUBLISHED_PF_PLAN_STATUS_ID,
-                              is_custom: true,
-                              user_id: null,
-                              [Sequelize.Op.or]: [{ trimester: null }, { trimester: 0 }],
-                          },
-                      });
+                    : user.user_profile.months_postpartum && user.user_profile.given_birth_last_six_months
+                      ? await this.database.models.PfPlans.findOne({
+                            where: { status_id: PUBLISHED_PF_PLAN_STATUS_ID, is_custom: true, user_id: null, trimester: 4 },
+                            order: this.database.literal(`RAND()`),
+                        })
+                      : await this.database.models.PfPlans.scope([
+                            {
+                                method: [
+                                    'withCategories',
+                                    {
+                                        where: {
+                                            id:
+                                                highestScore === 0
+                                                    ? surveyQuestionGroups.filter((group) => group.question_ids.length === 0).map((group) => group.id)
+                                                    : Object.keys(userAnswerByGroupScores).filter(
+                                                          (groupId) => userAnswerByGroupScores[groupId].avg_score === highestScore,
+                                                      ),
+                                        },
+                                        required: true,
+                                    },
+                                ],
+                            },
+                            { method: ['defaultOrder', this.database.literal(`RAND()`)] },
+                        ]).findOne({
+                            nest: true,
+                            subQuery: false,
+                            where: {
+                                status_id: PUBLISHED_PF_PLAN_STATUS_ID,
+                                is_custom: true,
+                                user_id: null,
+                                [Sequelize.Op.or]: [{ trimester: null }, { trimester: 0 }],
+                            },
+                        });
 
                 const dateToday = new dateFnsUtc.UTCDate();
 
