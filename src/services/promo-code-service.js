@@ -169,7 +169,17 @@ export default class PromoCodeService {
                 await this.database.models.UserPromoCodes.findAndCountAll({
                     nest: true,
                     subQuery: false,
-                    ...builder.allowedInclude(['promo_code', 'user_profile', 'inviter_profile']),
+                    ...builder.allowedInclude([
+                        [
+                            'promo_code',
+                            () => ({
+                                required: false,
+                                paranoid: false,
+                            }),
+                        ],
+                        'user_profile',
+                        'inviter_profile',
+                    ]),
                     where: {
                         expires_at: {
                             [Sequelize.Op.or]: [

@@ -10,8 +10,8 @@ export default ({ database }) => [
         .withMessage('Code should be string.')
         .matches(/^[a-zA-Z0-9-]+$/)
         .withMessage('Code should only contain letters, numbers, and hyphens.')
-        .isLength({ max: 12 })
-        .withMessage('Code should not exceed 12 characters.')
+        .isLength({ max: 14 })
+        .withMessage('Code should not exceed 14 characters.')
         .custom(async (value) => {
             if (await database.models.PromoCodes.count({ where: { code: value } })) {
                 throw new Error('Code already exists.');
