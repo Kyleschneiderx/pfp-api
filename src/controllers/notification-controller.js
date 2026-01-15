@@ -16,10 +16,16 @@ export default class NotificationController {
         );
     }
 
-    async handleRemoveNotificationRoute({ req, res }) {
+    async handleRemoveNotificationsRoute({ req, res }) {
         await this.notificationService.removeUserNotifications(req.auth.user_id);
 
         return res.json({ msg: 'Notifications successfully removed' });
+    }
+
+    async handleRemoveNotificationRoute({ res, notification }) {
+        await notification.destroy();
+
+        return res.json({ msg: 'Notification successfully removed' });
     }
 
     async handleUpdateNotificationSettingsRoute({ req, res }) {

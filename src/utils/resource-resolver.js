@@ -1,4 +1,5 @@
 import { validate as validateUuid } from 'uuid';
+import { Sequelize } from 'sequelize';
 import * as exceptions from '../exceptions/index.js';
 
 export default class ResourceResolver {
@@ -148,5 +149,15 @@ export default class ResourceResolver {
         const resource = await this._findResource(this.database.models.Schedules, fieldValue);
 
         return ['schedule', resource];
+    }
+
+    async notification(req) {
+        const fieldValue = this._extractFieldValue(req, 'notification');
+
+        if (!fieldValue) return null;
+
+        const resource = await this._findResource(this.database.models.Notifications, fieldValue);
+
+        return ['notification', resource];
     }
 }
