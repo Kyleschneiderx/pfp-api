@@ -990,10 +990,86 @@ export default class MiscellaneousService {
      * Process Stripe webhooks
      *
      * @param {object} event Stripe webhook event
-     * @returns {Promise<void>}
+     * @returns {Promise<{msg: string}>}
      * @throws {InternalServerError} Failed to process Stripe webhook.
      */
     async processStripeWebhook(event) {
+        const t = await this.database.transaction();
+        try {
+            await this.database.models.StripeWebhooks.create(
+                {
+                    event_type: event?.type || null,
+                    data: JSON.stringify(event),
+                },
+                { transaction: t },
+            );
+
+            const allowedEvents = ['charge.succeeded'];
+
+            if (!allowedEvents.includes(event.type)) {
+                return { msg: 'Event ignored.' };
+            }
+
+            const {
+                data: { object },
+            } = event;
+
+            const charge = object;
+
+            const user = await this.database.models.Users.findOne({
+                where: { stripe_id: object.customer },
+            });
+
+            if (!user) {
+                await t.commit();
+                return { msg: 'Payload ignored. User not found for Stripe customer.' };
+            }
+
+            const paymentIntent = await this.stripe.paymentIntents.retrieve(charge.payment_intent);
+
+            const product = await this.stripe.products.retrieve(paymentIntent.metadata?.product_id);
+            if (!product) {
+                await t.commit();
+                return { msg: 'Payload ignored. Product not found for Stripe product.' };
+            }
+
+            const paymentMethodId = paymentIntent.payment_method || charge.payment_method;
+            if (paymentMethodId) {
+                await this.stripe.customers.update(user.stripe_id, {
+                    invoice_settings: {
+                        default_payment_method: paymentMethodId,
+                    },
+                });
+
+                user.default_card_id = paymentMethodId;
+            }
+
+            await this.database.models.UserPromoCodes.bulkCreate(
+                Array.from({ length: Number(product.metadata?.generate_voucher) }, () => ({
+                    user_id: user.id,
+                    payment_id: null,
+                    stripe_payment_intent_id: charge.payment_intent,
+                    percent_off: Number(product.metadata?.voucher_percent_off),
+                    claim_batch: 1,
+                })),
+                {
+                    transaction: t,
+                },
+            );
+
+            await t.commit();
+
+            return { msg: 'Successfully processed webhook.' };
+        } catch (error) {
+            await t.rollback();
+
+            this.logger.error('Failed to process Stripe webhook.', error);
+
+            throw new exceptions.InternalServerError('Failed to process Stripe webhook.', error);
+        }
+    }
+
+    async processStripeWebhookV0(event) {
         const t = await this.database.transaction();
         try {
             await this.database.models.StripeWebhooks.create(

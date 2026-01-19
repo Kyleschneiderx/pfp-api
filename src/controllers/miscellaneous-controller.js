@@ -134,8 +134,8 @@ export default class MiscellaneousController {
             });
         }
 
-        await this.miscellaneousService.processStripeWebhook(event);
+        const response = await this.miscellaneousService.processStripeWebhook(event);
 
-        return res.json({ msg: 'Successfully processed webhook.' });
+        return res.json(response);
     }
 }
