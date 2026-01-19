@@ -1029,7 +1029,8 @@ export default class MiscellaneousService {
 
             const product = await this.stripe.products.retrieve(paymentIntent.metadata?.product_id);
             if (!product) {
-                throw new exceptions.InternalServerError('Product not found for Stripe product');
+                await t.commit();
+                return { msg: 'Payload ignored. Product not found for Stripe product.' };
             }
 
             const paymentMethodId = paymentIntent.payment_method || charge.payment_method;
