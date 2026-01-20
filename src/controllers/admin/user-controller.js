@@ -105,6 +105,7 @@ export default class UserController {
             page: req.query.page ?? REPORT_DEFAULT_PAGE,
             pageItems: req.query.page_items ?? REPORT_DEFAULT_ITEMS,
             provider_id: req.auth.roles.includes(ROLES.ADMIN) ? undefined : req.auth.user_id,
+            export: req.query.export === 'true' || req.query.export === '1',
         });
 
         return res.json(users);

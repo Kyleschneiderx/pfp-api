@@ -2,6 +2,7 @@ import { Sequelize } from 'sequelize';
 import * as dateFns from 'date-fns';
 import * as dateFnsUtc from '@date-fns/utc';
 import crypto from 'crypto-js';
+import { Visibility } from '@flystorage/file-storage';
 import {
     USER_ACCOUNT_TYPE_ID,
     ACTIVE_STATUS_ID,
@@ -28,11 +29,12 @@ import {
     CONVERSION_API_EVENTS,
     ROLES,
     STRIPE_PAYMENT_PLATFORM,
+    USER_EXPORT_PATH,
 } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 
 export default class UserService {
-    constructor({ logger, database, password, storage, file, helper, notificationService, facebookPixel, queryBuilder, stripe }) {
+    constructor({ logger, database, password, storage, file, helper, notificationService, facebookPixel, queryBuilder, stripe, awsStorage }) {
         this.database = database;
         this.logger = logger;
         this.password = password;
@@ -43,6 +45,7 @@ export default class UserService {
         this.facebookPixel = facebookPixel;
         this.queryBuilder = queryBuilder;
         this.stripe = stripe;
+        this.awsStorage = awsStorage;
     }
 
     /**
@@ -139,12 +142,13 @@ export default class UserService {
      * @example [ [ {field}:{order} ] ]
      * @param {number=} filter.page Page for list to navigate
      * @param {number=} filter.pageItems Number of items return per page
+     * @param {boolean=} filter.export Whether to export users as CSV
      * @returns {Promise<{
      * data: Users[],
      * page: number,
      * page_items: number,
      * max_page: number
-     * }>} Users model and pagination details
+     * }|{url: string, expiresAt: Date, fileName: string}>} Users model and pagination details or export result
      * @throws {InternalServerError} If failed to get user
      * @throws {NotFoundError} If no records found
      */
@@ -153,8 +157,7 @@ export default class UserService {
         const options = {
             nest: true,
             subQuery: false,
-            limit: filter.pageItems,
-            offset: filter.page * filter.pageItems - filter.pageItems,
+            ...(filter.export ? {} : { limit: filter.pageItems, offset: filter.page * filter.pageItems - filter.pageItems }),
             attributes: ['id', 'password', 'email', 'last_login_at', 'verified_at', 'created_at', 'updated_at', 'google_id', 'apple_id', 'stripe_id'],
             include: [...this._defaultUsersRelation()],
             order: [['id', 'DESC']],
@@ -197,11 +200,77 @@ export default class UserService {
         let count;
         let rows;
         try {
-            ({ count, rows } = await this.database.models.Users.findAndCountAll(options));
+            if (filter.export) {
+                rows = await this.database.models.Users.findAll(options);
+            } else {
+                ({ count, rows } = await this.database.models.Users.findAndCountAll(options));
+            }
         } catch (error) {
             this.logger.error(error.message, error);
 
             throw new exceptions.InternalServerError('Failed to get users', error);
+        }
+
+        if (filter.export) {
+            if (!rows.length) {
+                throw new exceptions.NotFound('No records found.');
+            }
+
+            const csvRows = [
+                [
+                    'Email',
+                    'Date Registered',
+                    'Name',
+                    'Contact Number',
+                    'Birthdate',
+                    'Description',
+                    'Is Pregnant',
+                    'Trimester',
+                    'Gender',
+                    'Given Birth Last Six Months',
+                    'Months Postpartum',
+                ],
+            ];
+
+            rows.forEach((user) => {
+                const profile = user.user_profile || {};
+                csvRows.push([
+                    user.email || '',
+                    user.created_at ? dateFns.format(new Date(user.created_at), DATE_FORMAT) : '',
+                    profile.name || '',
+                    profile.contact_number || '',
+                    profile.birthdate || '',
+                    profile.description || '',
+                    profile.is_pregnant ? 'Yes' : 'No',
+                    profile.trimester || '',
+                    profile.gender || '',
+                    profile.given_birth_last_six_months ? 'Yes' : 'No',
+                    profile.months_postpartum || '',
+                ]);
+            });
+
+            const csvString = csvRows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+            const csvBuffer = Buffer.from(csvString, 'utf-8');
+
+            const fileName = `users-export-${Date.now()}.csv`;
+            const filePath = `${USER_EXPORT_PATH}/${fileName}`;
+
+            await this.awsStorage.write(filePath, csvBuffer, {
+                mimeType: 'text/csv',
+                visibility: Visibility.PRIVATE,
+            });
+
+            const expiresIn = 15 * 60;
+            const assetUrl = `${ASSET_URL}/${filePath}`;
+            const protectedUrl = this.helper.generateProtectedUrl(assetUrl, { expiration: 15 });
+
+            const expiresAt = new Date(Date.now() + expiresIn * 1000);
+
+            return {
+                url: protectedUrl,
+                expiresAt,
+                fileName,
+            };
         }
 
         if (!rows.length) throw new exceptions.NotFound('No records found.');

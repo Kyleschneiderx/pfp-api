@@ -305,6 +305,8 @@ export const CANCELED_STATUS_ID = 9;
 
 export const MEETING_AUDIO_PATH = `${process.env.APP_ENV}/meeting-audio`;
 
+export const USER_EXPORT_PATH = `${process.env.APP_ENV}/user-exports`;
+
 export const INVITE_CREDIT_TYPE = {
     DISCOVERY_CALL: 'discovery_call',
     DISCOUNT: 'discount',

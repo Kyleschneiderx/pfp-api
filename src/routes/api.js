@@ -43,7 +43,7 @@ export default (container) => {
 
     const verifyPremiumUser = middlewares.verifyPremiumUser();
 
-    router.use('/assets', routeAsset({ helper: container.helper }));
+    router.use('/assets', routeAsset({ helper: container.helper, awsStorage: container.awsStorage, logger: container.logger }));
 
     router.use('/email-assets', express.static(path.join(__dirname, 'templates/assets')));
 
