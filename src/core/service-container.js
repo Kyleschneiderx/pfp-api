@@ -137,6 +137,7 @@ export default async () => {
             facebookPixel: serviceContainer.facebookPixel,
             queryBuilder: serviceContainer.queryBuilder,
             stripe: serviceContainer.stripe,
+            awsStorage: serviceContainer.awsStorage,
         }),
         authService: new services.AuthService({
             database: serviceContainer.database,
