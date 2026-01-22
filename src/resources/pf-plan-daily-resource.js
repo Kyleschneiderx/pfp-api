@@ -44,6 +44,12 @@ export default class PfPlanDailyResource extends BaseResource {
                 }),
                 defaultDayProgress,
             ),
+            requires_pfdi_update: this.resource.requires_pfdi_update || false,
+            has_pfdi_answer: this.when(
+                this.resource.user_survey_question_answers,
+                () => this.resource.user_survey_question_answers?.length > 0,
+                false,
+            ),
             created_at: this.resource.created_at,
             updated_at: this.resource.updated_at,
         };

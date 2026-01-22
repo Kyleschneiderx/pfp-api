@@ -117,5 +117,18 @@ export default ({ exerciseService, educationService, pfPlanService, selectionSer
 
             return true;
         }),
+    body('dailies.*.requires_pfdi_update')
+        .optional()
+        .customSanitizer((value) => {
+            if (value === '' || value === null || value === undefined) return false;
+            try {
+                value = JSON.parse(value);
+            } catch (error) {
+                /** empty */
+            }
+            return value;
+        })
+        .isBoolean()
+        .withMessage('Requires PFDI update should be boolean.'),
     ...commonValidation.pfPlanDailyContentsValidation({ exerciseService, educationService, pfPlanService }),
 ];

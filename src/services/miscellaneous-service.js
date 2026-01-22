@@ -105,9 +105,11 @@ export default class MiscellaneousService {
      * @param {number} answers.question_id Survey question id
      * @param {string} answers.yes_no Answer for the yes or no question
      * @param {string=} answers.if_yes_how_much_bother Answer for the if yes, how much does it bother you? question
+     * @param {number=} pf_plan_id PF plan id (required if user has assigned PF plan)
+     * @param {number=} day Day number (required if user has assigned PF plan)
      * @returns {Promise<void>}
      */
-    async updateUserSurveyAnswer(userId, answers) {
+    async updateUserSurveyAnswer(userId, answers, pf_plan_id = null, day = null) {
         const dbTransaction = await this.database.transaction();
         try {
             const [user, surveyQuestionGroups, surveyQuestions, surveyQuestionAnswerScores, userPfPlan] = await Promise.all([
@@ -175,7 +177,7 @@ export default class MiscellaneousService {
                 });
 
                 return {
-                    question_id: answer.question_id,
+                    question_id: Number(answer.question_id),
                     yes_no: answer.yes_no,
                     if_yes_how_much_bother: answer.yes_no === 'no' ? '' : answer.if_yes_how_much_bother,
                     score: answerScore,
@@ -196,6 +198,8 @@ export default class MiscellaneousService {
                     user_id: userId,
                     answers: answersArray,
                     scores: scoresArray,
+                    pf_plan_id: pf_plan_id,
+                    day: day,
                 },
                 { transaction: dbTransaction },
             );
@@ -314,6 +318,87 @@ export default class MiscellaneousService {
             this.logger.error('Failed to get user survey answers', error);
 
             throw new exceptions.InternalServerError('Failed to get user survey answers', error);
+        }
+    }
+
+    /**
+     * Get all user survey answers (historical data)
+     * @param {number} userId User account id
+     * @param {number=} page Page number for pagination
+     * @param {number=} pageItems Number of items per page
+     * @returns {Promise<{
+     *  data: Array,
+     *  page: number,
+     *  page_items: number,
+     *  max_page: number
+     * }>} Paginated array of all survey answers with metadata
+     * @throws {InternalServerError} If failed to get user survey answers
+     */
+    async getUserSurveyAnswersHistory(userId, page = 1, pageItems = 50) {
+        try {
+            const pageNumber = Number(page) || 1;
+            const pageItemsNumber = Number(pageItems) || 50;
+
+            const [surveyQuestions, { count, rows: userSurveyRecords }] = await Promise.all([
+                this.database.models.SurveyQuestions.findAll({
+                    attributes: { exclude: ['deleted_at', 'created_at', 'updated_at'] },
+                    where: {},
+                    order: [['id', 'ASC']],
+                }),
+                this.database.models.UserSurveyQuestionAnswers.findAndCountAll({
+                    where: { user_id: userId },
+                    distinct: true,
+                    nest: true,
+                    subQuery: false,
+                    include: [
+                        {
+                            association: 'pf_plan',
+                            required: false,
+                            attributes: {
+                                exclude: ['content', 'deleted_at'],
+                            },
+                        },
+                    ],
+                    order: [['id', 'DESC']],
+                    limit: pageItemsNumber,
+                    offset: pageNumber * pageItemsNumber - pageItemsNumber,
+                }),
+            ]);
+
+            const data = userSurveyRecords.map((record) => ({
+                id: record.id,
+                pf_plan_id: record.pf_plan_id,
+                day: record.day,
+                // answers: record.answers || [],
+                // scores: record.scores || [],
+                created_at: record.created_at,
+                updated_at: record.updated_at,
+                pf_plan: record.pf_plan || null,
+                survey_questions: surveyQuestions.map((question) => {
+                    const answer = record.answers?.find((a) => Number(a.question_id) === Number(question.id));
+                    return {
+                        ...question.toJSON(),
+                        user_survey_question_answer: answer
+                            ? {
+                                  yes_no: answer.yes_no,
+                                  if_yes_how_much_bother: answer.if_yes_how_much_bother,
+                                  score: answer.score,
+                              }
+                            : null,
+                    };
+                }),
+            }));
+
+            return {
+                data,
+                page: pageNumber,
+                page_items: pageItemsNumber,
+                max_page: Math.ceil(count / pageItemsNumber),
+            };
+        } catch (error) {
+            this.logger.error('Failed to get user survey answers history', error);
+
+            throw new exceptions.InternalServerError('Failed to get user survey answers history', error);
         }
     }
 

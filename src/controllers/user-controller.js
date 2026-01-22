@@ -1,3 +1,4 @@
+import { Sequelize } from 'sequelize';
 import { ACTIVE_STATUS_ID, SYSTEM_AUDITS } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 import PfPlanResource from '../resources/pf-plan-resource.js';
@@ -189,6 +190,14 @@ export default class UserController {
                             order: [['arrangement', 'ASC']],
                         },
                         { association: 'user_pf_plan_progress', where: { user_id: req.auth.user_id, pf_plan_id: pfPlan.id }, required: false },
+                        {
+                            association: 'user_survey_question_answers',
+                            where: {
+                                user_id: req.auth.user_id,
+                                [Sequelize.Op.and]: [Sequelize.literal('`user_survey_question_answers`.`day` = `PfPlanDailies`.`day`')],
+                            },
+                            required: false,
+                        },
                     ],
                     separate: true,
                     order: [['day', 'ASC']],
@@ -244,9 +253,13 @@ export default class UserController {
     }
 
     async handleUpdateUserSurveyRoute({ req, res, user }) {
-        await this.miscellaneousService.updateUserSurveyAnswer(user.id, req.body.answers);
+        await user.reload({ include: ['user_survey'] });
 
-        this.chatAiService.initiateAiCoach(user.id);
+        await this.miscellaneousService.updateUserSurveyAnswer(user.id, req.body.answers, req.body.pf_plan_id, req.body.day);
+
+        if (!user.user_survey) {
+            this.chatAiService.initiateAiCoach(user.id);
+        }
 
         this.loggerService.logSystemAudit(user.id, SYSTEM_AUDITS.SUBMIT_SURVEY, {
             resource_id: user.id,

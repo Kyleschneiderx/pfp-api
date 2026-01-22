@@ -21,6 +21,17 @@ export default (sequelize, DataTypes) => {
             scores: {
                 type: DataTypes.JSON,
             },
+            pf_plan_id: {
+                type: DataTypes.INTEGER,
+                comment: 'see pf_plans table',
+                references: {
+                    model: 'pf_plans',
+                    key: 'id',
+                },
+            },
+            day: {
+                type: DataTypes.INTEGER,
+            },
             created_at: {
                 type: DataTypes.DATE,
             },
@@ -40,12 +51,19 @@ export default (sequelize, DataTypes) => {
                     using: 'BTREE',
                     fields: [{ name: 'user_id' }],
                 },
+                {
+                    name: 'user_survey_question_answers_user_id_pf_plan_id_day',
+                    using: 'BTREE',
+                    fields: [{ name: 'user_id' }, { name: 'pf_plan_id' }, { name: 'day' }],
+                },
             ],
             scopes: {},
         },
     );
     model.associate = () => {
-        // Associations removed - question_id is now stored in JSON answers array
+        const { UserSurveyQuestionAnswers, PfPlans } = sequelize.models;
+
+        UserSurveyQuestionAnswers.belongsTo(PfPlans, { as: 'pf_plan', foreignKey: 'pf_plan_id' });
     };
     return model;
 };

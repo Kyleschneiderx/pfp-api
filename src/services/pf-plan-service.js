@@ -221,6 +221,7 @@ export default class PfPlanService {
                         pf_plan_id: pfPlan.id,
                         name: daily.name,
                         day: daily.day,
+                        requires_pfdi_update: daily.requires_pfdi_update || false,
                         pf_plan_daily_contents: daily.contents.map((content) => {
                             arrangement += 1;
 
@@ -476,6 +477,7 @@ export default class PfPlanService {
                 pf_plan_id: pfPlan.id,
                 day: daily.day,
                 name: daily.name,
+                requires_pfdi_update: daily.requires_pfdi_update || false,
             },
             contents: daily.contents.map((content) => {
                 arrangement += 1;
@@ -2010,13 +2012,21 @@ export default class PfPlanService {
                                 order: [['arrangement', 'ASC']],
                             },
                             { association: 'user_pf_plan_progress', where: { user_id: userId, pf_plan_id: pfPlan.id }, required: false },
+                            {
+                                association: 'user_survey_question_answers',
+                                where: {
+                                    user_id: userId,
+                                    day: this.database.literal('`pf_plan_dailies`.`day`'),
+                                },
+                                required: false,
+                                attributes: ['id'],
+                            },
                         ],
                         separate: true,
                         order: [['day', 'ASC']],
                     },
                 ],
             });
-
             return pfPlan;
         } catch (error) {
             this.logger.error(error.message, error);

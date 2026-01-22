@@ -150,10 +150,24 @@ export default class UserController {
         return res.json(new PfPlanResource(pfPlan));
     }
 
-    async handleGetUserSurveyRoute({ res, user }) {
-        const surveyAnswers = await this.miscellaneousService.getUserSurveyAnswers(user.id);
+    async handleGetUserSurveyRoute({ req, res, user }) {
+        const surveyAnswers = await this.miscellaneousService.getUserSurveyAnswersHistory(
+            user.id,
+            req.query.page ? Number(req.query.page) : REPORT_DEFAULT_PAGE,
+            req.query.page_items ? Number(req.query.page_items) : REPORT_DEFAULT_ITEMS,
+        );
 
-        return res.json(surveyAnswers);
+        const data = surveyAnswers.data.map((record) => ({
+            ...record,
+            pf_plan: record.pf_plan ? new PfPlanResource(record.pf_plan).toJSON() : null,
+        }));
+
+        console.log(data);
+
+        return res.json({
+            ...surveyAnswers,
+            data,
+        });
     }
 
     async handleSendUserInviteRoute({ req, res, user }) {
