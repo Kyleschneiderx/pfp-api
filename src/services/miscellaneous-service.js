@@ -105,20 +105,14 @@ export default class MiscellaneousService {
      * @param {number} answers.question_id Survey question id
      * @param {string} answers.yes_no Answer for the yes or no question
      * @param {string=} answers.if_yes_how_much_bother Answer for the if yes, how much does it bother you? question
+     * @param {number=} pf_plan_id PF plan id (required if user has assigned PF plan)
+     * @param {number=} day Day number (required if user has assigned PF plan)
      * @returns {Promise<void>}
      */
-    async updateUserSurveyAnswer(userId, answers) {
+    async updateUserSurveyAnswer(userId, answers, pf_plan_id = null, day = null) {
         const dbTransaction = await this.database.transaction();
         try {
-            const [
-                user,
-                surveyQuestionGroups,
-                surveyQuestions,
-                surveyQuestionAnswerScores,
-                userSurveyQuestionAnswers,
-                userSurveyQuestionAnswerScores,
-                userPfPlan,
-            ] = await Promise.all([
+            const [user, surveyQuestionGroups, surveyQuestions, surveyQuestionAnswerScores, userPfPlan] = await Promise.all([
                 this.database.models.Users.findOne({ where: { id: userId }, include: [{ association: 'user_profile' }] }),
                 this.database.models.SurveyQuestionGroups.findAll({
                     include: { model: this.database.models.SurveyQuestionGroupIds, as: 'question_ids', separate: true },
@@ -127,8 +121,6 @@ export default class MiscellaneousService {
                     include: [{ model: this.database.models.SurveyQuestionGroupIds, as: 'group_ids' }],
                 }),
                 this.database.models.SurveyQuestionAnswerScores.findAll({}),
-                this.database.models.UserSurveyQuestionAnswers.findAll({ where: { user_id: userId } }),
-                this.database.models.UserSurveyQuestionAnswerScores.findAll({ where: { user_id: userId }, order: [['score', 'DESC']] }),
                 this.database.models.UserPfPlans.findOne({ where: { user_id: userId } }),
             ]);
 
@@ -158,70 +150,58 @@ export default class MiscellaneousService {
                 answerScoreMap[item.key] = item.score;
             });
 
-            const userSurveyQuestionAnswerMap = {};
-
-            userSurveyQuestionAnswers.forEach((item) => {
-                userSurveyQuestionAnswerMap[item.question_id] = item;
-            });
-
-            const userSurveyQuestionAnswerScoresMap = {};
-
-            userSurveyQuestionAnswerScores.forEach((item) => {
-                userSurveyQuestionAnswerScoresMap[item.question_group_id] = item;
-            });
-
             const userAnswerByGroupScores = {};
 
-            await Promise.all(
-                answers.map(async (answer) => {
-                    answer.if_yes_how_much_bother = answer.if_yes_how_much_bother?.toLowerCase();
+            const answersArray = answers.map((answer) => {
+                answer.if_yes_how_much_bother = answer.if_yes_how_much_bother?.toLowerCase();
 
-                    const answerScore = answer.yes_no === 'no' ? 0 : (answerScoreMap[answer.if_yes_how_much_bother.replace(/\s/g, '_')] ?? 0);
+                const answerScore = answer.yes_no === 'no' ? 0 : (answerScoreMap[answer.if_yes_how_much_bother.replace(/\s/g, '_')] ?? 0);
 
-                    const questionGroupIds = surveyQuestionGroupIdsMap[answer.question_id];
+                const questionGroupIds = surveyQuestionGroupIdsMap[answer.question_id];
 
-                    questionGroupIds.forEach((groupId) => {
-                        if (userAnswerByGroupScores[groupId]) {
-                            userAnswerByGroupScores[groupId].score += answerScore;
-                        } else {
-                            userAnswerByGroupScores[groupId] = {
-                                score: answerScore,
-                                group_weight: surveyQuestionGroupMap[groupId].question_ids.length / maxQuestionBinded,
-                                max_score: surveyQuestionGroupMap[groupId].question_ids.length * maxScore,
-                                final_score: 0,
-                                avg_score: 0,
-                            };
-                        }
-                        userAnswerByGroupScores[groupId].avg_score =
-                            userAnswerByGroupScores[groupId].score / userAnswerByGroupScores[groupId].max_score;
-                        userAnswerByGroupScores[groupId].final_score =
-                            userAnswerByGroupScores[groupId].avg_score * userAnswerByGroupScores[groupId].group_weight;
-                    });
+                questionGroupIds.forEach((groupId) => {
+                    if (userAnswerByGroupScores[groupId]) {
+                        userAnswerByGroupScores[groupId].score += answerScore;
+                    } else {
+                        userAnswerByGroupScores[groupId] = {
+                            score: answerScore,
+                            group_weight: surveyQuestionGroupMap[groupId].question_ids.length / maxQuestionBinded,
+                            max_score: surveyQuestionGroupMap[groupId].question_ids.length * maxScore,
+                            final_score: 0,
+                            avg_score: 0,
+                        };
+                    }
+                    userAnswerByGroupScores[groupId].avg_score = userAnswerByGroupScores[groupId].score / userAnswerByGroupScores[groupId].max_score;
+                    userAnswerByGroupScores[groupId].final_score =
+                        userAnswerByGroupScores[groupId].avg_score * userAnswerByGroupScores[groupId].group_weight;
+                });
 
-                    return this.database.models.UserSurveyQuestionAnswers.upsert({
-                        id: userSurveyQuestionAnswerMap[answer.question_id]?.id,
-                        user_id: userId,
-                        question_id: answer.question_id,
-                        yes_no: answer.yes_no,
-                        if_yes_how_much_bother: answer.yes_no === 'no' ? '' : answer.if_yes_how_much_bother,
-                        score: answerScore,
-                    });
-                }),
-            );
+                return {
+                    question_id: Number(answer.question_id),
+                    yes_no: answer.yes_no,
+                    if_yes_how_much_bother: answer.yes_no === 'no' ? '' : answer.if_yes_how_much_bother,
+                    score: answerScore,
+                };
+            });
 
-            await Promise.all(
-                Object.keys(userAnswerByGroupScores).map(async (group) =>
-                    this.database.models.UserSurveyQuestionAnswerScores.upsert({
-                        id: userSurveyQuestionAnswerScoresMap[group]?.id,
-                        user_id: userId,
-                        question_group_id: group,
-                        score: userAnswerByGroupScores[group].score,
-                        max_score: userAnswerByGroupScores[group].max_score,
-                        final_score: this.helper.toPercent(userAnswerByGroupScores[group].final_score),
-                        avg_score: this.helper.toPercent(userAnswerByGroupScores[group].avg_score),
-                        group_weight: this.helper.toPercent(userAnswerByGroupScores[group].group_weight),
-                    }),
-                ),
+            const scoresArray = Object.keys(userAnswerByGroupScores).map((groupId) => ({
+                question_group_id: parseInt(groupId, 10),
+                score: userAnswerByGroupScores[groupId].score,
+                max_score: userAnswerByGroupScores[groupId].max_score,
+                final_score: this.helper.toPercent(userAnswerByGroupScores[groupId].final_score),
+                avg_score: this.helper.toPercent(userAnswerByGroupScores[groupId].avg_score),
+                group_weight: this.helper.toPercent(userAnswerByGroupScores[groupId].group_weight),
+            }));
+
+            await this.database.models.UserSurveyQuestionAnswers.create(
+                {
+                    user_id: userId,
+                    answers: answersArray,
+                    scores: scoresArray,
+                    pf_plan_id: pf_plan_id,
+                    day: day,
+                },
+                { transaction: dbTransaction },
             );
 
             const highestScore = Math.max(...Object.keys(userAnswerByGroupScores).map((groupId) => userAnswerByGroupScores[groupId].avg_score));
@@ -307,26 +287,118 @@ export default class MiscellaneousService {
      */
     async getUserSurveyAnswers(userId) {
         try {
-            return this.database.models.SurveyQuestions.findAll({
-                attributes: { exclude: ['deleted_at', 'created_at', 'updated_at'] },
-                include: [
-                    {
-                        model: this.database.models.UserSurveyQuestionAnswers,
-                        as: 'user_survey_question_answer',
-                        attributes: ['yes_no', 'if_yes_how_much_bother', 'updated_at'],
-                        required: false,
-                        where: {
-                            user_id: userId,
-                        },
-                    },
-                ],
-                where: {},
-                order: [['id', 'ASC']],
-            });
+            const [surveyQuestions, userSurveyRecord] = await Promise.all([
+                this.database.models.SurveyQuestions.findAll({
+                    attributes: { exclude: ['deleted_at', 'created_at', 'updated_at'] },
+                    where: {},
+                    order: [['id', 'ASC']],
+                }),
+                this.database.models.UserSurveyQuestionAnswers.findOne({
+                    where: { user_id: userId },
+                    order: [['id', 'DESC']],
+                }),
+            ]);
+
+            const answersMap = {};
+            if (userSurveyRecord?.answers) {
+                userSurveyRecord.answers.forEach((answer) => {
+                    answersMap[answer.question_id] = {
+                        yes_no: answer.yes_no,
+                        if_yes_how_much_bother: answer.if_yes_how_much_bother,
+                        updated_at: userSurveyRecord.updated_at,
+                    };
+                });
+            }
+
+            return surveyQuestions.map((question) => ({
+                ...question.toJSON(),
+                user_survey_question_answer: answersMap[question.id] || null,
+            }));
         } catch (error) {
             this.logger.error('Failed to get user survey answers', error);
 
             throw new exceptions.InternalServerError('Failed to get user survey answers', error);
+        }
+    }
+
+    /**
+     * Get all user survey answers (historical data)
+     * @param {number} userId User account id
+     * @param {number=} page Page number for pagination
+     * @param {number=} pageItems Number of items per page
+     * @returns {Promise<{
+     *  data: Array,
+     *  page: number,
+     *  page_items: number,
+     *  max_page: number
+     * }>} Paginated array of all survey answers with metadata
+     * @throws {InternalServerError} If failed to get user survey answers
+     */
+    async getUserSurveyAnswersHistory(userId, page = 1, pageItems = 50) {
+        try {
+            const pageNumber = Number(page) || 1;
+            const pageItemsNumber = Number(pageItems) || 50;
+
+            const [surveyQuestions, { count, rows: userSurveyRecords }] = await Promise.all([
+                this.database.models.SurveyQuestions.findAll({
+                    attributes: { exclude: ['deleted_at', 'created_at', 'updated_at'] },
+                    where: {},
+                    order: [['id', 'ASC']],
+                }),
+                this.database.models.UserSurveyQuestionAnswers.findAndCountAll({
+                    where: { user_id: userId },
+                    distinct: true,
+                    nest: true,
+                    subQuery: false,
+                    include: [
+                        {
+                            association: 'pf_plan',
+                            required: false,
+                            attributes: {
+                                exclude: ['content', 'deleted_at'],
+                            },
+                        },
+                    ],
+                    order: [['id', 'DESC']],
+                    limit: pageItemsNumber,
+                    offset: pageNumber * pageItemsNumber - pageItemsNumber,
+                }),
+            ]);
+
+            const data = userSurveyRecords.map((record) => ({
+                id: record.id,
+                pf_plan_id: record.pf_plan_id,
+                day: record.day,
+                // answers: record.answers || [],
+                // scores: record.scores || [],
+                created_at: record.created_at,
+                updated_at: record.updated_at,
+                pf_plan: record.pf_plan || null,
+                survey_questions: surveyQuestions.map((question) => {
+                    const answer = record.answers?.find((a) => Number(a.question_id) === Number(question.id));
+                    return {
+                        ...question.toJSON(),
+                        user_survey_question_answer: answer
+                            ? {
+                                  yes_no: answer.yes_no,
+                                  if_yes_how_much_bother: answer.if_yes_how_much_bother,
+                                  score: answer.score,
+                              }
+                            : null,
+                    };
+                }),
+            }));
+
+            return {
+                data,
+                page: pageNumber,
+                page_items: pageItemsNumber,
+                max_page: Math.ceil(count / pageItemsNumber),
+            };
+        } catch (error) {
+            this.logger.error('Failed to get user survey answers history', error);
+
+            throw new exceptions.InternalServerError('Failed to get user survey answers history', error);
         }
     }
 
@@ -336,17 +408,52 @@ export default class MiscellaneousService {
      * @returns {Promise<{
      *  score: number,
      *  total: number,
-     *  groups: UserSurveyQuestionAnswerScores
+     *  groups: Array
      * }>} User survey score summary
      * @throws {InternalServerError} If failed to get user survey score summary
      */
     async getUserSurveyScore(userId) {
         try {
-            const surveyScores = await this.database.models.UserSurveyQuestionAnswerScores.scope(['withGroup']).findAll({
-                attributes: ['score', ['max_score', 'total']],
-                where: { user_id: userId },
-                order: [['score', 'DESC']],
+            const [userSurveyRecord, surveyQuestionGroups] = await Promise.all([
+                this.database.models.UserSurveyQuestionAnswers.findOne({
+                    where: { user_id: userId },
+                    order: [['id', 'DESC']],
+                }),
+                this.database.models.SurveyQuestionGroups.findAll({
+                    attributes: ['id', 'name'],
+                }),
+            ]);
+
+            if (!userSurveyRecord?.scores || !Array.isArray(userSurveyRecord.scores)) {
+                return {
+                    score: 0,
+                    total: 0,
+                    groups: [],
+                };
+            }
+
+            const groupsMap = {};
+            surveyQuestionGroups.forEach((group) => {
+                groupsMap[group.id] = group;
             });
+
+            const surveyScores = userSurveyRecord.scores
+                .map((score) => {
+                    const group = groupsMap[score.question_group_id];
+                    return {
+                        dataValues: {
+                            score: score.score,
+                            total: score.max_score,
+                            question_group_id: score.question_group_id,
+                            max_score: score.max_score,
+                            final_score: score.final_score,
+                            avg_score: score.avg_score,
+                            group_weight: score.group_weight,
+                            group: group ? { dataValues: group.toJSON() } : null,
+                        },
+                    };
+                })
+                .sort((a, b) => b.dataValues.score - a.dataValues.score);
 
             let totalScore = 0;
 

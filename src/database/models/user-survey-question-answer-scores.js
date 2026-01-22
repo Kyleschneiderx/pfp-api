@@ -1,3 +1,5 @@
+// DEPRECATED: This model is deprecated. Use UserSurveyQuestionAnswers.scores JSON column instead.
+// This file is kept for reference only and will be removed in a future version.
 export default (sequelize, DataTypes) => {
     const model = sequelize.define(
         'UserSurveyQuestionAnswerScores',

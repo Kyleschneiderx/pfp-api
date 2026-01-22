@@ -21,6 +21,9 @@ export default (sequelize, DataTypes) => {
             day: {
                 type: DataTypes.INTEGER,
             },
+            requires_pfdi_update: {
+                type: DataTypes.BOOLEAN,
+            },
             created_at: {
                 type: DataTypes.DATE,
             },
@@ -49,13 +52,19 @@ export default (sequelize, DataTypes) => {
         },
     );
     model.associate = () => {
-        const { PfPlanDailies, PfPlanDailyContents, UserPfPlanDailyProgress, UserPfPlanProgress } = sequelize.models;
+        const { PfPlanDailies, PfPlanDailyContents, UserPfPlanDailyProgress, UserPfPlanProgress, UserSurveyQuestionAnswers } = sequelize.models;
 
         PfPlanDailies.hasOne(UserPfPlanDailyProgress, { as: 'user_pf_plan_daily_progress', foreignKey: 'pf_plan_daily_id' });
 
         PfPlanDailies.hasOne(UserPfPlanProgress, { as: 'user_pf_plan_progress', foreignKey: 'day', sourceKey: 'day' });
 
         PfPlanDailies.hasMany(PfPlanDailyContents, { as: 'pf_plan_daily_contents', foreignKey: 'pf_plan_daily_id' });
+
+        PfPlanDailies.hasOne(UserSurveyQuestionAnswers, {
+            as: 'user_survey_question_answers',
+            foreignKey: 'pf_plan_id',
+            sourceKey: 'pf_plan_id',
+        });
     };
     return model;
 };

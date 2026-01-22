@@ -15,22 +15,21 @@ export default (sequelize, DataTypes) => {
                     key: 'id',
                 },
             },
-            question_id: {
+            answers: {
+                type: DataTypes.JSON,
+            },
+            scores: {
+                type: DataTypes.JSON,
+            },
+            pf_plan_id: {
                 type: DataTypes.INTEGER,
-                comment: 'see survey_questions table',
+                comment: 'see pf_plans table',
                 references: {
-                    model: 'survey_questions',
+                    model: 'pf_plans',
                     key: 'id',
                 },
             },
-            yes_no: {
-                type: DataTypes.TEXT,
-            },
-            if_yes_how_much_bother: {
-                type: DataTypes.TEXT,
-                comment: 'If yes, how much does it bother you?',
-            },
-            score: {
+            day: {
                 type: DataTypes.INTEGER,
             },
             created_at: {
@@ -53,36 +52,18 @@ export default (sequelize, DataTypes) => {
                     fields: [{ name: 'user_id' }],
                 },
                 {
-                    name: 'user_survey_question_answers_question_id',
+                    name: 'user_survey_question_answers_user_id_pf_plan_id_day',
                     using: 'BTREE',
-                    fields: [{ name: 'question_id' }],
-                },
-                {
-                    name: 'user_survey_question_answers_user_id_question_id',
-                    using: 'BTREE',
-                    fields: [{ name: 'user_id' }, { name: 'question_id' }],
+                    fields: [{ name: 'user_id' }, { name: 'pf_plan_id' }, { name: 'day' }],
                 },
             ],
-            scopes: {
-                withQuestion: () => ({
-                    include: [
-                        {
-                            model: sequelize.models.SurveyQuestions,
-                            as: 'question',
-                            attributes: {
-                                exclude: [],
-                            },
-                            where: {},
-                        },
-                    ],
-                }),
-            },
+            scopes: {},
         },
     );
     model.associate = () => {
-        const { UserSurveyQuestionAnswers, SurveyQuestions } = sequelize.models;
+        const { UserSurveyQuestionAnswers, PfPlans } = sequelize.models;
 
-        UserSurveyQuestionAnswers.belongsTo(SurveyQuestions, { as: 'question', foreignKey: 'question_id' });
+        UserSurveyQuestionAnswers.belongsTo(PfPlans, { as: 'pf_plan', foreignKey: 'pf_plan_id' });
     };
     return model;
 };

@@ -1318,7 +1318,11 @@ export default class UserService {
      */
     async hasUserAnsweredSurvey(userId) {
         try {
-            return Boolean(await this.database.models.UserSurveyQuestionAnswers.count({ where: { user_id: userId } }));
+            const userSurveyRecord = await this.database.models.UserSurveyQuestionAnswers.findOne({
+                where: { user_id: userId },
+                order: [['id', 'DESC']],
+            });
+            return Boolean(userSurveyRecord?.answers && Array.isArray(userSurveyRecord.answers) && userSurveyRecord.answers.length > 0);
         } catch (error) {
             this.logger.error('Failed to get user answer survey state', error);
 
