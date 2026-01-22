@@ -21,7 +21,7 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
 
     router.post('/recompute-score', failedMiddleware, async (req, res) => {
         const [usersWithSurveys, surveyQuestionGroups, surveyQuestions, surveyQuestionAnswerScores] = await Promise.all([
-            database.models.UserSurveyQuestionAnswers.findAll({ group: ['user_id'] }),
+            database.models.UserSurveyQuestionAnswers.findAll({ attributes: ['user_id'], group: ['user_id'] }),
             database.models.SurveyQuestionGroups.findAll({
                 include: { model: database.models.SurveyQuestionGroupIds, as: 'question_ids', separate: true },
             }),
@@ -59,21 +59,18 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
 
         await Promise.all(
             usersWithSurveys.map(async (user) => {
-                await database.models.UserSurveyQuestionAnswerScores.destroy({ force: true, where: { user_id: user.user_id } });
-
-                const answers = await database.models.UserSurveyQuestionAnswers.findAll({
-                    where: {
-                        user_id: user.user_id,
-                    },
+                const userSurveyRecord = await database.models.UserSurveyQuestionAnswers.findOne({
+                    where: { user_id: user.user_id },
+                    order: [['id', 'DESC']],
                 });
 
-                const userAnswerByGroupScores = {};
-
-                if (!answers) {
+                if (!userSurveyRecord?.answers || !Array.isArray(userSurveyRecord.answers)) {
                     return false;
                 }
 
-                answers.forEach((answer) => {
+                const userAnswerByGroupScores = {};
+
+                userSurveyRecord.answers.forEach((answer) => {
                     const questionGroupIds = surveyQuestionGroupIdsMap[answer.question_id];
 
                     questionGroupIds.forEach((groupId) => {
@@ -81,7 +78,6 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
                             userAnswerByGroupScores[groupId].score += answer.score;
                         } else {
                             userAnswerByGroupScores[groupId] = {
-                                user_id: answer.user_id,
                                 question_group_id: groupId,
                                 score: answer.score,
                                 group_weight: surveyQuestionGroupMap[groupId].question_ids.length / maxQuestionBinded,
@@ -97,17 +93,16 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
                     });
                 });
 
-                await database.models.UserSurveyQuestionAnswerScores.bulkCreate(
-                    Object.keys(userAnswerByGroupScores).map((group) => ({
-                        user_id: userAnswerByGroupScores[group].user_id,
-                        question_group_id: userAnswerByGroupScores[group].question_group_id,
-                        score: userAnswerByGroupScores[group].score,
-                        max_score: userAnswerByGroupScores[group].max_score,
-                        final_score: helper.toPercent(userAnswerByGroupScores[group].final_score),
-                        avg_score: helper.toPercent(userAnswerByGroupScores[group].avg_score),
-                        group_weight: helper.toPercent(userAnswerByGroupScores[group].group_weight),
-                    })),
-                );
+                const scoresArray = Object.keys(userAnswerByGroupScores).map((groupId) => ({
+                    question_group_id: parseInt(groupId, 10),
+                    score: userAnswerByGroupScores[groupId].score,
+                    max_score: userAnswerByGroupScores[groupId].max_score,
+                    final_score: helper.toPercent(userAnswerByGroupScores[groupId].final_score),
+                    avg_score: helper.toPercent(userAnswerByGroupScores[groupId].avg_score),
+                    group_weight: helper.toPercent(userAnswerByGroupScores[groupId].group_weight),
+                }));
+
+                await database.models.UserSurveyQuestionAnswers.update({ scores: scoresArray }, { where: { id: userSurveyRecord.id } });
 
                 return true;
             }),
@@ -121,18 +116,23 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
 
         await Promise.all(
             users.map(async (user) => {
-                const [userPfPlan, userSurveyScoresSummary] = await Promise.all([
+                const [userPfPlan, userSurveyRecord] = await Promise.all([
                     database.models.UserPfPlans.findOne({ where: { user_id: user.id } }),
-                    database.models.UserSurveyQuestionAnswerScores.findAll({ where: { user_id: user.id }, order: [['final_score', 'DESC']] }),
+                    database.models.UserSurveyQuestionAnswers.findOne({
+                        where: { user_id: user.id },
+                        order: [['id', 'DESC']],
+                    }),
                 ]);
 
-                if (!userSurveyScoresSummary) return;
+                if (!userSurveyRecord?.scores || !Array.isArray(userSurveyRecord.scores)) return;
 
                 const groupScoreMap = {};
 
-                userSurveyScoresSummary.forEach((item) => {
-                    groupScoreMap[item.question_group_id] = item.avg_score;
-                });
+                userSurveyRecord.scores
+                    .sort((a, b) => b.final_score - a.final_score)
+                    .forEach((item) => {
+                        groupScoreMap[item.question_group_id] = item.avg_score;
+                    });
 
                 const highestScore = Math.max(...Object.values(groupScoreMap));
 
@@ -550,6 +550,7 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
 
         return res.json({ msg: 'Done!' });
     });
+
 
     return router;
 };

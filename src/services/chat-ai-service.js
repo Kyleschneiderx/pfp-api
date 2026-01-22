@@ -89,18 +89,37 @@ export default class ChatAiService {
         const timestamp = Date.now();
 
         try {
-            const [aiSettings, userProfile, userSurvey] = await Promise.all([
+            const [aiSettings, userProfile, userSurveyRecord, surveyQuestions] = await Promise.all([
                 this.database.models.AiChatSettings.findAll({}),
                 this.database.models.UserProfiles.findOne({
                     where: {
                         user_id: userId,
                     },
                 }),
-                this.database.models.UserSurveyQuestionAnswers.scope('withQuestion').findAll({
+                this.database.models.UserSurveyQuestionAnswers.findOne({
                     where: { user_id: userId },
-                    order: [['question_id', 'ASC']],
+                    order: [['id', 'DESC']],
+                }),
+                this.database.models.SurveyQuestions.findAll({
+                    order: [['id', 'ASC']],
                 }),
             ]);
+
+            const questionsMap = {};
+            surveyQuestions.forEach((q) => {
+                questionsMap[q.id] = q;
+            });
+
+            const userSurvey = userSurveyRecord?.answers
+                ? userSurveyRecord.answers
+                      .map((answer) => ({
+                          question_id: answer.question_id,
+                          yes_no: answer.yes_no,
+                          if_yes_how_much_bother: answer.if_yes_how_much_bother,
+                          question: questionsMap[answer.question_id] || { question: '' },
+                      }))
+                      .sort((a, b) => a.question_id - b.question_id)
+                : [];
 
             const aiSettingMap = {};
 
@@ -196,18 +215,37 @@ export default class ChatAiService {
         const activeKey = this.keyManager.getActiveKey();
 
         try {
-            const [aiSettings, user, userSurvey] = await Promise.all([
+            const [aiSettings, user, userSurveyRecord, surveyQuestions] = await Promise.all([
                 this.database.models.AiChatSettings.findAll({}),
                 this.database.models.Users.scope(['withProfile']).findOne({
                     where: {
                         id: data.userId,
                     },
                 }),
-                this.database.models.UserSurveyQuestionAnswers.scope('withQuestion').findAll({
+                this.database.models.UserSurveyQuestionAnswers.findOne({
                     where: { user_id: data.userId },
-                    order: [['question_id', 'ASC']],
+                    order: [['id', 'DESC']],
+                }),
+                this.database.models.SurveyQuestions.findAll({
+                    order: [['id', 'ASC']],
                 }),
             ]);
+
+            const questionsMap = {};
+            surveyQuestions.forEach((q) => {
+                questionsMap[q.id] = q;
+            });
+
+            const userSurvey = userSurveyRecord?.answers
+                ? userSurveyRecord.answers
+                      .map((answer) => ({
+                          question_id: answer.question_id,
+                          yes_no: answer.yes_no,
+                          if_yes_how_much_bother: answer.if_yes_how_much_bother,
+                          question: questionsMap[answer.question_id] || { question: '' },
+                      }))
+                      .sort((a, b) => a.question_id - b.question_id)
+                : [];
 
             const aiSettingMap = {};
 
