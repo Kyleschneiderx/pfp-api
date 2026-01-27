@@ -64,6 +64,9 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
                     order: [['id', 'DESC']],
                 });
 
+                if (userSurveyRecord?.encrypt_meta?.answers) {
+                    userSurveyRecord.decryptData();
+                }
                 if (!userSurveyRecord?.answers || !Array.isArray(userSurveyRecord.answers)) {
                     return false;
                 }
@@ -109,6 +112,32 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
         );
 
         return res.json({ msg: 'Done' });
+    });
+
+    router.post('/migrate-user-survey-answers-encrypt', async (req, res) => {
+        const rows = await database.models.UserSurveyQuestionAnswers.findAll({
+            where: { answers: { [Sequelize.Op.ne]: null } },
+            attributes: ['id', 'answers', 'encrypt_meta'],
+        });
+        const legacy = rows.filter((r) => !r.encrypt_meta?.answers);
+        if (!legacy.length) {
+            return res.json({ msg: 'No legacy rows to migrate', migrated: 0 });
+        }
+        const activeKey = keyManager.getActiveKey();
+        if (!activeKey) throw new Error('No active encrypt key found');
+        await Promise.all(
+            legacy.map(async (row) => {
+                const answersVal = row.answers;
+                const answersString = typeof answersVal === 'string' ? answersVal : JSON.stringify(answersVal ?? []);
+                const encrypted = keyManager.encrypt(activeKey.key, Buffer.from(answersString, 'utf8'));
+                const encryptMeta = { ...(row.encrypt_meta || {}), answers: { kid: activeKey.keyId, iv: encrypted.iv, tag: encrypted.tag } };
+                await database.models.UserSurveyQuestionAnswers.update(
+                    { answers: encrypted.ciphertext, encrypt_meta: encryptMeta },
+                    { where: { id: row.id } },
+                );
+            }),
+        );
+        return res.json({ msg: 'Done', migrated: legacy.length });
     });
 
     router.post('/user-recommended-pf-plan', failedMiddleware, async (req, res) => {

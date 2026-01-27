@@ -209,6 +209,11 @@ export default class UserController {
         pfPlan.start_at = selectedPlan.start_at;
         pfPlan.content = undefined;
 
+        pfPlan.pf_plan_dailies?.forEach((daily) => {
+            const survey = daily.user_survey_question_answers;
+            if (survey?.encrypt_meta?.answers) survey.decryptData();
+        });
+
         return res.json(new PfPlanResource(pfPlan));
     }
 
