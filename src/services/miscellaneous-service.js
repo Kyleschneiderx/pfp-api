@@ -21,7 +21,7 @@ import { WEBHOOK_EVENTS as REVENUECAT_WEBHOOK_EVENTS, CANCELLATION_REASON as REV
 import * as exceptions from '../exceptions/index.js';
 
 export default class MiscellaneousService {
-    constructor({ logger, database, inAppPurchase, revenuecat, facebookPixel, helper, stripe }) {
+    constructor({ logger, database, inAppPurchase, revenuecat, facebookPixel, helper, stripe, keyManager }) {
         this.database = database;
         this.logger = logger;
         this.inAppPurchase = inAppPurchase;
@@ -29,6 +29,7 @@ export default class MiscellaneousService {
         this.facebookPixel = facebookPixel;
         this.helper = helper;
         this.stripe = stripe;
+        this.keyManager = keyManager;
     }
 
     /**
@@ -193,10 +194,21 @@ export default class MiscellaneousService {
                 group_weight: this.helper.toPercent(userAnswerByGroupScores[groupId].group_weight),
             }));
 
+            const activeKey = this.keyManager.getActiveKey();
+            const encrypted = this.keyManager.encrypt(activeKey.key, Buffer.from(JSON.stringify(answersArray), 'utf8'));
+            const encryptMeta = {
+                answers: {
+                    kid: activeKey.keyId,
+                    iv: encrypted.iv,
+                    tag: encrypted.tag,
+                },
+            };
+
             await this.database.models.UserSurveyQuestionAnswers.create(
                 {
                     user_id: userId,
-                    answers: answersArray,
+                    answers: encrypted.ciphertext,
+                    encrypt_meta: encryptMeta,
                     scores: scoresArray,
                     pf_plan_id: pf_plan_id,
                     day: day,
@@ -299,6 +311,9 @@ export default class MiscellaneousService {
                 }),
             ]);
 
+            if (userSurveyRecord?.encrypt_meta?.answers) {
+                userSurveyRecord.decryptData();
+            }
             const answersMap = {};
             if (userSurveyRecord?.answers) {
                 userSurveyRecord.answers.forEach((answer) => {
@@ -365,6 +380,9 @@ export default class MiscellaneousService {
                 }),
             ]);
 
+            userSurveyRecords.forEach((record) => {
+                if (record.encrypt_meta?.answers) record.decryptData();
+            });
             const data = userSurveyRecords.map((record) => ({
                 id: record.id,
                 pf_plan_id: record.pf_plan_id,
