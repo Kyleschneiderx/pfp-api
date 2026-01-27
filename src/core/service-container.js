@@ -202,6 +202,7 @@ export default async () => {
             helper: serviceContainer.helper,
             chatAiService: serviceContainer.chatAiService,
             stripe: serviceContainer.stripe,
+            keyManager: serviceContainer.keyManager,
         }),
         statsService: new services.StatsService({
             logger: serviceContainer.logger,

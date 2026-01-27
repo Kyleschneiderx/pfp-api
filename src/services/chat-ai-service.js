@@ -105,6 +105,9 @@ export default class ChatAiService {
                 }),
             ]);
 
+            if (userSurveyRecord?.encrypt_meta?.answers) {
+                userSurveyRecord.decryptData();
+            }
             const questionsMap = {};
             surveyQuestions.forEach((q) => {
                 questionsMap[q.id] = q;
@@ -231,6 +234,9 @@ export default class ChatAiService {
                 }),
             ]);
 
+            if (userSurveyRecord?.encrypt_meta?.answers) {
+                userSurveyRecord.decryptData();
+            }
             const questionsMap = {};
             surveyQuestions.forEach((q) => {
                 questionsMap[q.id] = q;

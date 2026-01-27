@@ -16,6 +16,9 @@ export default (sequelize, DataTypes) => {
                 },
             },
             answers: {
+                type: DataTypes.TEXT,
+            },
+            encrypt_meta: {
                 type: DataTypes.JSON,
             },
             scores: {
