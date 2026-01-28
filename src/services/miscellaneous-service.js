@@ -1150,7 +1150,17 @@ export default class MiscellaneousService {
                 return { msg: 'Payload ignored. User not found for Stripe customer.' };
             }
 
+            if (!charge.payment_intent) {
+                await t.commit();
+                return { msg: 'Payload ignored. Payment intent not found in event payload.' };
+            }
+
             const paymentIntent = await this.stripe.paymentIntents.retrieve(charge.payment_intent);
+
+            if (!paymentIntent.metadata?.product_id) {
+                await t.commit();
+                return { msg: 'Payload ignored. Product ID not found in event payload.' };
+            }
 
             const product = await this.stripe.products.retrieve(paymentIntent.metadata?.product_id);
             if (!product) {
