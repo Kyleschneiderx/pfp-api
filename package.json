@@ -8,8 +8,8 @@
     "main": "index.js",
     "type": "module",
     "scripts": {
-        "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --detectOpenHandles",
-        "test:fresh": "export APP_ENV=testing && npm run db:reset && node --experimental-vm-modules node_modules/jest/bin/jest.js",
+        "test": "export APP_ENV=testing && node --experimental-vm-modules node_modules/jest/bin/jest.js --detectOpenHandles --runInBand",
+        "test:fresh": "export APP_ENV=testing && npm run db:reset && node --experimental-vm-modules node_modules/jest/bin/jest.js --detectOpenHandles --runInBand",
         "lint": "eslint src",
         "start:dev": "nodemon -L --watch ./src src/index.js",
         "start": "npm run db:migrate && npm run db:seed && node src/index.js",
@@ -68,6 +68,7 @@
     },
     "devDependencies": {
         "@eslint/js": "^9.9.0",
+        "@faker-js/faker": "^10.2.0",
         "@jest/globals": "^29.7.0",
         "eslint": "^8.57.0",
         "eslint-config-airbnb-base": "^15.0.0",

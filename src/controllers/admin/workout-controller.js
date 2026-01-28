@@ -62,7 +62,7 @@ export default class WorkoutController {
     }
 
     async handleUpdateWorkoutRoute({ req, res, workout }) {
-        workout = await this.workoutService.update(workout, {
+        await this.workoutService.update(workout, {
             ...req.body,
             ...req.files,
         });

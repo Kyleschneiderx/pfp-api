@@ -1,0 +1,38 @@
+import { jest } from '@jest/globals';
+
+export const mockStripe = {
+    customers: {
+        create: jest.fn(),
+        retrieve: jest.fn(),
+        update: jest.fn(),
+        del: jest.fn(),
+        list: jest.fn(),
+    },
+    prices: {
+        retrieve: jest.fn(),
+        list: jest.fn(),
+    },
+    subscriptions: {
+        create: jest.fn(),
+        retrieve: jest.fn(),
+        update: jest.fn(),
+        cancel: jest.fn(),
+        list: jest.fn(),
+    },
+    paymentIntents: {
+        create: jest.fn(),
+        retrieve: jest.fn(),
+        update: jest.fn(),
+        confirm: jest.fn(),
+    },
+    charges: {
+        create: jest.fn(),
+        retrieve: jest.fn(),
+        list: jest.fn(),
+    },
+    webhooks: {
+        constructEvent: jest.fn(),
+    },
+};
+
+export default mockStripe;

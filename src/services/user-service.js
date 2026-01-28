@@ -846,10 +846,10 @@ export default class UserService {
      * @throws {InternalServerError} If failed to update user
      */
     async update(user, data) {
+        await user.reload({ include: ['user_profile'] });
+
         const t = await this.database.transaction();
         try {
-            await user.reload({ include: ['user_profile'] });
-
             await Promise.all([
                 user.update(
                     {
@@ -861,7 +861,7 @@ export default class UserService {
                 user.user_profile.update(
                     {
                         name: data.name,
-                        contact_number: data.contactNumber,
+                        contact_number: data.contact_number,
                         birthdate: data.birthdate,
                         description: data.description,
                         photo: JSON.stringify(data.photo),

@@ -3,10 +3,12 @@ import request from 'supertest';
 import app from './app.js';
 import serviceContainer from './service-container.js';
 
-export const { database } = serviceContainer;
+const container = await serviceContainer();
+
+export const { database } = container;
 
 export default request(
     app({
-        serviceContainer,
+        serviceContainer: container,
     }),
 );

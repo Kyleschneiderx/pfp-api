@@ -197,26 +197,25 @@ export default class WorkoutService {
      * @throws {InternalServerError} If failed to update exercise
      */
     async update(workout, data) {
+        await workout.reload({ include: [{ association: 'workout_exercises' }] });
+
         const t = await this.database.transaction();
         try {
             const oldStatus = workout.status_id;
 
             const { exercises, ...details } = data;
 
-            await workout.update(
-                {
-                    details,
-                    photo: JSON.stringify(details.photo),
-                },
-                { transaction: t },
-            );
+            workout.set({
+                ...details,
+                photo: details.photo ? JSON.stringify(details.photo) : workout.photo,
+            });
+
+            await workout.save({ transaction: t });
 
             if (exercises) {
                 let arrangement = 0;
 
                 const toRemove = [];
-
-                await workout.reload({ include: [{ association: 'workout_exercises' }] });
 
                 const toUpdate = exercises.map((exercise) => Number(exercise.workout_exercise_id));
 
