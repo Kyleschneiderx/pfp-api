@@ -48,7 +48,6 @@ export default class PracticeService {
     async update(provider, data) {
         const t = await this.database.transaction();
         try {
-            console.log(data);
             await provider.update(
                 {
                     ...data,

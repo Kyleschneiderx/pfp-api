@@ -4,8 +4,11 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { jest } from '@jest/globals';
 
-global.__dirname = path.dirname(fileURLToPath(import.meta.url));
+const jestEnvDir = path.dirname(fileURLToPath(import.meta.url));
+global.__dirname = path.resolve(jestEnvDir, '..');
 
-dotenv.config({ path: path.resolve(__dirname, '../../.env.testing'), override: true });
+dotenv.config({ path: path.resolve(jestEnvDir, '../../.env.testing'), override: true });
+
+process.env.APP_ENV = 'local';
 
 jest.setTimeout(1_000 * 300); // 20 seconds

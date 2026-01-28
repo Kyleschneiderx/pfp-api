@@ -162,8 +162,6 @@ export default class UserController {
             pf_plan: record.pf_plan ? new PfPlanResource(record.pf_plan).toJSON() : null,
         }));
 
-        console.log(data);
-
         return res.json({
             ...surveyAnswers,
             data,

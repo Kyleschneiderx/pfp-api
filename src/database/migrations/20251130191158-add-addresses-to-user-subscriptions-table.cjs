@@ -11,7 +11,7 @@ module.exports = createMigration({
         },
         billing_address: {
             type: DataTypes.JSON,
-            after: 'shipping_address',
+            after: 'response',
         },
     },
     indexes: [],
