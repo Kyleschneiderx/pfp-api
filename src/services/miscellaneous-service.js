@@ -211,6 +211,7 @@ export default class MiscellaneousService {
                     encrypt_meta: encryptMeta,
                     scores: scoresArray,
                     pf_plan_id: pf_plan_id,
+                    user_pf_plan_id: userPfPlan?.id,
                     day: day,
                 },
                 { transaction: dbTransaction },

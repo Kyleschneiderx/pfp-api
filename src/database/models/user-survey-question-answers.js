@@ -32,6 +32,14 @@ export default (sequelize, DataTypes) => {
                     key: 'id',
                 },
             },
+            user_pf_plan_id: {
+                type: DataTypes.INTEGER,
+                comment: 'see user_pf_plans table',
+                references: {
+                    model: 'user_pf_plans',
+                    key: 'id',
+                },
+            },
             day: {
                 type: DataTypes.INTEGER,
             },
@@ -64,9 +72,10 @@ export default (sequelize, DataTypes) => {
         },
     );
     model.associate = () => {
-        const { UserSurveyQuestionAnswers, PfPlans } = sequelize.models;
+        const { UserSurveyQuestionAnswers, PfPlans, UserPfPlans } = sequelize.models;
 
         UserSurveyQuestionAnswers.belongsTo(PfPlans, { as: 'pf_plan', foreignKey: 'pf_plan_id' });
+        UserSurveyQuestionAnswers.belongsTo(UserPfPlans, { as: 'user_pf_plan', foreignKey: 'user_pf_plan_id' });
     };
     return model;
 };

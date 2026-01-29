@@ -62,8 +62,8 @@ export default (sequelize, DataTypes) => {
 
         PfPlanDailies.hasOne(UserSurveyQuestionAnswers, {
             as: 'user_survey_question_answers',
-            foreignKey: 'pf_plan_id',
-            sourceKey: 'pf_plan_id',
+            foreignKey: 'day',
+            sourceKey: 'day',
         });
     };
     return model;

@@ -192,10 +192,7 @@ export default class UserController {
                         { association: 'user_pf_plan_progress', where: { user_id: req.auth.user_id, pf_plan_id: pfPlan.id }, required: false },
                         {
                             association: 'user_survey_question_answers',
-                            where: {
-                                user_id: req.auth.user_id,
-                                [Sequelize.Op.and]: [Sequelize.literal('`user_survey_question_answers`.`day` = `PfPlanDailies`.`day`')],
-                            },
+                            where: { user_pf_plan_id: selectedPlan.id, user_id: req.auth.user_id },
                             required: false,
                         },
                     ],

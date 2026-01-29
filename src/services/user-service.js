@@ -1249,6 +1249,7 @@ export default class UserService {
             if (userSurveyRecord?.encrypt_meta?.answers) {
                 userSurveyRecord.decryptData();
             }
+
             return Boolean(userSurveyRecord?.answers && Array.isArray(userSurveyRecord.answers) && userSurveyRecord.answers.length > 0);
         } catch (error) {
             this.logger.error('Failed to get user answer survey state', error);
