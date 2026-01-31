@@ -170,4 +170,14 @@ export default class ResourceResolver {
 
         return ['bladderDiary', resource];
     }
+
+    async bowelDiary(req) {
+        const fieldValue = this._extractFieldValue(req, 'bowelDiary');
+
+        if (!fieldValue) return null;
+
+        const resource = await this._findResource(this.database.models.BowelDiaryEntries, fieldValue);
+
+        return ['bowelDiary', resource];
+    }
 }

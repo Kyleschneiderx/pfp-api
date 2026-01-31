@@ -1,5 +1,6 @@
 export { default as AuthService } from './auth-service.js';
 export { default as BladderDiaryService } from './bladder-diary-service.js';
+export { default as BowelDiaryService } from './bowel-diary-service.js';
 export { default as UserService } from './user-service.js';
 export { default as SelectionService } from './selection-service.js';
 export { default as LoggerService } from './logger-service.js';

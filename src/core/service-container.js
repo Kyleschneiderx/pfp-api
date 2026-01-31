@@ -262,6 +262,12 @@ export default async () => {
             keyManager: serviceContainer.keyManager,
             queryBuilder: serviceContainer.queryBuilder,
         }),
+        bowelDiaryService: new services.BowelDiaryService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            keyManager: serviceContainer.keyManager,
+            queryBuilder: serviceContainer.queryBuilder,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -392,6 +398,11 @@ export default async () => {
             bladderDiaryService: serviceContainer.bladderDiaryService,
             loggerService: serviceContainer.loggerService,
         }),
+        bowelDiaryControllerAdmin: new controllers.admin.BowelDiaryController({
+            logger: serviceContainer.logger,
+            bowelDiaryService: serviceContainer.bowelDiaryService,
+            loggerService: serviceContainer.loggerService,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -405,6 +416,11 @@ export default async () => {
         bladderDiaryController: new controllers.BladderDiaryController({
             logger: serviceContainer.logger,
             bladderDiaryService: serviceContainer.bladderDiaryService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        bowelDiaryController: new controllers.BowelDiaryController({
+            logger: serviceContainer.logger,
+            bowelDiaryService: serviceContainer.bowelDiaryService,
             loggerService: serviceContainer.loggerService,
         }),
         userController: new controllers.UserController({

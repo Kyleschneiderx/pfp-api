@@ -59,5 +59,6 @@ export { default as Permissions } from './permissions.js';
 export { default as RolePermissions } from './role-permissions.js';
 export { default as UserPermissions } from './user-permissions.js';
 export { default as BladderDiaryEntries } from './bladder-diary-entries.js';
+export { default as BowelDiaryEntries } from './bowel-diary-entries.js';
 export { default as PromoCodes } from './promo-codes.js';
 export { default as UserPromoCodes } from './user-promo-codes.js';

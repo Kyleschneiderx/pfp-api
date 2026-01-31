@@ -1,5 +1,6 @@
 export { default as AuthController } from './auth-controller.js';
 export { default as BladderDiaryController } from './bladder-diary-controller.js';
+export { default as BowelDiaryController } from './bowel-diary-controller.js';
 export { default as ExerciseController } from './exercise-controller.js';
 export { default as AccountController } from './account-controller.js';
 export { default as PracticeController } from './practice-controller.js';
