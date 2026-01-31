@@ -20,3 +20,4 @@ export { default as MeetingController } from './meeting-controller.js';
 export { default as PromoCodeController } from './promo-code-controller.js';
 export { default as MiscellaneousController } from './miscellaneous-controller.js';
 export { default as ScheduleController } from './schedule-controller.js';
+export { default as UserToolsController } from './user-tools-controller.js';

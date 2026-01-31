@@ -12,11 +12,11 @@ module.exports = createMigration({
         },
         trimester: {
             type: DataTypes.INTEGER,
-            after: 'is_pregnant',
+            after: 'description',
         },
         gender: {
             type: DataTypes.STRING,
-            after: 'name',
+            after: 'description',
         },
     },
     indexes: [],

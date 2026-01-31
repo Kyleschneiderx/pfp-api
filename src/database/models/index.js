@@ -62,3 +62,4 @@ export { default as BladderDiaryEntries } from './bladder-diary-entries.js';
 export { default as BowelDiaryEntries } from './bowel-diary-entries.js';
 export { default as PromoCodes } from './promo-codes.js';
 export { default as UserPromoCodes } from './user-promo-codes.js';
+export { default as UserTools } from './user-tools.js';

@@ -268,6 +268,10 @@ export default async () => {
             keyManager: serviceContainer.keyManager,
             queryBuilder: serviceContainer.queryBuilder,
         }),
+        userToolsService: new services.UserToolsService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -403,6 +407,11 @@ export default async () => {
             bowelDiaryService: serviceContainer.bowelDiaryService,
             loggerService: serviceContainer.loggerService,
         }),
+        userToolsControllerAdmin: new controllers.admin.UserToolsController({
+            logger: serviceContainer.logger,
+            userToolsService: serviceContainer.userToolsService,
+            loggerService: serviceContainer.loggerService,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -421,6 +430,11 @@ export default async () => {
         bowelDiaryController: new controllers.BowelDiaryController({
             logger: serviceContainer.logger,
             bowelDiaryService: serviceContainer.bowelDiaryService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        userToolsController: new controllers.UserToolsController({
+            logger: serviceContainer.logger,
+            userToolsService: serviceContainer.userToolsService,
             loggerService: serviceContainer.loggerService,
         }),
         userController: new controllers.UserController({

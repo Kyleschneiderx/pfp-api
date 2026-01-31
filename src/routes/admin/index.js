@@ -3,6 +3,7 @@ import * as middlewares from '../../middlewares/index.js';
 import auths from './auth.js';
 import bladderDiary from './bladder-diary.js';
 import bowelDiary from './bowel-diary.js';
+import userTools from './user-tools.js';
 import exercises from './exercises.js';
 import accounts from './accounts.js';
 import practices from './practices.js';
@@ -52,6 +53,8 @@ export default (container) => {
     router.use('/bladder-diaries', bladderDiary(container));
 
     router.use('/bowel-diaries', bowelDiary(container));
+
+    router.use('/user-tools', userTools(container));
 
     router.use('/practices', practices(container));
 
