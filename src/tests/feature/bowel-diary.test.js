@@ -51,7 +51,7 @@ describe('App Bowel Diary Feature', () => {
             const payload = { diary_date: diaryDate, time_slots: [] };
             const res = await app.put('/api/v1/bowel-diaries').set('Authorization', `Bearer ${userToken}`).send(payload);
 
-            expect(res.statusCode).toBe(201);
+            expect(res.statusCode).toBe(200);
             expect(res.body).toHaveProperty('id');
             expect(res.body).toHaveProperty('user_id', user.id);
             expect(res.body).toHaveProperty('diary_date');
