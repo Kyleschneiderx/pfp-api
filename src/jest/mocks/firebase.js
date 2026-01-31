@@ -3,6 +3,7 @@ import { jest } from '@jest/globals';
 
 export const mockFirebaseAuth = {
     verifyIdToken: jest.fn(),
+    createCustomToken: jest.fn().mockResolvedValue('mock-custom-token'),
     createUser: jest.fn(),
     updateUser: jest.fn(),
     deleteUser: jest.fn(),

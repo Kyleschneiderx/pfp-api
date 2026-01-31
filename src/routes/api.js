@@ -22,6 +22,7 @@ import routeV1Meetings from './v1/meetings.js';
 import routeV1Payments from './v1/payments.js';
 import routeV1PromoCodes from './v1/promo-codes.js';
 import routeV1Events from './v1/events.js';
+import routeV1BladderDiary from './v1/bladder-diary.js';
 import routeAsset from './assets.js';
 import routeScripts from './scripts.js';
 import routeAdmin from './admin/index.js';
@@ -281,6 +282,14 @@ export default (container) => {
     router.use('/v1/promo-codes', routeV1PromoCodes(container));
 
     router.use('/v1/events', routeV1Events(container));
+
+    router.use(
+        '/v1/bladder-diaries',
+        routeV1BladderDiary({
+            verifyUser: verifyUser,
+            ...container,
+        }),
+    );
 
     router.get('/', (req, res) => {
         res.send('Welcome!');

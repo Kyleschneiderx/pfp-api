@@ -8,7 +8,7 @@
     "main": "index.js",
     "type": "module",
     "scripts": {
-        "test": "export APP_ENV=testing && node --experimental-vm-modules node_modules/jest/bin/jest.js --detectOpenHandles --runInBand",
+        "test": "export APP_ENV=testing && npm run db:reset && node --experimental-vm-modules node_modules/jest/bin/jest.js --detectOpenHandles --runInBand --coverage",
         "test:fresh": "export APP_ENV=testing && npm run db:reset && node --experimental-vm-modules node_modules/jest/bin/jest.js --detectOpenHandles --runInBand",
         "lint": "eslint src",
         "start:dev": "nodemon -L --watch ./src src/index.js",
