@@ -21,8 +21,8 @@
     "license": "ISC",
     "dependencies": {
         "@apple/app-store-server-library": "^1.4.0",
-        "@aws-sdk/client-s3": "^3.645.0",
-        "@aws-sdk/client-sesv2": "^3.940.0",
+        "@aws-sdk/client-s3": "^3.980.0",
+        "@aws-sdk/client-sesv2": "^3.980.0",
         "@aws-sdk/s3-request-presigner": "^3.666.0",
         "@date-fns/utc": "^2.1.0",
         "@dqbd/tiktoken": "^1.0.21",
