@@ -8,6 +8,8 @@ jest.unstable_mockModule('../common/firebase/index.js', () => ({ __esModule: tru
 
 const { default: app, database } = await import('../../core/app-test.js');
 
+const NON_EXISTENT_ID = 999999;
+
 describe('App Bowel Diary Feature', () => {
     let userToken;
     let user;
@@ -41,6 +43,23 @@ describe('App Bowel Diary Feature', () => {
             password: otherUser.password,
         });
         otherUserToken = otherLoginRes.body.token.access;
+    });
+
+    describe('Unauthorized access', () => {
+        it('should return 401 when no Authorization header', async () => {
+            const res = await app.put('/api/v1/bowel-diaries').send({ diary_date: '1999-06-15', time_slots: [] });
+
+            expect(res.statusCode).toBe(401);
+        });
+
+        it('should return 401 when token is invalid', async () => {
+            const res = await app
+                .put('/api/v1/bowel-diaries')
+                .set('Authorization', 'Bearer invalid-token')
+                .send({ diary_date: '1999-06-15', time_slots: [] });
+
+            expect(res.statusCode).toBe(401);
+        });
     });
 
     describe('PUT /api/v1/bowel-diaries (upsert)', () => {
@@ -103,6 +122,12 @@ describe('App Bowel Diary Feature', () => {
 
             expect(res.statusCode).toBe(403);
         });
+
+        it('should return 404 when entry does not exist', async () => {
+            const res = await app.get(`/api/v1/bowel-diaries/${NON_EXISTENT_ID}`).set('Authorization', `Bearer ${userToken}`);
+
+            expect(res.statusCode).toBe(404);
+        });
     });
 
     describe('DELETE /api/v1/bowel-diaries/:bowelDiary', () => {
@@ -119,6 +144,12 @@ describe('App Bowel Diary Feature', () => {
             const res = await app.delete(`/api/v1/bowel-diaries/${entry.id}`).set('Authorization', `Bearer ${userToken}`);
 
             expect(res.statusCode).toBe(403);
+        });
+
+        it('should return 404 when entry does not exist', async () => {
+            const res = await app.delete(`/api/v1/bowel-diaries/${NON_EXISTENT_ID}`).set('Authorization', `Bearer ${userToken}`);
+
+            expect(res.statusCode).toBe(404);
         });
     });
 });

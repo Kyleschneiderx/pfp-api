@@ -8,6 +8,8 @@ jest.unstable_mockModule('../common/firebase/index.js', () => ({ __esModule: tru
 
 const { default: app, database } = await import('../../core/app-test.js');
 
+const NON_EXISTENT_ID = 999999;
+
 describe('App Bladder Diary Feature', () => {
     let userToken;
     let user;
@@ -41,6 +43,25 @@ describe('App Bladder Diary Feature', () => {
             password: otherUser.password,
         });
         otherUserToken = otherLoginRes.body.token.access;
+    });
+
+    describe('Unauthorized access', () => {
+        it('should return 401 when no Authorization header', async () => {
+            const res = await app
+                .put('/api/v1/bladder-diaries')
+                .send({ diary_date: '1999-06-15', time_slots: [], pads_used: 0, diapers_used: 0 });
+
+            expect(res.statusCode).toBe(401);
+        });
+
+        it('should return 401 when token is invalid', async () => {
+            const res = await app
+                .put('/api/v1/bladder-diaries')
+                .set('Authorization', 'Bearer invalid-token')
+                .send({ diary_date: '1999-06-15', time_slots: [], pads_used: 0, diapers_used: 0 });
+
+            expect(res.statusCode).toBe(401);
+        });
     });
 
     describe('PUT /api/v1/bladder-diaries (upsert)', () => {
@@ -105,6 +126,14 @@ describe('App Bladder Diary Feature', () => {
 
             expect(res.statusCode).toBe(403);
         });
+
+        it('should return 404 when entry does not exist', async () => {
+            const res = await app
+                .get(`/api/v1/bladder-diaries/${NON_EXISTENT_ID}`)
+                .set('Authorization', `Bearer ${userToken}`);
+
+            expect(res.statusCode).toBe(404);
+        });
     });
 
     describe('DELETE /api/v1/bladder-diaries/:bladderDiary', () => {
@@ -121,6 +150,14 @@ describe('App Bladder Diary Feature', () => {
             const res = await app.delete(`/api/v1/bladder-diaries/${entry.id}`).set('Authorization', `Bearer ${userToken}`);
 
             expect(res.statusCode).toBe(403);
+        });
+
+        it('should return 404 when entry does not exist', async () => {
+            const res = await app
+                .delete(`/api/v1/bladder-diaries/${NON_EXISTENT_ID}`)
+                .set('Authorization', `Bearer ${userToken}`);
+
+            expect(res.statusCode).toBe(404);
         });
     });
 });

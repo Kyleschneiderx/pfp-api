@@ -33,6 +33,22 @@ describe('App User Tools Feature', () => {
         userToken = loginRes.body.token.access;
     });
 
+    describe('Unauthorized access', () => {
+        it('should return 401 when no Authorization header', async () => {
+            const res = await app.get('/api/v1/user-tools');
+
+            expect(res.statusCode).toBe(401);
+        });
+
+        it('should return 401 when token is invalid', async () => {
+            const res = await app
+                .get('/api/v1/user-tools')
+                .set('Authorization', 'Bearer invalid-token');
+
+            expect(res.statusCode).toBe(401);
+        });
+    });
+
     describe('GET /api/v1/user-tools', () => {
         it('should get user tools with defaults when none exist', async () => {
             const res = await app.get('/api/v1/user-tools').set('Authorization', `Bearer ${userToken}`);
@@ -74,6 +90,24 @@ describe('App User Tools Feature', () => {
             expect(res.statusCode).toBe(200);
             expect(res.body.data).toHaveProperty('bladder_diary_enabled', false);
             expect(res.body.data).toHaveProperty('bowel_diary_enabled', true);
+        });
+
+        it('should return 400 when bladder_diary_enabled is not boolean', async () => {
+            const res = await app
+                .put('/api/v1/user-tools')
+                .set('Authorization', `Bearer ${userToken}`)
+                .send({ bladder_diary_enabled: 'invalid' });
+
+            expect(res.statusCode).toBe(400);
+        });
+
+        it('should return 400 when bowel_diary_enabled is not boolean', async () => {
+            const res = await app
+                .put('/api/v1/user-tools')
+                .set('Authorization', `Bearer ${userToken}`)
+                .send({ bowel_diary_enabled: 123 });
+
+            expect(res.statusCode).toBe(400);
         });
     });
 });
