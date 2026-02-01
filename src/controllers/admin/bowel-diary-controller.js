@@ -15,14 +15,25 @@ export default class BowelDiaryControllerAdmin {
             ends_at: req.query.ends_at ? new Date(req.query.ends_at).toISOString() : undefined,
         });
 
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.LIST_BOWEL_DIARY, {
+            patient_user_id: req.query.user_id ?? null,
+            record_count: list.data?.length ?? 0,
+        });
+
         const { data, ...metadata } = list;
 
         return res.json({ data: BowelDiaryResource.collection(data), ...metadata });
     }
 
-    async handleGetBowelDiaryRoute({ res, bowelDiary }) {
+    async handleGetBowelDiaryRoute({ req, res, bowelDiary }) {
         await bowelDiary.reload();
         bowelDiary.decryptData();
+
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.VIEW_BOWEL_DIARY, {
+            resource_id: bowelDiary.id,
+            resource_type: bowelDiary.constructor.getTableName(),
+            patient_user_id: bowelDiary.user_id,
+        });
 
         return res.json(new BowelDiaryResource(bowelDiary));
     }

@@ -15,14 +15,25 @@ export default class BladderDiaryControllerAdmin {
             ends_at: req.query.ends_at ? new Date(req.query.ends_at).toISOString() : undefined,
         });
 
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.LIST_BLADDER_DIARY, {
+            patient_user_id: req.query.user_id ?? null,
+            record_count: list.data?.length ?? 0,
+        });
+
         const { data, ...metadata } = list;
 
         return res.json({ data: BladderDiaryResource.collection(data), ...metadata });
     }
 
-    async handleGetBladderDiaryRoute({ res, bladderDiary }) {
+    async handleGetBladderDiaryRoute({ req, res, bladderDiary }) {
         await bladderDiary.reload();
         bladderDiary.decryptData();
+
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.VIEW_BLADDER_DIARY, {
+            resource_id: bladderDiary.id,
+            resource_type: bladderDiary.constructor.getTableName(),
+            patient_user_id: bladderDiary.user_id,
+        });
 
         return res.json(new BladderDiaryResource(bladderDiary));
     }
