@@ -1,4 +1,3 @@
-/* eslint-disable node/no-unpublished-import */
 import { jest } from '@jest/globals';
 /* eslint-disable-next-line import/no-named-as-default */
 import mockFirebase from '../../../jest/mocks/firebase.js';
@@ -7,7 +6,6 @@ import { ROLES } from '../../../constants/index.js';
 
 jest.unstable_mockModule('../common/firebase/index.js', () => ({ __esModule: true, default: mockFirebase }));
 
-/* eslint-disable-next-line */
 const { default: app, database } = await import('../../../core/app-test.js');
 
 describe('Admin Bowel Diary Feature', () => {
@@ -72,10 +70,13 @@ describe('Admin Bowel Diary Feature', () => {
 
     describe('POST /api/admin/bowel-diaries not available', () => {
         it('should return 404 for POST', async () => {
-            const res = await app.post('/api/admin/bowel-diaries').set('Authorization', `Bearer ${adminToken}`).send({
-                diary_date: new Date().toISOString().slice(0, 10),
-                time_slots: [],
-            });
+            const res = await app
+                .post('/api/admin/bowel-diaries')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({
+                    diary_date: new Date().toISOString().slice(0, 10),
+                    time_slots: [],
+                });
 
             expect(res.statusCode).toBe(404);
         });

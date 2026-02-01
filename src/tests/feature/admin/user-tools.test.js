@@ -1,4 +1,3 @@
-/* eslint-disable node/no-unpublished-import */
 import { jest } from '@jest/globals';
 /* eslint-disable-next-line import/no-named-as-default */
 import mockFirebase from '../../../jest/mocks/firebase.js';
@@ -7,7 +6,6 @@ import { ROLES } from '../../../constants/index.js';
 
 jest.unstable_mockModule('../common/firebase/index.js', () => ({ __esModule: true, default: mockFirebase }));
 
-/* eslint-disable-next-line */
 const { default: app, database } = await import('../../../core/app-test.js');
 
 describe('Admin User Tools Feature', () => {
@@ -38,9 +36,7 @@ describe('Admin User Tools Feature', () => {
 
     describe('GET /api/admin/user-tools', () => {
         it('should get patient user tools with defaults', async () => {
-            const res = await app
-                .get(`/api/admin/user-tools?user_id=${patientUser.id}`)
-                .set('Authorization', `Bearer ${adminToken}`);
+            const res = await app.get(`/api/admin/user-tools?user_id=${patientUser.id}`).set('Authorization', `Bearer ${adminToken}`);
 
             expect(res.statusCode).toBe(200);
             expect(res.body).toHaveProperty('data');
@@ -69,10 +65,7 @@ describe('Admin User Tools Feature', () => {
         });
 
         it('should return 400 when user_id missing', async () => {
-            const res = await app
-                .put('/api/admin/user-tools')
-                .set('Authorization', `Bearer ${adminToken}`)
-                .send({ bladder_diary_enabled: true });
+            const res = await app.put('/api/admin/user-tools').set('Authorization', `Bearer ${adminToken}`).send({ bladder_diary_enabled: true });
 
             expect(res.statusCode).toBe(400);
         });

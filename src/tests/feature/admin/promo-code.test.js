@@ -1,4 +1,3 @@
-/* eslint-disable node/no-unpublished-import */
 import { jest } from '@jest/globals';
 /* eslint-disable-next-line import/no-named-as-default */
 import mockFirebase from '../../../jest/mocks/firebase.js';
@@ -10,7 +9,6 @@ import { ROLES } from '../../../constants/index.js';
 jest.unstable_mockModule('../common/firebase/index.js', () => ({ __esModule: true, default: mockFirebase }));
 jest.unstable_mockModule('../common/stripe/index.js', () => ({ __esModule: true, default: mockStripe }));
 
-/* eslint-disable-next-line */
 const { default: app, database } = await import('../../../core/app-test.js');
 
 describe('Admin Promo Code Feature', () => {
@@ -56,13 +54,16 @@ describe('Admin Promo Code Feature', () => {
         it('should get list of promo codes', async () => {
             const tomorrow = new Date();
             tomorrow.setDate(tomorrow.getDate() + 1);
-            await app.post('/api/admin/promo-codes').set('Authorization', `Bearer ${adminToken}`).send({
-                code: 'LISTCODE',
-                times_to_claim: 10,
-                voucher_to_generate: 1,
-                percent_off: 10,
-                expires_at: tomorrow.toISOString().split('T')[0],
-            });
+            await app
+                .post('/api/admin/promo-codes')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({
+                    code: 'LISTCODE',
+                    times_to_claim: 10,
+                    voucher_to_generate: 1,
+                    percent_off: 10,
+                    expires_at: tomorrow.toISOString().split('T')[0],
+                });
 
             const res = await app.get('/api/admin/promo-codes').set('Authorization', `Bearer ${adminToken}`);
 
@@ -76,13 +77,16 @@ describe('Admin Promo Code Feature', () => {
         it('should get promo code by id', async () => {
             const tomorrow = new Date();
             tomorrow.setDate(tomorrow.getDate() + 1);
-            const createRes = await app.post('/api/admin/promo-codes').set('Authorization', `Bearer ${adminToken}`).send({
-                code: 'GETCODE',
-                times_to_claim: 10,
-                voucher_to_generate: 1,
-                percent_off: 10,
-                expires_at: tomorrow.toISOString().split('T')[0],
-            });
+            const createRes = await app
+                .post('/api/admin/promo-codes')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({
+                    code: 'GETCODE',
+                    times_to_claim: 10,
+                    voucher_to_generate: 1,
+                    percent_off: 10,
+                    expires_at: tomorrow.toISOString().split('T')[0],
+                });
             const promoCodeId = createRes.body.id;
 
             const res = await app.get(`/api/admin/promo-codes/${promoCodeId}`).set('Authorization', `Bearer ${adminToken}`);
@@ -96,13 +100,16 @@ describe('Admin Promo Code Feature', () => {
         it('should update promo code', async () => {
             const tomorrow = new Date();
             tomorrow.setDate(tomorrow.getDate() + 1);
-            const createRes = await app.post('/api/admin/promo-codes').set('Authorization', `Bearer ${adminToken}`).send({
-                code: 'UPDCODE',
-                times_to_claim: 10,
-                voucher_to_generate: 1,
-                percent_off: 10,
-                expires_at: tomorrow.toISOString().split('T')[0],
-            });
+            const createRes = await app
+                .post('/api/admin/promo-codes')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({
+                    code: 'UPDCODE',
+                    times_to_claim: 10,
+                    voucher_to_generate: 1,
+                    percent_off: 10,
+                    expires_at: tomorrow.toISOString().split('T')[0],
+                });
             const promoCodeId = createRes.body.id;
 
             const res = await app.put(`/api/admin/promo-codes/${promoCodeId}`).set('Authorization', `Bearer ${adminToken}`).send({
@@ -118,13 +125,16 @@ describe('Admin Promo Code Feature', () => {
         it('should remove promo code', async () => {
             const tomorrow = new Date();
             tomorrow.setDate(tomorrow.getDate() + 1);
-            const createRes = await app.post('/api/admin/promo-codes').set('Authorization', `Bearer ${adminToken}`).send({
-                code: 'DELCODE',
-                times_to_claim: 10,
-                voucher_to_generate: 1,
-                percent_off: 10,
-                expires_at: tomorrow.toISOString().split('T')[0],
-            });
+            const createRes = await app
+                .post('/api/admin/promo-codes')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({
+                    code: 'DELCODE',
+                    times_to_claim: 10,
+                    voucher_to_generate: 1,
+                    percent_off: 10,
+                    expires_at: tomorrow.toISOString().split('T')[0],
+                });
             const promoCodeId = createRes.body.id;
 
             const res = await app.delete(`/api/admin/promo-codes/${promoCodeId}`).set('Authorization', `Bearer ${adminToken}`);

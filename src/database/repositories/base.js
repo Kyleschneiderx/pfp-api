@@ -126,7 +126,6 @@ export default class BaseRepository {
 
             batches.push(batch);
 
-            // eslint-disable-next-line no-await-in-loop
             docs = await this.findAll({ limit: chunks, isRaw: true, startAfter: docs.docs[docs.docs.length - 1].id });
         }
 

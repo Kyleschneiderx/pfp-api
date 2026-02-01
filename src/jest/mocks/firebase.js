@@ -1,4 +1,3 @@
-/* eslint-disable node/no-unpublished-import */
 import { jest } from '@jest/globals';
 
 export const mockFirebaseAuth = {

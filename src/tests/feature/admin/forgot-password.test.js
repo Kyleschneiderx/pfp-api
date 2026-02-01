@@ -1,4 +1,3 @@
-/* eslint-disable node/no-unpublished-import */
 import { jest } from '@jest/globals';
 /* eslint-disable-next-line import/no-named-as-default */
 import mockNodemailer from '../../../jest/mocks/nodemailer.js';
@@ -10,7 +9,6 @@ jest.unstable_mockModule('nodemailer', () => ({
     default: mockNodemailer,
 }));
 
-/* eslint-disable-next-line */
 const { default: app, database } = await import('../../../core/app-test.js');
 
 describe('Admin Forgot Password Feature', () => {

@@ -28,7 +28,6 @@ export default class PromoCodeService {
             if (!data?.code) {
                 do {
                     data.code = this.helper.generatePromoCode();
-                    // eslint-disable-next-line no-await-in-loop
                 } while (await this.database.models.PromoCodes.count({ where: { code: data.code } }));
             }
 
@@ -228,7 +227,6 @@ export default class PromoCodeService {
             if (!data?.code) {
                 do {
                     data.code = this.helper.generatePromoCode();
-                    // eslint-disable-next-line no-await-in-loop
                 } while (await this.database.models.PromoCodes.count({ where: { code: data.code } }));
             }
 

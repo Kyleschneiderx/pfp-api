@@ -1,4 +1,3 @@
-/* eslint-disable node/no-unpublished-import */
 import { jest } from '@jest/globals';
 /* eslint-disable-next-line import/no-named-as-default */
 import mockFirebase from '../../../jest/mocks/firebase.js';
@@ -17,7 +16,6 @@ jest.unstable_mockModule('../common/twilio/index.js', () => ({ __esModule: true,
 jest.unstable_mockModule('../common/aws-storage/index.js', () => ({ __esModule: true, default: mockAwsStorage }));
 jest.unstable_mockModule('../common/openai/index.js', () => ({ __esModule: true, default: mockOpenAI }));
 
-/* eslint-disable-next-line */
 const { default: app, database } = await import('../../../core/app-test.js');
 
 describe('Admin Meeting Feature', () => {

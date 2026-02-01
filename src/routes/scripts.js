@@ -296,7 +296,7 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
 
         while (page < maxPage) {
             page += 1;
-            // eslint-disable-next-line no-await-in-loop
+
             const result = await database.models.Users.findAndCountAll({
                 raw: true,
                 limit: itemsPerPage,
@@ -389,7 +389,6 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
 
             const roomLastDoc = roomDocList[roomDocList.length - 1];
 
-            // eslint-disable-next-line no-await-in-loop
             roomDocList = await aiRoomsRepository.findAll({
                 limit: roomItemsPerPage,
                 order: { updatedAt: 'asc' },
@@ -447,7 +446,6 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
 
             const roomLastDoc = roomDocList[roomDocList.length - 1];
 
-            // eslint-disable-next-line no-await-in-loop
             roomDocList = await aiRoomsRepository.findAll({
                 limit: roomItemsPerPage,
                 order: { updatedAt: 'asc' },
@@ -579,7 +577,6 @@ export default ({ verifyAdmin, database, helper, fireStore, chatAiService, keyMa
 
         return res.json({ msg: 'Done!' });
     });
-
 
     return router;
 };

@@ -5,6 +5,5 @@ module.exports = {
             { id: 58, description: 'Update Bladder Diary' },
             { id: 59, description: 'Remove Bladder Diary' },
         ]),
-    down: (queryInterface, Sequelize) =>
-        queryInterface.bulkDelete('system_audit_descriptions', { id: [57, 58, 59] }, {}),
+    down: (queryInterface, Sequelize) => queryInterface.bulkDelete('system_audit_descriptions', { id: [57, 58, 59] }, {}),
 };

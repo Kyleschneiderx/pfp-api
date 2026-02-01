@@ -26,7 +26,6 @@ export default class Helper {
         if (!path) return path;
 
         try {
-            // eslint-disable-next-line no-new
             new URL(path);
 
             return path;
@@ -40,7 +39,6 @@ export default class Helper {
         if (!path) return path;
 
         try {
-            // eslint-disable-next-line no-new
             new URL(path);
         } catch (error) {
             /** empty */
