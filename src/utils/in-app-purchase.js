@@ -36,7 +36,6 @@ export default class InAppPurchase {
         do {
             const revisionToken = response !== null && response.revision !== null ? response.revision : null;
 
-            // eslint-disable-next-line no-await-in-loop
             response = await this.appleAppStoreClient.getTransactionHistory(transactionId, revisionToken, {
                 sort: this.appleAppStoreServerLib.Order.DESCENDING,
                 revoked: false,

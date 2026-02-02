@@ -11,7 +11,7 @@ module.exports = createMigration({
         },
         license: {
             type: DataTypes.JSON,
-            after: 'npi',
+            after: 'description',
         },
     },
     indexes: [],

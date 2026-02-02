@@ -1,4 +1,3 @@
-/* eslint-disable no-use-before-define */
 import 'dotenv/config';
 import 'express-async-errors';
 import path from 'path';

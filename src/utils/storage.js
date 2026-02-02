@@ -296,7 +296,6 @@ export default class Storage {
             file.GetContent = async () => {
                 const chunks = [];
 
-                // eslint-disable-next-line no-restricted-syntax
                 for await (const chunk of file.Body) {
                     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
                 }
@@ -328,7 +327,6 @@ export default class Storage {
             let isTruncated = true;
 
             while (isTruncated) {
-                // eslint-disable-next-line no-await-in-loop
                 const response = await this.driver.send(
                     new this.s3.ListObjectsV2Command({
                         Bucket: options?.s3?.bucket,

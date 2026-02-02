@@ -1,4 +1,6 @@
 export { default as AuthController } from './auth-controller.js';
+export { default as BladderDiaryController } from './bladder-diary-controller.js';
+export { default as BowelDiaryController } from './bowel-diary-controller.js';
 export { default as ExerciseController } from './exercise-controller.js';
 export { default as AccountController } from './account-controller.js';
 export { default as PracticeController } from './practice-controller.js';
@@ -18,3 +20,4 @@ export { default as MeetingController } from './meeting-controller.js';
 export { default as PromoCodeController } from './promo-code-controller.js';
 export { default as MiscellaneousController } from './miscellaneous-controller.js';
 export { default as ScheduleController } from './schedule-controller.js';
+export { default as UserToolsController } from './user-tools-controller.js';

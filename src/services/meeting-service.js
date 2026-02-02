@@ -20,9 +20,7 @@ export default class MeetingService {
     }
 
     async _transcribeProviderAudio(files, transcription) {
-        // eslint-disable-next-line no-restricted-syntax
         for (const file of files) {
-            // eslint-disable-next-line no-await-in-loop
             let audio = await this.awsStorage.readToString(file.path);
             try {
                 audio = JSON.parse(audio);
@@ -33,7 +31,7 @@ export default class MeetingService {
             const decryptedAudio = this.keyManager.decrypt(audioFileEncryptKey.key, audio.buffer, audio?.encryptMeta.iv, audio?.encryptMeta.tag);
 
             const virtualFile = new File([Buffer.from(decryptedAudio, 'hex')], 'audio.wav', { type: 'audio/wav' });
-            // eslint-disable-next-line no-await-in-loop
+
             const transcribed = await this.openai.audio.transcriptions.create({
                 file: virtualFile,
                 model: process.env.OPENAI_TRANSCRIPTION_MODEL,
@@ -56,9 +54,7 @@ export default class MeetingService {
     }
 
     async _transcribePatientAudio(files, transcription) {
-        // eslint-disable-next-line no-restricted-syntax
         for (const file of files) {
-            // eslint-disable-next-line no-await-in-loop
             let audio = await this.awsStorage.readToString(file.path);
             try {
                 audio = JSON.parse(audio);
@@ -70,7 +66,6 @@ export default class MeetingService {
 
             const virtualFile = new File([Buffer.from(decryptedAudio, 'hex')], 'audio.wav', { type: 'audio/wav' });
 
-            // eslint-disable-next-line no-await-in-loop
             const transcribed = await this.openai.audio.transcriptions.create({
                 file: virtualFile,
                 model: process.env.OPENAI_TRANSCRIPTION_MODEL,

@@ -7,6 +7,20 @@ export const mockStripe = {
         update: jest.fn(),
         del: jest.fn(),
         list: jest.fn(),
+        listPaymentMethods: jest.fn(),
+        retrievePaymentMethod: jest.fn(),
+    },
+    setupIntents: {
+        create: jest.fn(),
+    },
+    checkout: {
+        sessions: {
+            create: jest.fn(),
+        },
+    },
+    products: {
+        retrieve: jest.fn(),
+        list: jest.fn(),
     },
     prices: {
         retrieve: jest.fn(),

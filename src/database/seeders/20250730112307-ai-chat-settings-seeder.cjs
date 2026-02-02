@@ -1,5 +1,3 @@
-'use strict';
-
 module.exports = {
     up: (queryInterface, Sequelize) =>
         queryInterface.bulkInsert('ai_chat_settings', [

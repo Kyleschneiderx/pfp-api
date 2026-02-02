@@ -26,7 +26,6 @@ export default class Helper {
         if (!path) return path;
 
         try {
-            // eslint-disable-next-line no-new
             new URL(path);
 
             return path;
@@ -40,7 +39,6 @@ export default class Helper {
         if (!path) return path;
 
         try {
-            // eslint-disable-next-line no-new
             new URL(path);
         } catch (error) {
             /** empty */
@@ -86,7 +84,7 @@ export default class Helper {
     }
 
     static replacer = (string, replaceObj) => {
-        if (typeof replaceObj === 'object') {
+        if (replaceObj != null && typeof replaceObj === 'object') {
             Object.keys(replaceObj).forEach((key) => {
                 string = string.replace(new RegExp(`{${key}}`, 'g'), replaceObj[key]);
             });

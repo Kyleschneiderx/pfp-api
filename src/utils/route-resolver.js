@@ -24,9 +24,7 @@ export default class RouteResolver {
             async (req, _, next) => {
                 if (schema === undefined || schema.length === 0) throw new exceptions.InternalServerError('No validations rules passed');
 
-                // eslint-disable-next-line no-restricted-syntax
                 for (const validation of [...(Array.isArray(schema) ? schema : [schema])]) {
-                    // eslint-disable-next-line no-await-in-loop
                     const result = await validation.run(req);
 
                     if (result.errors.length) {

@@ -1,4 +1,3 @@
-/* eslint-disable node/no-unpublished-import */
 import { jest } from '@jest/globals';
 /* eslint-disable-next-line import/no-named-as-default */
 import mockFirebase from '../../../jest/mocks/firebase.js';
@@ -10,7 +9,6 @@ jest.unstable_mockModule('../common/firebase/index.js', () => ({
     default: mockFirebase,
 }));
 
-/* eslint-disable-next-line */
 const { default: app, database } = await import('../../../core/app-test.js');
 
 describe('Admin Stats Feature', () => {

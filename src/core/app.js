@@ -1,4 +1,3 @@
-/* eslint-disable no-use-before-define */
 import 'express-async-errors';
 import cors from 'cors';
 import helmet from 'helmet';

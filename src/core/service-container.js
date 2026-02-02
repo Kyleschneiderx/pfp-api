@@ -256,6 +256,22 @@ export default async () => {
             logger: serviceContainer.logger,
             luma: serviceContainer.luma,
         }),
+        bladderDiaryService: new services.BladderDiaryService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            keyManager: serviceContainer.keyManager,
+            queryBuilder: serviceContainer.queryBuilder,
+        }),
+        bowelDiaryService: new services.BowelDiaryService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            keyManager: serviceContainer.keyManager,
+            queryBuilder: serviceContainer.queryBuilder,
+        }),
+        userToolsService: new services.UserToolsService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -381,6 +397,21 @@ export default async () => {
             loggerService: serviceContainer.loggerService,
             meetingService: serviceContainer.meetingService,
         }),
+        bladderDiaryControllerAdmin: new controllers.admin.BladderDiaryController({
+            logger: serviceContainer.logger,
+            bladderDiaryService: serviceContainer.bladderDiaryService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        bowelDiaryControllerAdmin: new controllers.admin.BowelDiaryController({
+            logger: serviceContainer.logger,
+            bowelDiaryService: serviceContainer.bowelDiaryService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        userToolsControllerAdmin: new controllers.admin.UserToolsController({
+            logger: serviceContainer.logger,
+            userToolsService: serviceContainer.userToolsService,
+            loggerService: serviceContainer.loggerService,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -389,6 +420,21 @@ export default async () => {
             userService: serviceContainer.userService,
             authService: serviceContainer.authService,
             notificationService: serviceContainer.notificationService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        bladderDiaryController: new controllers.BladderDiaryController({
+            logger: serviceContainer.logger,
+            bladderDiaryService: serviceContainer.bladderDiaryService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        bowelDiaryController: new controllers.BowelDiaryController({
+            logger: serviceContainer.logger,
+            bowelDiaryService: serviceContainer.bowelDiaryService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        userToolsController: new controllers.UserToolsController({
+            logger: serviceContainer.logger,
+            userToolsService: serviceContainer.userToolsService,
             loggerService: serviceContainer.loggerService,
         }),
         userController: new controllers.UserController({

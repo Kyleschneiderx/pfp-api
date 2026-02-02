@@ -1,4 +1,6 @@
 export { default as AuthController } from './auth-controller.js';
+export { default as BladderDiaryController } from './bladder-diary-controller.js';
+export { default as BowelDiaryController } from './bowel-diary-controller.js';
 export { default as UserController } from './user-controller.js';
 export { default as SelectionController } from './selection-controller.js';
 export { default as VerificationController } from './verification-controller.js';
@@ -16,5 +18,6 @@ export { default as MeetingController } from './meeting-controller.js';
 export { default as PaymentController } from './payment-controller.js';
 export { default as PromoCodeController } from './promo-code-controller.js';
 export { default as EventController } from './event-controller.js';
+export { default as UserToolsController } from './user-tools-controller.js';
 export * as socket from './socket/index.js';
 export * as admin from './admin/index.js';

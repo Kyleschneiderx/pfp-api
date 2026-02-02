@@ -1,4 +1,3 @@
-/* eslint-disable node/no-unpublished-import */
 import { faker } from '@faker-js/faker';
 import { Password } from '../../utils';
 
