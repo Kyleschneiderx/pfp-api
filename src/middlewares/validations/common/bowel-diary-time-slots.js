@@ -31,12 +31,7 @@ export default () => [
             return true;
         }),
     body('time_slots.*.food_drink_medication').optional().isString().withMessage('Food/drink/medication must be a string').trim(),
-    body('time_slots.*.bowel_movement')
-        .optional()
-        .custom((value) => {
-            if ([true, false, 'yes', 'no'].includes(value)) return true;
-            throw new Error('Bowel movement must be yes, no, or boolean');
-        }),
+    body('time_slots.*.bowel_movement').optional().isBoolean().withMessage('Bowel movement must be boolean').toBoolean(),
     body('time_slots.*.bowel_urgency')
         .optional()
         .customSanitizer((value) => (value === '' ? undefined : Number(value)))
