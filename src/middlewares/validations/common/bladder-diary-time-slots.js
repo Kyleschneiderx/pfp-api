@@ -37,12 +37,7 @@ export default () => [
         .withMessage('Trips to bathroom must be a non-negative integer'),
     body('time_slots.*.urine_amount').optional().isIn(['sm', 'med', 'lg']).withMessage('Urine amount must be one of sm, med, lg'),
     body('time_slots.*.accidental_leaks').optional().isIn(['sm', 'med', 'lg']).withMessage('Accidental leaks must be one of sm, med, lg'),
-    body('time_slots.*.strong_urge')
-        .optional()
-        .custom((value) => {
-            if ([true, false, 'yes', 'no'].includes(value)) return true;
-            throw new Error('Strong urge must be yes, no, or boolean');
-        }),
+    body('time_slots.*.strong_urge').optional().isBoolean().withMessage('Strong urge must be boolean').toBoolean(),
     body('time_slots.*.drinks_kind').optional().isString().withMessage('Drinks kind must be a string').trim(),
     body('time_slots.*.drinks_amount').optional().isString().withMessage('Drinks amount must be a string').trim(),
     body('time_slots.*.activity').optional().isString().withMessage('Activity must be a string').trim(),
