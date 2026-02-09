@@ -114,6 +114,15 @@ describe('App Bladder Diary Feature', () => {
             expect(res.statusCode).toBe(400);
         });
 
+        it('should return 400 when diapers_used is negative', async () => {
+            const res = await app
+                .put('/api/v1/bladder-diaries')
+                .set('Authorization', `Bearer ${userToken}`)
+                .send({ diary_date: '1999-06-15', time_slots: [], pads_used: 0, diapers_used: -1 });
+
+            expect(res.statusCode).toBe(400);
+        });
+
         it('should return 400 when time_slots is not an array', async () => {
             const res = await app
                 .put('/api/v1/bladder-diaries')

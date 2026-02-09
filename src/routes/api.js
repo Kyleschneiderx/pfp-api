@@ -25,6 +25,7 @@ import routeV1Events from './v1/events.js';
 import routeV1BladderDiary from './v1/bladder-diary.js';
 import routeV1BowelDiary from './v1/bowel-diary.js';
 import routeV1UserTools from './v1/user-tools.js';
+import routeV1CustomForms from './v1/custom-forms.js';
 import routeAsset from './assets.js';
 import routeScripts from './scripts.js';
 import routeAdmin from './admin/index.js';
@@ -308,6 +309,8 @@ export default (container) => {
             ...container,
         }),
     );
+
+    router.use('/v1/custom-forms', routeV1CustomForms(container));
 
     router.get('/', (req, res) => {
         res.send('Welcome!');

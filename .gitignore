@@ -1,6 +1,9 @@
 node_modules
 .env*
 .scannerwork
+.roo
+.cursor
+.agent
 coverage
 logs/
 src/database/migrations/generate.sh

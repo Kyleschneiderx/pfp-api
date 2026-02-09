@@ -272,6 +272,12 @@ export default async () => {
             logger: serviceContainer.logger,
             database: serviceContainer.database,
         }),
+        customFormService: new services.CustomFormService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            queryBuilder: serviceContainer.queryBuilder,
+            helper: serviceContainer.helper,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -412,6 +418,10 @@ export default async () => {
             userToolsService: serviceContainer.userToolsService,
             loggerService: serviceContainer.loggerService,
         }),
+        customFormControllerAdmin: new controllers.admin.CustomFormController({
+            customFormService: serviceContainer.customFormService,
+            loggerService: serviceContainer.loggerService,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -436,6 +446,9 @@ export default async () => {
             logger: serviceContainer.logger,
             userToolsService: serviceContainer.userToolsService,
             loggerService: serviceContainer.loggerService,
+        }),
+        customFormController: new controllers.CustomFormController({
+            customFormService: serviceContainer.customFormService,
         }),
         userController: new controllers.UserController({
             logger: serviceContainer.logger,

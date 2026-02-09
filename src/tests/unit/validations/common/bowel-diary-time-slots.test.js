@@ -20,16 +20,16 @@ describe('bowelDiaryTimeSlotsValidation', () => {
         expect(errors).toHaveLength(0);
     });
 
-    it('passes for bowel_movement as yes/no/boolean', async () => {
+    it('passes for bowel_movement as boolean', async () => {
         const errors = await runValidation({
-            time_slots: [{ bowel_movement: 'yes' }, { bowel_movement: 'no' }, { bowel_movement: true }, { bowel_movement: false }],
+            time_slots: [{ bowel_movement: true }, { bowel_movement: false }],
         });
         expect(errors).toHaveLength(0);
     });
 
     it('rejects invalid bowel_movement', async () => {
         const errors = await runValidation({
-            time_slots: [{ bowel_movement: 'maybe' }],
+            time_slots: [{ bowel_movement: 'yes' }, { bowel_movement: 'maybe' }],
         });
         expect(errors.length).toBeGreaterThan(0);
     });

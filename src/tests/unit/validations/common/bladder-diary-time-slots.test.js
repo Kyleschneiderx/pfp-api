@@ -55,16 +55,16 @@ describe('bladderDiaryTimeSlotsValidation', () => {
         expect(errors.length).toBeGreaterThan(0);
     });
 
-    it('passes for strong_urge as yes/no/boolean', async () => {
+    it('passes for strong_urge as boolean', async () => {
         const errors = await runValidation({
-            time_slots: [{ strong_urge: 'yes' }, { strong_urge: 'no' }, { strong_urge: true }, { strong_urge: false }],
+            time_slots: [{ strong_urge: true }, { strong_urge: false }],
         });
         expect(errors).toHaveLength(0);
     });
 
     it('rejects invalid strong_urge', async () => {
         const errors = await runValidation({
-            time_slots: [{ strong_urge: 'maybe' }],
+            time_slots: [{ strong_urge: 'yes' }, { strong_urge: 'maybe' }],
         });
         expect(errors.length).toBeGreaterThan(0);
     });

@@ -25,3 +25,4 @@ export { default as PracticeService } from './practice-service.js';
 export { default as PromoCodeService } from './promo-code-service.js';
 export { default as EventService } from './event-service.js';
 export { default as UserToolsService } from './user-tools-service.js';
+export { default as CustomFormService } from './custom-form-service.js';
