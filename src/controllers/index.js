@@ -19,5 +19,6 @@ export { default as PaymentController } from './payment-controller.js';
 export { default as PromoCodeController } from './promo-code-controller.js';
 export { default as EventController } from './event-controller.js';
 export { default as UserToolsController } from './user-tools-controller.js';
+export { default as CustomFormController } from './custom-form-controller.js';
 export * as socket from './socket/index.js';
 export * as admin from './admin/index.js';

@@ -180,4 +180,14 @@ export default class ResourceResolver {
 
         return ['bowelDiary', resource];
     }
+
+    async customForm(req) {
+        const fieldValue = this._extractFieldValue(req, 'customForm');
+
+        if (!fieldValue) return null;
+
+        const resource = await this._findResource(this.database.models.CustomForms, fieldValue);
+
+        return ['customForm', resource];
+    }
 }

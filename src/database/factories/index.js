@@ -6,6 +6,7 @@ import exercises from './exercises.js';
 import workouts from './workouts.js';
 import educations from './educations.js';
 import pfPlans from './pf-plans.js';
+import customForms from './custom-forms.js';
 import sequelize from '../../common/database/sequelize.js';
 
 export const userFactory = users({ ...sequelize.models });
@@ -16,3 +17,4 @@ export const exerciseFactory = exercises({ ...sequelize.models });
 export const workoutFactory = workouts({ ...sequelize.models });
 export const educationFactory = educations({ ...sequelize.models });
 export const pfPlanFactory = pfPlans({ ...sequelize.models });
+export const customFormFactory = customForms({ ...sequelize.models });

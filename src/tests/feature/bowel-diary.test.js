@@ -109,6 +109,24 @@ describe('App Bowel Diary Feature', () => {
 
             expect(res.statusCode).toBe(400);
         });
+
+        it('should return 400 when went_to_sleep_at format is invalid', async () => {
+            const res = await app
+                .put('/api/v1/bowel-diaries')
+                .set('Authorization', `Bearer ${userToken}`)
+                .send({ diary_date: '1999-06-15', time_slots: [], went_to_sleep_at: 'invalid' });
+
+            expect(res.statusCode).toBe(400);
+        });
+
+        it('should return 400 when time_slots is not an array', async () => {
+            const res = await app
+                .put('/api/v1/bowel-diaries')
+                .set('Authorization', `Bearer ${userToken}`)
+                .send({ diary_date: '1999-06-15', time_slots: 'not-array' });
+
+            expect(res.statusCode).toBe(400);
+        });
     });
 
     describe('GET /api/v1/bowel-diaries', () => {
