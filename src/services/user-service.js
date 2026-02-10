@@ -498,6 +498,19 @@ export default class UserService {
                 },
             );
 
+            const defaultRecommendationPfPlan = await this.database.models.PfPlans.findOne({
+                where: {
+                    is_default_recommendation: true,
+                },
+            });
+            if (defaultRecommendationPfPlan) {
+                await this.database.models.UserPfPlans.create({
+                    user_id: user.id,
+                    pf_plan_id: defaultRecommendationPfPlan.id,
+                    start_at: new Date(),
+                });
+            }
+
             try {
                 this.facebookPixel.createEvent(CONVERSION_API_EVENTS.SIGNUP, {
                     event_id: crypto.SHA256(`${user.id}|${CONVERSION_API_EVENTS.SIGNUP}|`).toString(),

@@ -219,67 +219,67 @@ export default class MiscellaneousService {
 
             const highestScore = Math.max(...Object.keys(userAnswerByGroupScores).map((groupId) => userAnswerByGroupScores[groupId].avg_score));
 
-            if (!userPfPlan) {
-                const recommendPfPlan = user.user_profile.is_pregnant
-                    ? await this.database.models.PfPlans.findOne({
-                          where: { status_id: PUBLISHED_PF_PLAN_STATUS_ID, is_custom: true, user_id: null, trimester: user.user_profile.trimester },
-                          order: this.database.literal(`RAND()`),
-                      })
-                    : user.user_profile.months_postpartum && user.user_profile.given_birth_last_six_months
-                      ? await this.database.models.PfPlans.findOne({
-                            where: { status_id: PUBLISHED_PF_PLAN_STATUS_ID, is_custom: true, user_id: null, trimester: 4 },
-                            order: this.database.literal(`RAND()`),
-                        })
-                      : await this.database.models.PfPlans.scope([
-                            {
-                                method: [
-                                    'withCategories',
-                                    {
-                                        where: {
-                                            id:
-                                                highestScore === 0
-                                                    ? surveyQuestionGroups.filter((group) => group.question_ids.length === 0).map((group) => group.id)
-                                                    : Object.keys(userAnswerByGroupScores).filter(
-                                                          (groupId) => userAnswerByGroupScores[groupId].avg_score === highestScore,
-                                                      ),
-                                        },
-                                        required: true,
-                                    },
-                                ],
-                            },
-                            { method: ['defaultOrder', this.database.literal(`RAND()`)] },
-                        ]).findOne({
-                            nest: true,
-                            subQuery: false,
-                            where: {
-                                status_id: PUBLISHED_PF_PLAN_STATUS_ID,
-                                is_custom: true,
-                                user_id: null,
-                                [Sequelize.Op.or]: [{ trimester: null }, { trimester: 0 }],
-                            },
-                        });
+            // if (!userPfPlan) {
+            //     const recommendPfPlan = user.user_profile.is_pregnant
+            //         ? await this.database.models.PfPlans.findOne({
+            //               where: { status_id: PUBLISHED_PF_PLAN_STATUS_ID, is_custom: true, user_id: null, trimester: user.user_profile.trimester },
+            //               order: this.database.literal(`RAND()`),
+            //           })
+            //         : user.user_profile.months_postpartum && user.user_profile.given_birth_last_six_months
+            //           ? await this.database.models.PfPlans.findOne({
+            //                 where: { status_id: PUBLISHED_PF_PLAN_STATUS_ID, is_custom: true, user_id: null, trimester: 4 },
+            //                 order: this.database.literal(`RAND()`),
+            //             })
+            //           : await this.database.models.PfPlans.scope([
+            //                 {
+            //                     method: [
+            //                         'withCategories',
+            //                         {
+            //                             where: {
+            //                                 id:
+            //                                     highestScore === 0
+            //                                         ? surveyQuestionGroups.filter((group) => group.question_ids.length === 0).map((group) => group.id)
+            //                                         : Object.keys(userAnswerByGroupScores).filter(
+            //                                               (groupId) => userAnswerByGroupScores[groupId].avg_score === highestScore,
+            //                                           ),
+            //                             },
+            //                             required: true,
+            //                         },
+            //                     ],
+            //                 },
+            //                 { method: ['defaultOrder', this.database.literal(`RAND()`)] },
+            //             ]).findOne({
+            //                 nest: true,
+            //                 subQuery: false,
+            //                 where: {
+            //                     status_id: PUBLISHED_PF_PLAN_STATUS_ID,
+            //                     is_custom: true,
+            //                     user_id: null,
+            //                     [Sequelize.Op.or]: [{ trimester: null }, { trimester: 0 }],
+            //                 },
+            //             });
 
-                const dateToday = new dateFnsUtc.UTCDate();
+            //     const dateToday = new dateFnsUtc.UTCDate();
 
-                let startAt = dateToday;
+            //     let startAt = dateToday;
 
-                const lastRecordOfNewPfPlan = await this.database.models.UserPfPlans.findOne({
-                    where: { user_id: userId, pf_plan_id: recommendPfPlan ? recommendPfPlan.id : 3 },
-                    order: [['id', 'DESC']],
-                    paranoid: false,
-                });
+            //     const lastRecordOfNewPfPlan = await this.database.models.UserPfPlans.findOne({
+            //         where: { user_id: userId, pf_plan_id: recommendPfPlan ? recommendPfPlan.id : 3 },
+            //         order: [['id', 'DESC']],
+            //         paranoid: false,
+            //     });
 
-                startAt = lastRecordOfNewPfPlan ? lastRecordOfNewPfPlan.start_at : startAt;
+            //     startAt = lastRecordOfNewPfPlan ? lastRecordOfNewPfPlan.start_at : startAt;
 
-                await this.database.models.UserPfPlans.create(
-                    {
-                        user_id: userId,
-                        pf_plan_id: recommendPfPlan ? recommendPfPlan.id : 3,
-                        start_at: startAt,
-                    },
-                    { transaction: dbTransaction },
-                );
-            }
+            //     await this.database.models.UserPfPlans.create(
+            //         {
+            //             user_id: userId,
+            //             pf_plan_id: recommendPfPlan ? recommendPfPlan.id : 3,
+            //             start_at: startAt,
+            //         },
+            //         { transaction: dbTransaction },
+            //     );
+            // }
 
             await dbTransaction.commit();
 
