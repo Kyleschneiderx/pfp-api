@@ -504,11 +504,14 @@ export default class UserService {
                 },
             });
             if (defaultRecommendationPfPlan) {
-                await this.database.models.UserPfPlans.create({
-                    user_id: user.id,
-                    pf_plan_id: defaultRecommendationPfPlan.id,
-                    start_at: new Date(),
-                });
+                await this.database.models.UserPfPlans.create(
+                    {
+                        user_id: user.id,
+                        pf_plan_id: defaultRecommendationPfPlan.id,
+                        start_at: new Date(),
+                    },
+                    { transaction: t },
+                );
             }
 
             try {
