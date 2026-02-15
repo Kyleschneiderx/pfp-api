@@ -37,7 +37,23 @@ export default class PfPlanDailyResource extends BaseResource {
                 },
                 null,
             ),
-            custom_forms: this.when(this.resource.custom_forms?.length, CustomFormResource.collection(this.resource.custom_forms), null),
+            custom_forms: this.when(
+                this.resource.custom_forms?.length,
+                () => {
+                    return CustomFormResource.collection(
+                        this.resource.custom_forms.map((r) => {
+                            const userFormAnswer = this.resource.user_form_answers?.find(
+                                (userFormAnswer) => userFormAnswer.pf_plan_daily_id === this.resource.id,
+                            );
+
+                            r.has_answer = this.when(userFormAnswer, true, false);
+
+                            return new CustomFormResource(r).toJSON();
+                        }),
+                    );
+                },
+                null,
+            ),
             day_progress: this.when(
                 this.resource.user_pf_plan_progress,
                 () => ({

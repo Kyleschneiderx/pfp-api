@@ -24,6 +24,7 @@ import verifications from './verifications.js';
 import promoCodes from './promo-codes.js';
 import miscellaneous from './miscellaneous.js';
 import customForms from './custom-forms.js';
+import userFormAnswers from './user-form-answers.js';
 
 export default (container) => {
     const router = express.Router();
@@ -90,6 +91,7 @@ export default (container) => {
     router.use('/misc', miscellaneous(container));
 
     router.use('/custom-forms', customForms(container));
+router.use('/user-form-answers', userFormAnswers(container));
 
     return router;
 };

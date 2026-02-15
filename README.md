@@ -1,4 +1,6 @@
-# Pelvic Floor Project
+# Pelvic Floor API
+
+This is a Node.js API application built with Express.js and Sequelize for managing pelvic floor health services.
 
 ## Installations
 

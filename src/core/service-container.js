@@ -272,6 +272,10 @@ export default async () => {
             logger: serviceContainer.logger,
             database: serviceContainer.database,
         }),
+        userFormAnswersService: new services.UserFormAnswersService({
+            database: serviceContainer.database,
+            keyManager: serviceContainer.keyManager,
+        }),
         customFormService: new services.CustomFormService({
             logger: serviceContainer.logger,
             database: serviceContainer.database,
@@ -445,6 +449,10 @@ export default async () => {
         userToolsController: new controllers.UserToolsController({
             logger: serviceContainer.logger,
             userToolsService: serviceContainer.userToolsService,
+            loggerService: serviceContainer.loggerService,
+        }),
+        userFormAnswerController: new controllers.UserFormAnswerController({
+            userFormAnswerService: serviceContainer.userFormAnswersService,
             loggerService: serviceContainer.loggerService,
         }),
         customFormController: new controllers.CustomFormController({

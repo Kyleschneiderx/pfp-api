@@ -44,7 +44,10 @@ export default (sequelize, DataTypes) => {
     );
 
     // No associations needed; handled via PfPlanDailies
-    model.associate = () => {};
+    model.associate = () => {
+        const { PfPlanDailyForms, CustomForms, UserFormAnswers } = sequelize.models;
+        PfPlanDailyForms.belongsTo(CustomForms, { as: 'custom_form', foreignKey: 'custom_form_id' });
+    };
 
     return model;
 };

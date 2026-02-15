@@ -60,6 +60,7 @@ export default (sequelize, DataTypes) => {
             UserSurveyQuestionAnswers,
             PfPlanDailyForms,
             CustomForms,
+            UserFormAnswers,
         } = sequelize.models;
 
         PfPlanDailies.hasOne(UserPfPlanDailyProgress, { as: 'user_pf_plan_daily_progress', foreignKey: 'pf_plan_daily_id' });
@@ -74,7 +75,6 @@ export default (sequelize, DataTypes) => {
             sourceKey: 'day',
         });
 
-        // Custom forms association
         PfPlanDailies.hasMany(PfPlanDailyForms, {
             as: 'pf_plan_daily_forms',
             foreignKey: 'pf_plan_daily_id',
@@ -86,6 +86,12 @@ export default (sequelize, DataTypes) => {
             as: 'custom_forms',
             foreignKey: 'pf_plan_daily_id',
             otherKey: 'custom_form_id',
+            onDelete: 'CASCADE',
+            hooks: true,
+        });
+        PfPlanDailies.hasMany(UserFormAnswers, {
+            as: 'user_form_answers',
+            foreignKey: 'pf_plan_daily_id',
             onDelete: 'CASCADE',
             hooks: true,
         });

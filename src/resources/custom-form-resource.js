@@ -4,10 +4,9 @@ export default class CustomFormResource extends BaseResource {
     toJSON() {
         return {
             id: this.resource.id,
-            identifier: this.resource.identifier,
-            version: this.resource.version,
             name: this.resource.name,
             schema: this.resource.schema,
+            has_answer: this.resource.has_answer,
             created_at: this.resource.created_at,
             updated_at: this.resource.updated_at,
         };
