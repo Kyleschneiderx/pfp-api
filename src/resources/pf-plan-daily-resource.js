@@ -2,6 +2,7 @@ import * as dateFns from 'date-fns';
 import { DATE_FORMAT } from '../constants/index.js';
 import BaseResource from './base-resource.js';
 import PfPlanDailyContentResource from './pf-plan-daily-content-resource.js';
+import CustomFormResource from './custom-form-resource.js';
 
 export default class PfPlanDailyResource extends BaseResource {
     toJSON() {
@@ -36,6 +37,7 @@ export default class PfPlanDailyResource extends BaseResource {
                 },
                 null,
             ),
+            custom_forms: this.when(this.resource.custom_forms?.length, CustomFormResource.collection(this.resource.custom_forms), null),
             day_progress: this.when(
                 this.resource.user_pf_plan_progress,
                 () => ({

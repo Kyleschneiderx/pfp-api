@@ -52,7 +52,10 @@ export default class PfPlanController {
                 { association: 'categories', through: { association: 'content_categories' } },
                 {
                     association: 'pf_plan_dailies',
-                    include: [{ association: 'pf_plan_daily_contents', include: [{ association: 'exercise' }, { association: 'education' }] }],
+                    include: [
+                        { association: 'pf_plan_daily_contents', include: [{ association: 'exercise' }, { association: 'education' }] },
+                        { association: 'custom_forms' },
+                    ],
                 },
             ],
             order: [

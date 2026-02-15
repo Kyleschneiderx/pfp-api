@@ -2,6 +2,7 @@ node_modules
 .env*
 .scannerwork
 .roo
+.claude
 .cursor
 .agent
 coverage

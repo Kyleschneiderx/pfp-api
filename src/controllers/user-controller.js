@@ -189,6 +189,11 @@ export default class UserController {
                             separate: true,
                             order: [['arrangement', 'ASC']],
                         },
+                        // Include custom forms attached to each daily
+                        {
+                            association: 'custom_forms',
+                            separate: true,
+                        },
                         { association: 'user_pf_plan_progress', where: { user_id: req.auth.user_id, pf_plan_id: pfPlan.id }, required: false },
                         {
                             association: 'user_survey_question_answers',
