@@ -40,9 +40,7 @@ describe('Admin Custom Forms Feature', () => {
             expect(res.statusCode).toBe(201);
             expect(res.body.data).toHaveProperty('id');
             expect(res.body.data).toHaveProperty('identifier');
-            expect(res.body.data.identifier).toMatch(
-                /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
-            );
+            expect(res.body.data.identifier).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
             expect(res.body.data).toHaveProperty('version', 1);
             expect(res.body.data).toHaveProperty('name', 'Patient Intake');
             expect(res.body.data.schema.fields).toHaveLength(1);
@@ -50,10 +48,7 @@ describe('Admin Custom Forms Feature', () => {
         });
 
         it('should return 400 when schema missing', async () => {
-            const res = await app
-                .post('/api/admin/custom-forms')
-                .set('Authorization', `Bearer ${adminToken}`)
-                .send({ name: 'Test' });
+            const res = await app.post('/api/admin/custom-forms').set('Authorization', `Bearer ${adminToken}`).send({ name: 'Test' });
 
             expect(res.statusCode).toBe(400);
         });
@@ -76,9 +71,7 @@ describe('Admin Custom Forms Feature', () => {
         it('should get custom form by id', async () => {
             const customForm = await customFormFactory.create();
 
-            const res = await app
-                .get(`/api/admin/custom-forms/${customForm.id}`)
-                .set('Authorization', `Bearer ${adminToken}`);
+            const res = await app.get(`/api/admin/custom-forms/${customForm.id}`).set('Authorization', `Bearer ${adminToken}`);
 
             expect(res.statusCode).toBe(200);
             expect(res.body.data).toHaveProperty('id', customForm.id);
@@ -87,9 +80,7 @@ describe('Admin Custom Forms Feature', () => {
         });
 
         it('should return 404 for non-existent id', async () => {
-            const res = await app
-                .get('/api/admin/custom-forms/99999')
-                .set('Authorization', `Bearer ${adminToken}`);
+            const res = await app.get('/api/admin/custom-forms/99999').set('Authorization', `Bearer ${adminToken}`);
 
             expect(res.statusCode).toBe(404);
         });
@@ -97,7 +88,7 @@ describe('Admin Custom Forms Feature', () => {
 
     describe('PUT /api/admin/custom-forms/:customForm', () => {
         it('should update custom form', async () => {
-            const customForm = await customFormFactory.create({ name: 'Original' });
+            const customForm = await customFormFactory.create();
 
             const res = await app
                 .put(`/api/admin/custom-forms/${customForm.id}`)
@@ -115,9 +106,7 @@ describe('Admin Custom Forms Feature', () => {
         it('should remove custom form', async () => {
             const customForm = await customFormFactory.create();
 
-            const res = await app
-                .delete(`/api/admin/custom-forms/${customForm.id}`)
-                .set('Authorization', `Bearer ${adminToken}`);
+            const res = await app.delete(`/api/admin/custom-forms/${customForm.id}`).set('Authorization', `Bearer ${adminToken}`);
 
             expect(res.statusCode).toBe(200);
             expect(res.body).toHaveProperty('msg', 'Successfully removed custom form.');

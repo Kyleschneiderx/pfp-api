@@ -8,7 +8,7 @@
     "main": "index.js",
     "type": "module",
     "scripts": {
-        "test": "export APP_ENV=testing && export NODE_OPTIONS='--max-old-space-size=8192' && npm run db:reset && node --experimental-vm-modules node_modules/jest/bin/jest.js --detectOpenHandles --runInBand --coverage",
+        "test": "export APP_ENV=testing && export NODE_OPTIONS='--max-old-space-size=8192' && npm run db:reset && node --experimental-vm-modules node_modules/jest/bin/jest.js --detectOpenHandles --runInBand",
         "test:fresh": "export APP_ENV=testing && export NODE_OPTIONS='--max-old-space-size=8192' && npm run db:reset && node --experimental-vm-modules node_modules/jest/bin/jest.js --detectOpenHandles --runInBand",
         "test:unit": "export APP_ENV=testing && export NODE_OPTIONS='--max-old-space-size=4096' && node --experimental-vm-modules node_modules/jest/bin/jest.js src/tests/unit --runInBand --coverage",
         "test:feature": "export APP_ENV=testing && export NODE_OPTIONS='--max-old-space-size=8192' && npm run db:reset && node --experimental-vm-modules node_modules/jest/bin/jest.js src/tests/feature --runInBand",
