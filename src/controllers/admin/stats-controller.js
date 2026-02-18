@@ -1,3 +1,5 @@
+import { ROLES } from '../../constants/index.js';
+
 export default class StatsController {
     constructor({ loggerService, statsService }) {
         this.loggerService = loggerService;
@@ -7,6 +9,7 @@ export default class StatsController {
     async handleGetUserSummaryRoute({ req, res }) {
         return res.json(
             await this.statsService.getUserSummary({
+                provider_id: req.auth.roles.includes(ROLES.ADMIN) ? undefined : req.auth.user_id,
                 period: req.query.period,
                 date_from: req.query.date_from,
                 date_to: req.query.date_to,
@@ -19,7 +22,24 @@ export default class StatsController {
             date_from: req.query.date_from,
             date_to: req.query.date_to,
         });
+        return res.json(stats);
+    }
 
+    async handleInviteStatsRoute({ req, res }) {
+        const providerFilter = req.auth.roles.includes(ROLES.ADMIN) ? undefined : req.auth.user_id;
+        const stats = await this.statsService.getInviteStats({
+            provider_id: providerFilter,
+        });
+        return res.json(stats);
+    }
+
+    async handleVisitPaymentStatsRoute({ req, res }) {
+        const providerFilter = req.auth.roles.includes(ROLES.ADMIN) ? undefined : req.auth.user_id;
+        const stats = await this.statsService.getVisitPaymentStats({
+            provider_id: providerFilter,
+            date_from: req.query.date_from,
+            date_to: req.query.date_to,
+        });
         return res.json(stats);
     }
 

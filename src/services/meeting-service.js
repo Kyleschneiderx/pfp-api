@@ -740,6 +740,10 @@ export default class MeetingService {
 
             meeting.encrypt_meta = encryptMeta;
 
+            meeting.amount = price.unit_amount;
+            meeting.amount_paid = meeting.benefit ? price.unit_amount * (meeting.benefit.percent_off / 100) : price.unit_amount;
+            meeting.amount_refunded = 0;
+
             await this.stripe.paymentIntents.create({
                 customer: user.stripe_id,
                 payment_method: user.default_card_id,
