@@ -184,6 +184,7 @@ export default class StatsService {
     async getInviteStats(filter) {
         try {
             const rows = await this.database.models.Users.findAll({
+                logging: console.log,
                 attributes: [
                     'provider_id',
                     'type_id',
@@ -191,7 +192,7 @@ export default class StatsService {
                         Sequelize.literal('CASE WHEN password IS NOT NULL OR (google_id IS NOT NULL OR apple_id IS NOT NULL) THEN 1 ELSE 0 END'),
                         'onboarded',
                     ],
-                    [Sequelize.fn('COUNT', Sequelize.col('users.id')), 'cnt'],
+                    [Sequelize.fn('COUNT', Sequelize.literal('1')), 'cnt'],
                 ],
                 where: {
                     ...(filter && filter.provider_id ? { provider_id: filter.provider_id } : { provider_id: { [Sequelize.Op.ne]: null } }),
@@ -253,7 +254,7 @@ export default class StatsService {
                 attributes: [
                     'status_id',
                     [Sequelize.fn('SUM', Sequelize.col('amount_paid')), 'total_amount_paid'],
-                    [Sequelize.fn('COUNT', Sequelize.col('meetings.id')), 'total_count'],
+                    [Sequelize.fn('COUNT', Sequelize.literal('1')), 'total_count'],
                 ],
                 where: {},
                 include: [
