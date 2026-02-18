@@ -37,6 +37,18 @@ export default (sequelize, DataTypes) => {
             stripe_coupon_id: {
                 type: DataTypes.STRING,
             },
+            amount: {
+                type: DataTypes.DECIMAL(10, 2),
+                defaultValue: 0,
+            },
+            amount_paid: {
+                type: DataTypes.DECIMAL(10, 2),
+                defaultValue: 0,
+            },
+            amount_refunded: {
+                type: DataTypes.DECIMAL(10, 2),
+                defaultValue: 0,
+            },
             benefit_id: {
                 type: DataTypes.INTEGER,
                 references: {

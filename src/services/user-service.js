@@ -71,6 +71,21 @@ export default class UserService {
                 where: {},
             },
             {
+                model: this.database.models.Users,
+                as: 'provider',
+                attributes: ['id', 'email'],
+                include: [
+                    {
+                        model: this.database.models.UserProfiles,
+                        as: 'user_profile',
+                        attributes: ['name'],
+                        where: {},
+                    },
+                ],
+                required: false,
+                where: {},
+            },
+            {
                 model: this.database.models.AccountTypes,
                 as: 'account_type',
                 attributes: ['id', 'value'],

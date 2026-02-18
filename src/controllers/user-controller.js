@@ -160,6 +160,7 @@ export default class UserController {
         const pfPlan = selectedPlan.pf_plan;
 
         await pfPlan.reload({
+            logging: console.log,
             include: [
                 { association: 'status' },
                 { association: 'categories', through: { association: 'content_categories' } },
@@ -189,6 +190,10 @@ export default class UserController {
                             separate: true,
                             order: [['arrangement', 'ASC']],
                         },
+                        {
+                            association: 'custom_forms',
+                        },
+                        { association: 'user_form_answers', where: { user_id: req.auth.user_id }, required: false },
                         { association: 'user_pf_plan_progress', where: { user_id: req.auth.user_id, pf_plan_id: pfPlan.id }, required: false },
                         {
                             association: 'user_survey_question_answers',

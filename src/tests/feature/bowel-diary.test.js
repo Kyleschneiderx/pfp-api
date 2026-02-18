@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-/* eslint-disable-next-line import/no-named-as-default */
+// jest globals auto import
 import mockFirebase from '../../jest/mocks/firebase.js';
 import { userFactory, bowelDiaryFactory } from '../../database/factories/index.js';
 import { ROLES } from '../../constants/index.js';

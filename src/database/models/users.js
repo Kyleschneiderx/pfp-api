@@ -137,6 +137,8 @@ export default (sequelize, DataTypes) => {
     model.associate = () => {
         const { Users, UserProfiles, UserTypes, AccountTypes, Statuses, UserRoles, UserSurveyQuestionAnswers, Waitlist, PfPlans } = sequelize.models;
 
+        Users.belongsTo(Users, { as: 'provider', foreignKey: 'provider_id' });
+
         Users.hasOne(UserProfiles, { as: 'user_profile', foreignKey: 'user_id' });
 
         Users.belongsTo(UserTypes, { as: 'user_type', foreignKey: 'type_id' });

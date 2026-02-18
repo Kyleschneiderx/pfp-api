@@ -64,3 +64,5 @@ export { default as PromoCodes } from './promo-codes.js';
 export { default as UserPromoCodes } from './user-promo-codes.js';
 export { default as UserTools } from './user-tools.js';
 export { default as CustomForms } from './custom-form.js';
+export { default as UserFormAnswers } from './user-form-answers.js';
+export { default as PfPlanDailyForms } from './pf-plan-daily-forms.js';

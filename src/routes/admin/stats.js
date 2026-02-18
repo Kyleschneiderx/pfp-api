@@ -6,6 +6,8 @@ export default ({ statsControllerAdmin, routeResolver }) => {
     const resolver = routeResolver.create(statsControllerAdmin);
 
     router.get('/user-summary', resolver.resolve('handleGetUserSummaryRoute'));
+    router.get('/invite', resolver.resolve('handleInviteStatsRoute'));
+    router.get('/visit-payment', resolver.resolve('handleVisitPaymentStatsRoute'));
 
     router.get('/page-tracking', resolver.resolve('handlePageTrackingStatsRoute'));
 

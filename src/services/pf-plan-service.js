@@ -217,30 +217,41 @@ export default class PfPlanService {
             if (data.dailies) {
                 let arrangement = 0;
                 await this.database.models.PfPlanDailies.bulkCreate(
-                    data.dailies.map((daily) => ({
-                        pf_plan_id: pfPlan.id,
-                        name: daily.name,
-                        day: daily.day,
-                        requires_pfdi_update: daily.requires_pfdi_update || false,
-                        pf_plan_daily_contents: daily.contents.map((content) => {
-                            arrangement += 1;
+                    data.dailies.map((daily) => {
+                        return {
+                            pf_plan_id: pfPlan.id,
+                            name: daily.name,
+                            day: daily.day,
+                            requires_pfdi_update: daily.requires_pfdi_update || false,
+                            pf_plan_daily_contents: daily.contents.map((content) => {
+                                arrangement += 1;
 
-                            return {
-                                pf_plan_id: pfPlan.id,
-                                arrangement: arrangement,
-                                exercise_id: content.exercise_id,
-                                sets: content.sets,
-                                reps: content.reps,
-                                hold: content.hold,
-                                rest: content.rest,
-                                education_id: content.education_id,
-                            };
-                        }),
-                    })),
+                                return {
+                                    pf_plan_id: pfPlan.id,
+                                    arrangement: arrangement,
+                                    exercise_id: content.exercise_id,
+                                    sets: content.sets,
+                                    reps: content.reps,
+                                    hold: content.hold,
+                                    rest: content.rest,
+                                    education_id: content.education_id,
+                                };
+                            }),
+                            pf_plan_daily_forms:
+                                daily.custom_form_ids && daily.custom_form_ids.length > 0
+                                    ? daily.custom_form_ids.map((formId) => ({
+                                          custom_form_id: formId,
+                                      }))
+                                    : [],
+                        };
+                    }),
                     {
                         include: [
                             {
                                 association: 'pf_plan_daily_contents',
+                            },
+                            {
+                                association: 'pf_plan_daily_forms',
                             },
                         ],
                         transaction: t,
@@ -479,6 +490,7 @@ export default class PfPlanService {
                 name: daily.name,
                 requires_pfdi_update: daily.requires_pfdi_update || false,
             },
+            custom_form_ids: daily.custom_form_ids,
             contents: daily.contents.map((content) => {
                 arrangement += 1;
 
@@ -513,6 +525,18 @@ export default class PfPlanService {
                         ),
                     ),
                 );
+
+                // Handle custom forms for this daily
+                if (payload.custom_form_ids && Array.isArray(payload.custom_form_ids)) {
+                    await this.database.models.PfPlanDailyForms.destroy({ where: { pf_plan_daily_id: updatedPfPlanDailies.id }, transaction });
+                    const createPromises = payload.custom_form_ids.map((fid) =>
+                        this.database.models.PfPlanDailyForms.create(
+                            { pf_plan_daily_id: updatedPfPlanDailies.id, custom_form_id: fid },
+                            { transaction },
+                        ),
+                    );
+                    await Promise.all(createPromises);
+                }
             }),
         );
     };

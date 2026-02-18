@@ -44,7 +44,12 @@ export default (sequelize, DataTypes) => {
         },
     );
 
-    model.associate = () => {};
+    model.associate = () => {
+        const { CustomForms, PfPlanDailyForms, UserFormAnswers } = sequelize.models;
+        CustomForms.hasMany(PfPlanDailyForms, { as: 'pf_plan_daily_forms', foreignKey: 'custom_form_id' });
+
+        CustomForms.hasMany(UserFormAnswers, { as: 'user_form_answers', foreignKey: 'custom_form_id' });
+    };
 
     return model;
 };
