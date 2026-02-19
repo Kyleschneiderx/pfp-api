@@ -184,7 +184,6 @@ export default class StatsService {
     async getInviteStats(filter) {
         try {
             const rows = await this.database.models.Users.findAll({
-                logging: console.log,
                 attributes: [
                     'provider_id',
                     'type_id',

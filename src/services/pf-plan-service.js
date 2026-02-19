@@ -771,6 +771,7 @@ export default class PfPlanService {
      * @param {string=} filter.name Pf plan name
      * @param {number=} filter.user_id User id
      * @param {string=} filter.status_id PF plan status id
+     * @param {number=} filter.category_id PF plan category id
      * @param {boolean=} filter.favorite
      * @param {Array=} filter.sort Field and order to be use for sorting
      * @example [ [ {field}:{order} ] ]
@@ -800,7 +801,14 @@ export default class PfPlanService {
                     },
                     ...builder.allowedInclude([
                         'status',
-                        ['categories', () => ({ through: { association: 'content_categories' } })],
+                        [
+                            'categories',
+                            () => ({
+                                through: { association: 'content_categories' },
+                                where: filter.category_id ? { id: filter.category_id } : {},
+                                required: filter.category_id ? true : false,
+                            }),
+                        ],
                         [
                             'user_pf_plan_progress',
                             () => ({
@@ -2396,6 +2404,25 @@ export default class PfPlanService {
             this.logger.error(error.message, error);
 
             throw new exceptions.InternalServerError('Failed to get user recommended pf plan', error);
+        }
+    }
+
+    /**
+     * Get PF plan categories
+     *
+     * @returns {Promise<SurveyQuestionGroups[]>} SurveyQuestionGroups instance
+     * @throws {InternalServerError} If failed to get pf plan categories
+     */
+    async getPfPlanCategories() {
+        try {
+            console.log(123);
+            return await this.database.models.SurveyQuestionGroups.findAll({
+                attributes: ['id', ['description', 'name']],
+            });
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to get pf plan categories', error);
         }
     }
 }

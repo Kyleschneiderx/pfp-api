@@ -9,6 +9,11 @@ export default class PfPlanController {
         this.loggerService = loggerService;
     }
 
+    async handleGetPfPlanCategoriesRoute({ req, res }) {
+        const categories = await this.pfPlanService.getPfPlanCategories();
+        return res.json(categories);
+    }
+
     async handleGetPfPlansRoute({ req, res }) {
         const list = await this.pfPlanService.list({
             ...req.query,

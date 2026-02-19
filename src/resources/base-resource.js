@@ -1,6 +1,7 @@
 export default class BaseResource {
-    constructor(resource) {
+    constructor(resource, request = null) {
         this.resource = resource;
+        this.request = request;
     }
 
     toJSON() {
