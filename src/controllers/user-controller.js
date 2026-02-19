@@ -159,8 +159,9 @@ export default class UserController {
 
         const pfPlan = selectedPlan.pf_plan;
 
+        const include = req.query.include ? req.query.include.split(',') : [];
+
         await pfPlan.reload({
-            logging: console.log,
             include: [
                 { association: 'status' },
                 { association: 'categories', through: { association: 'content_categories' } },
@@ -177,33 +178,41 @@ export default class UserController {
                     },
                     required: false,
                 },
-                {
-                    association: 'pf_plan_dailies',
-                    include: [
-                        {
-                            association: 'pf_plan_daily_contents',
-                            include: [
-                                { association: 'exercise' },
-                                { association: 'education' },
-                                { association: 'user_pf_plan_daily_progress', where: { user_id: req.auth.user_id }, required: false },
-                            ],
-                            separate: true,
-                            order: [['arrangement', 'ASC']],
-                        },
-                        {
-                            association: 'custom_forms',
-                        },
-                        { association: 'user_form_answers', where: { user_id: req.auth.user_id }, required: false },
-                        { association: 'user_pf_plan_progress', where: { user_id: req.auth.user_id, pf_plan_id: pfPlan.id }, required: false },
-                        {
-                            association: 'user_survey_question_answers',
-                            where: { user_pf_plan_id: selectedPlan.id, user_id: req.auth.user_id },
-                            required: false,
-                        },
-                    ],
-                    separate: true,
-                    order: [['day', 'ASC']],
-                },
+                ...(include.includes('pf_plan_dailies') || req.query.include === undefined
+                    ? [
+                          {
+                              association: 'pf_plan_dailies',
+                              include: [
+                                  {
+                                      association: 'pf_plan_daily_contents',
+                                      include: [
+                                          { association: 'exercise' },
+                                          { association: 'education' },
+                                          { association: 'user_pf_plan_daily_progress', where: { user_id: req.auth.user_id }, required: false },
+                                      ],
+                                      separate: true,
+                                      order: [['arrangement', 'ASC']],
+                                  },
+                                  {
+                                      association: 'custom_forms',
+                                  },
+                                  { association: 'user_form_answers', where: { user_id: req.auth.user_id }, required: false },
+                                  {
+                                      association: 'user_pf_plan_progress',
+                                      where: { user_id: req.auth.user_id, pf_plan_id: pfPlan.id },
+                                      required: false,
+                                  },
+                                  {
+                                      association: 'user_survey_question_answers',
+                                      where: { user_pf_plan_id: selectedPlan.id, user_id: req.auth.user_id },
+                                      required: false,
+                                  },
+                              ],
+                              separate: true,
+                              order: [['day', 'ASC']],
+                          },
+                      ]
+                    : []),
             ],
         });
 
@@ -216,7 +225,7 @@ export default class UserController {
             if (survey?.encrypt_meta?.answers) survey.decryptData();
         });
 
-        return res.json(new PfPlanResource(pfPlan));
+        return res.json(new PfPlanResource(pfPlan, req));
     }
 
     async handleGetUserPfPlanProgressDailiesRoute({ res, user }) {

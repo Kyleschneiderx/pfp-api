@@ -8,6 +8,8 @@ export default ({ verifyPremiumUser, pfPlanController, routeResolver, ...contain
 
     router.get('/recommend', resolver.validate(validations.getPfPlansValidation()).resolve('handleGetPfPlansRoute'));
 
+    router.get('/categories', resolver.resolve('handleGetPfPlanCategoriesRoute'));
+
     router.get('/', resolver.validate(validations.getPfPlansValidation()).resolve('handleGetPfPlansRoute'));
 
     router.get(

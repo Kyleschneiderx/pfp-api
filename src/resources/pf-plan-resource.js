@@ -15,6 +15,7 @@ export default class PfPlanResource extends BaseResource {
             description: this.resource.description,
             content: this.resource.content,
             user_id: this.resource.user_id,
+            is_personalized: this.when(this.request?.auth?.user_id === this.resource.user_id, true, false),
             is_custom: this.resource.is_custom,
             trimester: this.resource.trimester,
             is_premium: this.resource.is_premium,
