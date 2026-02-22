@@ -217,7 +217,20 @@ export default class StatsService {
             const periodLabelFormat = filter.period === WEEKLY_PERIOD ? WEEKLY_PERIOD_LABEL_FORMAT : MONTHLY_PERIOD_LABEL_FORMAT;
             const endDate = new Date(dateFns.format(filter.date_to, DATE_FORMAT));
             const startDate = new Date(dateFns.format(filter.date_from, DATE_FORMAT));
-            const dateRanges = this.helper.splitDateRangeIntoChunks(startDate, endDate, 7);
+
+            let dateRanges;
+            if (filter.period === WEEKLY_PERIOD) {
+                dateRanges = this.helper.splitDateRangeIntoChunks(startDate, endDate, 7);
+            } else {
+                dateRanges = [];
+                for (let loopDate = startDate; loopDate <= endDate; loopDate = dateFns.add(loopDate, { months: 1 })) {
+                    const reformatLoopDate = dateFns.startOfMonth(loopDate);
+                    dateRanges.push({
+                        start: dateFns.format(reformatLoopDate, DATE_FORMAT),
+                        end: dateFns.format(dateFns.endOfMonth(reformatLoopDate), DATE_FORMAT),
+                    });
+                }
+            }
 
             const periodicSummary = [];
             for (const range of dateRanges) {
@@ -523,7 +536,8 @@ export default class StatsService {
             let totalCount = 0;
 
             statistics.forEach((stat) => {
-                statisticsMap[stat.end] = stat.count;
+                const label = dateFns.format(new dateFnsUtc.UTCDate(stat.start), WEEKLY_PERIOD_LABEL_FORMAT);
+                statisticsMap[label] = stat.count;
                 totalCount += stat.count;
             });
 
