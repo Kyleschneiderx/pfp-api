@@ -2,7 +2,6 @@ import { Sequelize } from 'sequelize';
 import * as dateFns from 'date-fns';
 import * as dateFnsUtc from '@date-fns/utc';
 import {
-    CANCELED_STATUS_ID,
     COMPLETE_STATUS_ID,
     DATE_FORMAT,
     DATETIME_FORMAT,
@@ -13,6 +12,7 @@ import {
     MONTHLY_PERIOD_UNIT,
     PAGES_TO_TRACK,
     PREMIUM_USER_TYPE_ID,
+    UPCOMING_STATUS_ID,
     USER_ACCOUNT_TYPE_ID,
     WEEKLY_PERIOD,
     WEEKLY_PERIOD_LABEL_FORMAT,
@@ -167,25 +167,27 @@ export default class StatsService {
      * @param {string=} filter.date_to End date
      * @returns {<Promise<{
      *  total_invites: number,
-     *  onboarded: {
-     *    free: number,
-     *    premium: number,
-     *    total: number,
-     *  },
-     *  not_onboarded: {
-     *    free: number,
-     *    premium: number,
-     *    total: number,
-     *  },
+     *  onboarded: { free: number, premium: number, total: number },
+     *  not_onboarded: { free: number, premium: number, total: number },
+     *  periodic_summary: Array<{
+     *    period_label: string,
+     *    total_invites: number,
+     *    onboarded: { free: number, premium: number, total: number },
+     *    not_onboarded: { free: number, premium: number, total: number },
+     *  }>
      * }>}
-     * @throws {InternalServerError} Failed to get page visit stats
-     *
+     * Top-level total_invites, onboarded, not_onboarded are overall (all-time); periodic_summary is time series for the date range.
+     * @throws {InternalServerError} Failed to get invite statistics
      */
     async getInviteStats(filter) {
         try {
-            const rows = await this.database.models.Users.findAll({
+            const inviteWhere = {
+                ...(filter && filter.provider_id ? { provider_id: filter.provider_id } : { provider_id: { [Sequelize.Op.ne]: null } }),
+                account_type_id: USER_ACCOUNT_TYPE_ID,
+            };
+
+            const overallRows = await this.database.models.Users.findAll({
                 attributes: [
-                    'provider_id',
                     'type_id',
                     [
                         Sequelize.literal('CASE WHEN password IS NOT NULL OR (google_id IS NOT NULL OR apple_id IS NOT NULL) THEN 1 ELSE 0 END'),
@@ -193,40 +195,80 @@ export default class StatsService {
                     ],
                     [Sequelize.fn('COUNT', Sequelize.literal('1')), 'cnt'],
                 ],
-                where: {
-                    ...(filter && filter.provider_id ? { provider_id: filter.provider_id } : { provider_id: { [Sequelize.Op.ne]: null } }),
-                    account_type_id: USER_ACCOUNT_TYPE_ID,
-                },
+                where: inviteWhere,
                 group: ['onboarded', 'type_id'],
                 raw: true,
                 nest: true,
             });
 
-            const onboardedMap = {
-                onboarded: {
-                    free: 0,
-                    premium: 0,
-                    total: 0,
-                },
-                not_onboarded: {
-                    free: 0,
-                    premium: 0,
-                    total: 0,
-                },
-            };
-            rows.forEach((row) => {
-                const type = row.type_id;
+            const overallOnboarded = { free: 0, premium: 0, total: 0 };
+            const overallNotOnboarded = { free: 0, premium: 0, total: 0 };
+            overallRows.forEach((row) => {
                 const count = parseInt(row.cnt, 10);
-                onboardedMap[row.onboarded ? 'onboarded' : 'not_onboarded'][type === FREE_USER_TYPE_ID ? 'free' : 'premium'] += count;
-                onboardedMap[row.onboarded ? 'onboarded' : 'not_onboarded'].total += count;
+                if (row.onboarded) {
+                    overallOnboarded[row.type_id === FREE_USER_TYPE_ID ? 'free' : 'premium'] += count;
+                    overallOnboarded.total += count;
+                } else {
+                    overallNotOnboarded[row.type_id === FREE_USER_TYPE_ID ? 'free' : 'premium'] += count;
+                    overallNotOnboarded.total += count;
+                }
             });
 
-            const totalInvites =
-                onboardedMap.onboarded.free + onboardedMap.onboarded.premium + onboardedMap.not_onboarded.free + onboardedMap.not_onboarded.premium;
+            const periodLabelFormat = filter.period === WEEKLY_PERIOD ? WEEKLY_PERIOD_LABEL_FORMAT : MONTHLY_PERIOD_LABEL_FORMAT;
+            const endDate = new Date(dateFns.format(filter.date_to, DATE_FORMAT));
+            const startDate = new Date(dateFns.format(filter.date_from, DATE_FORMAT));
+            const dateRanges = this.helper.splitDateRangeIntoChunks(startDate, endDate, 7);
+
+            const periodicSummary = [];
+            for (const range of dateRanges) {
+                const rows = await this.database.models.Users.findAll({
+                    attributes: [
+                        'type_id',
+                        [
+                            Sequelize.literal('CASE WHEN password IS NOT NULL OR (google_id IS NOT NULL OR apple_id IS NOT NULL) THEN 1 ELSE 0 END'),
+                            'onboarded',
+                        ],
+                        [Sequelize.fn('COUNT', Sequelize.literal('1')), 'cnt'],
+                    ],
+                    where: {
+                        ...inviteWhere,
+                        created_at: {
+                            [Sequelize.Op.gte]: dateFns.startOfDay(new dateFnsUtc.UTCDate(range.start)),
+                            [Sequelize.Op.lte]: dateFns.endOfDay(new dateFnsUtc.UTCDate(range.end)),
+                        },
+                    },
+                    group: ['onboarded', 'type_id'],
+                    raw: true,
+                    nest: true,
+                });
+
+                const periodOnboarded = { free: 0, premium: 0, total: 0 };
+                const periodNotOnboarded = { free: 0, premium: 0, total: 0 };
+                rows.forEach((row) => {
+                    const count = parseInt(row.cnt, 10);
+                    if (row.onboarded) {
+                        periodOnboarded[row.type_id === FREE_USER_TYPE_ID ? 'free' : 'premium'] += count;
+                        periodOnboarded.total += count;
+                    } else {
+                        periodNotOnboarded[row.type_id === FREE_USER_TYPE_ID ? 'free' : 'premium'] += count;
+                        periodNotOnboarded.total += count;
+                    }
+                });
+
+                const periodLabel = dateFns.format(dateFns.startOfDay(new dateFnsUtc.UTCDate(range.start)), periodLabelFormat);
+                periodicSummary.push({
+                    period_label: periodLabel,
+                    total_invites: periodOnboarded.total + periodNotOnboarded.total,
+                    onboarded: periodOnboarded,
+                    not_onboarded: periodNotOnboarded,
+                });
+            }
 
             return {
-                total_invites: totalInvites,
-                ...onboardedMap,
+                total_invites: overallOnboarded.total + overallNotOnboarded.total,
+                onboarded: overallOnboarded,
+                not_onboarded: overallNotOnboarded,
+                periodic_summary: periodicSummary,
             };
         } catch (error) {
             this.logger.error(error.message, error);
@@ -241,21 +283,32 @@ export default class StatsService {
      * @param {number=} filter.provider_id Provider id
      * @param {string=} filter.date_from Start date
      * @param {string=} filter.date_to End date
+     * @param {string=} filter.period 'weekly' | 'monthly' (default monthly)
      * @returns {<Promise<{
-     *  total_amount_paid: number,
+     *  periodic_summary: {
+     *    period_label: string,
+     *    complete: number,
+     *    draft: number,
+     *    upcoming: number,
+     *    canceled: number,
+     *    total_count: number,
+     *    total_amount_paid: number,
+     *  }[]
+     *  stats: {
+     *    complete: number,
+     *    draft: number,
+     *    upcoming: number,
+     *    canceled: number,
+     *    total_count: number,
+     *    total_amount_paid: number,
+     *  }
      * }>}
      * @throws {InternalServerError} Failed to get visit payment stats
      *
      */
     async getVisitPaymentStats(filter) {
         try {
-            const rows = await this.database.models.Meetings.findAll({
-                attributes: [
-                    'status_id',
-                    [Sequelize.fn('SUM', Sequelize.col('amount_paid')), 'total_amount_paid'],
-                    [Sequelize.fn('COUNT', Sequelize.literal('1')), 'total_count'],
-                ],
-                where: {},
+            const meetingsWhere = {
                 include: [
                     {
                         association: 'schedule',
@@ -265,27 +318,111 @@ export default class StatsService {
                         },
                     },
                 ],
+            };
+
+            const overallRows = await this.database.models.Meetings.findAll({
+                attributes: [
+                    'status_id',
+                    [Sequelize.fn('SUM', Sequelize.col('amount_paid')), 'total_amount_paid'],
+                    [Sequelize.fn('COUNT', Sequelize.literal('1')), 'total_count'],
+                ],
+                where: {},
+                ...meetingsWhere,
                 group: ['status_id'],
                 raw: true,
                 nest: true,
             });
 
-            const mapping = {
+            const stats = {
                 complete: 0,
                 draft: 0,
+                upcoming: 0,
                 canceled: 0,
                 total_count: 0,
                 total_amount_paid: 0,
             };
-            rows.forEach((row) => {
-                const status = row.status_id === COMPLETE_STATUS_ID ? 'complete' : row.status_id === INCOMPLETE_STATUS_ID ? 'draft' : 'canceled';
-                mapping[status] += row.total_count;
-                mapping.total_count += row.total_count;
-                mapping.total_amount_paid += parseInt(row?.total_amount_paid ?? 0, 10);
+            overallRows.forEach((row) => {
+                const status =
+                    row.status_id === COMPLETE_STATUS_ID
+                        ? 'complete'
+                        : row.status_id === INCOMPLETE_STATUS_ID
+                          ? 'draft'
+                          : row.status_id === UPCOMING_STATUS_ID
+                            ? 'upcoming'
+                            : 'canceled';
+                stats[status] += row.total_count;
+                stats.total_count += row.total_count;
+                stats.total_amount_paid += parseInt(row?.total_amount_paid ?? 0, 10);
             });
 
+            const periodLabelFormat = filter.period === WEEKLY_PERIOD ? WEEKLY_PERIOD_LABEL_FORMAT : MONTHLY_PERIOD_LABEL_FORMAT;
+            const endDate = new Date(dateFns.format(filter.date_to, DATE_FORMAT));
+            const startDate = new Date(dateFns.format(filter.date_from, DATE_FORMAT));
+
+            let summaryDate;
+            if (filter.period === WEEKLY_PERIOD) {
+                summaryDate = this.helper.splitDateRangeIntoChunks(startDate, endDate, 7);
+            } else {
+                summaryDate = [];
+                for (let loopDate = startDate; loopDate <= endDate; loopDate = dateFns.add(loopDate, { months: 1 })) {
+                    const reformatLoopDate = dateFns.startOfMonth(loopDate);
+                    summaryDate.push({
+                        start: dateFns.format(reformatLoopDate, DATE_FORMAT),
+                        end: dateFns.format(dateFns.endOfMonth(reformatLoopDate), DATE_FORMAT),
+                    });
+                }
+            }
+
+            const periodStats = [];
+            for (const date of summaryDate) {
+                const rows = await this.database.models.Meetings.findAll({
+                    attributes: [
+                        'status_id',
+                        [Sequelize.fn('SUM', Sequelize.col('amount_paid')), 'total_amount_paid'],
+                        [Sequelize.fn('COUNT', Sequelize.literal('1')), 'total_count'],
+                    ],
+                    where: {
+                        created_at: {
+                            [Sequelize.Op.gte]: dateFns.startOfDay(new dateFnsUtc.UTCDate(date.start)),
+                            [Sequelize.Op.lte]: dateFns.endOfDay(new dateFnsUtc.UTCDate(date.end)),
+                        },
+                    },
+                    ...meetingsWhere,
+                    group: ['status_id'],
+                    raw: true,
+                    nest: true,
+                });
+
+                const periodMapping = {
+                    complete: 0,
+                    draft: 0,
+                    upcoming: 0,
+                    canceled: 0,
+                    total_count: 0,
+                    total_amount_paid: 0,
+                };
+                rows.forEach((row) => {
+                    const status =
+                        row.status_id === COMPLETE_STATUS_ID
+                            ? 'complete'
+                            : row.status_id === INCOMPLETE_STATUS_ID
+                              ? 'draft'
+                              : row.status_id === UPCOMING_STATUS_ID
+                                ? 'upcoming'
+                                : 'canceled';
+                    periodMapping[status] += row.total_count;
+                    periodMapping.total_count += row.total_count;
+                    periodMapping.total_amount_paid += parseInt(row?.total_amount_paid ?? 0, 10);
+                });
+                periodStats.push({
+                    period_label: dateFns.format(new dateFnsUtc.UTCDate(date.start), periodLabelFormat),
+                    ...periodMapping,
+                });
+            }
+
             return {
-                ...mapping,
+                stats,
+                periodic_summary: periodStats,
             };
         } catch (error) {
             this.logger.error(error.message, error);
