@@ -1,14 +1,16 @@
 import express from 'express';
 import * as validations from '../../middlewares/validations/pf-plans/index.js';
 
-export default ({ verifyPremiumUser, pfPlanController, routeResolver, ...container }) => {
+export default ({ verifyAuth, verifyPremiumUser, pfPlanController, routeResolver, ...container }) => {
     const router = express.Router();
 
     const resolver = routeResolver.create(pfPlanController);
 
-    router.get('/recommend', resolver.validate(validations.getPfPlansValidation()).resolve('handleGetPfPlansRoute'));
-
     router.get('/categories', resolver.resolve('handleGetPfPlanCategoriesRoute'));
+
+    router.use(verifyAuth);
+
+    router.get('/recommend', resolver.validate(validations.getPfPlansValidation()).resolve('handleGetPfPlansRoute'));
 
     router.get('/', resolver.validate(validations.getPfPlansValidation()).resolve('handleGetPfPlansRoute'));
 
