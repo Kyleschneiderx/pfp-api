@@ -204,6 +204,16 @@ export default (container) => {
         }),
     );
 
+    router.use(
+        '/v1/pf-plans',
+        routeV1PfPlans({
+            verifyAuth: verifyAuth,
+            verifyUser: verifyUser,
+            verifyPremiumUser: verifyPremiumUser,
+            ...container,
+        }),
+    );
+
     router.use('/admin', routeAdmin(container));
 
     router.use(verifyAuth);
@@ -238,15 +248,6 @@ export default (container) => {
     router.use(
         '/v1/workouts',
         routeV1Workouts({
-            verifyUser: verifyUser,
-            verifyPremiumUser: verifyPremiumUser,
-            ...container,
-        }),
-    );
-
-    router.use(
-        '/v1/pf-plans',
-        routeV1PfPlans({
             verifyUser: verifyUser,
             verifyPremiumUser: verifyPremiumUser,
             ...container,
