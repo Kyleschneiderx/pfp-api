@@ -3,8 +3,11 @@ node_modules
 .scannerwork
 .roo
 .claude
+.codex
 .cursor
 .agent
+AGENTS.md
+CLAUDE.md
 coverage
 logs/
 src/database/migrations/generate.sh
