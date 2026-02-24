@@ -38,10 +38,10 @@ export default class PfPlanDailyResource extends BaseResource {
                 null,
             ),
             custom_forms: this.when(
-                this.resource.custom_forms?.length,
+                (this.resource.custom_forms?.length ?? 0) > 0,
                 () => {
                     return CustomFormResource.collection(
-                        this.resource.custom_forms.map((r) => {
+                        this.resource.custom_forms?.map((r) => {
                             const userFormAnswer = this.resource.user_form_answers?.find(
                                 (userFormAnswer) => userFormAnswer.pf_plan_daily_id === this.resource.id,
                             );
