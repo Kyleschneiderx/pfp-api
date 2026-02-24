@@ -858,6 +858,8 @@ export default class PfPlanService {
         } catch (error) {
             this.logger.error(error.message, error);
 
+            if (error instanceof exceptions.NotFound) throw error;
+
             throw new exceptions.InternalServerError('Failed to get PF plans', error);
         }
     }
