@@ -6,6 +6,7 @@ node_modules
 .codex
 .cursor
 .agent
+.vscode
 AGENTS.md
 CLAUDE.md
 coverage

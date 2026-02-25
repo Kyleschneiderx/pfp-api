@@ -1,4 +1,3 @@
-import { Sequelize } from 'sequelize';
 import { ACTIVE_STATUS_ID, SYSTEM_AUDITS } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 import PfPlanResource from '../resources/pf-plan-resource.js';
@@ -22,6 +21,7 @@ export default class UserController {
         scheduleService,
         inviteService,
         promoCodeService,
+        logger,
     }) {
         this.userService = userService;
         this.verificationService = verificationService;
@@ -36,6 +36,7 @@ export default class UserController {
         this.scheduleService = scheduleService;
         this.inviteService = inviteService;
         this.promoCodeService = promoCodeService;
+        this.logger = logger;
     }
 
     async handleUserSignupRoute({ req, res }) {
@@ -64,7 +65,13 @@ export default class UserController {
 
         const user = await this.userService.create(createUserPayload);
 
-        this.chatService.createInitialProviderConversation({ userId: user.id });
+        this.chatService.createInitialProviderConversation({ userId: user.id }).catch((error) => {
+            this.logger.error('Failed to create initial provider conversation.', error);
+        });
+
+        this.chatAiService.initiateAiCoach(user.id).catch((error) => {
+            this.logger.error('Failed to initiate ai coach.', error);
+        });
 
         if (req.body.device_token !== undefined) {
             await this.notificationService.addUserDeviceToken(user.id, req.body.device_token);
@@ -83,10 +90,6 @@ export default class UserController {
                 name: user.dataValues.user_profile.name,
             },
         });
-
-        const firebaseToken = await this.authService.generateFirebaseCustomAuthToken(user.id);
-
-        token.firestore = firebaseToken;
 
         return res.status(201).json({
             user: new UserResource(user),
@@ -272,10 +275,6 @@ export default class UserController {
         await user.reload({ include: ['user_survey'] });
 
         await this.miscellaneousService.updateUserSurveyAnswer(user.id, req.body.answers, req.body.pf_plan_id, req.body.day);
-
-        if (!user.user_survey) {
-            this.chatAiService.initiateAiCoach(user.id);
-        }
 
         this.loggerService.logSystemAudit(user.id, SYSTEM_AUDITS.SUBMIT_SURVEY, {
             resource_id: user.id,

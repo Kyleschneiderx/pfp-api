@@ -66,7 +66,7 @@ export default class ChatAiService {
     }
 
     _surveyResultToPrompt(pfdiResults) {
-        if (!pfdiResults) return null;
+        if (!pfdiResults || pfdiResults.length === 0) return null;
 
         let prompt = `Here’s {user_name} PFDI-20 results:\n\n`;
 
@@ -151,14 +151,17 @@ export default class ChatAiService {
                 content: aiSettingMap.prompt,
             };
 
-            const pfdiPrompt = this.helper.replacer(this._surveyResultToPrompt(userSurvey), { user_name: userProfile.name });
+            let pfdiPromptMessages = [];
+            if (userSurvey.length > 0) {
+                const pfdiPrompt = this.helper.replacer(this._surveyResultToPrompt(userSurvey), { user_name: userProfile.name });
 
-            const pfdiPromptMessage = {
-                role: AI_ROLES.USER,
-                content: pfdiPrompt,
-            };
+                pfdiPromptMessages.push({
+                    role: AI_ROLES.USER,
+                    content: pfdiPrompt,
+                });
+            }
 
-            const conversation = [promptMessage, pfdiPromptMessage];
+            const conversation = [promptMessage, ...pfdiPromptMessages];
 
             const response = await this.openAiChat(
                 [
@@ -285,15 +288,15 @@ export default class ChatAiService {
             };
 
             estimatedTokens += this._estimateToken(promptMessage);
-
-            const pfdiPrompt = this.helper.replacer(this._surveyResultToPrompt(userSurvey), { user_name: user.user_profile.name });
-
-            const pfdiPromptMessage = {
-                role: AI_ROLES.USER,
-                content: pfdiPrompt,
-            };
-
-            estimatedTokens += this._estimateToken(pfdiPromptMessage);
+            let pfdiPromptMessages = [];
+            if (userSurvey.length > 0) {
+                const pfdiPrompt = this.helper.replacer(this._surveyResultToPrompt(userSurvey), { user_name: user.user_profile.name });
+                pfdiPromptMessages.push({
+                    role: AI_ROLES.USER,
+                    content: pfdiPrompt,
+                });
+            }
+            estimatedTokens += pfdiPromptMessages.reduce((acc, message) => acc + this._estimateToken(message), 0);
 
             const history = [];
             let userChatCount = 0;
@@ -305,6 +308,14 @@ export default class ChatAiService {
                 }
 
                 estimatedTokens += message.tokenCount;
+
+                const { encryptMeta } = message;
+
+                if (encryptMeta?.kid) {
+                    const encryptKey = this.keyManager.getKeyById(encryptMeta?.kid);
+
+                    message.message = this.keyManager.decrypt(encryptKey?.key, message.message, encryptMeta?.iv, encryptMeta?.tag);
+                }
 
                 history.push({ role: message.role, content: message.message });
             });
@@ -335,7 +346,7 @@ export default class ChatAiService {
 
             history.reverse();
 
-            const conversation = [promptMessage, pfdiPromptMessage, ...history];
+            const conversation = [promptMessage, ...pfdiPromptMessages, ...history];
 
             const response = await this.openAiChat(
                 [
