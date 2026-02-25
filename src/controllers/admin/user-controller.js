@@ -18,6 +18,7 @@ export default class UserController {
         chatService,
         scheduleService,
         inviteService,
+        logger,
     }) {
         this.userService = userService;
         this.verificationService = verificationService;
@@ -31,6 +32,7 @@ export default class UserController {
         this.chatService = chatService;
         this.scheduleService = scheduleService;
         this.inviteService = inviteService;
+        this.logger = logger;
     }
 
     async handleCreateUserRoute({ req, res }) {
@@ -49,7 +51,13 @@ export default class UserController {
             provider_id: req.auth.user_id,
         });
 
-        this.chatService.createInitialProviderConversation({ userId: user.id });
+        this.chatService.createInitialProviderConversation({ userId: user.id }).catch((error) => {
+            this.logger.error('Failed to create initial provider conversation.', error);
+        });
+
+        this.chatAiService.initiateAiCoach(user.id).catch((error) => {
+            this.logger.error('Failed to initiate ai coach.', error);
+        });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_ACCOUNT, {
             resource_id: user.id,
