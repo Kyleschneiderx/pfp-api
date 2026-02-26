@@ -33,6 +33,7 @@ export default class SelectionController {
 
     async handleCreateContentCategoryRoute({ req, res }) {
         const category = await this.selectionService.createContentCategory({
+            value: req.body.value,
             description: req.body.description,
             questionId: req.body.question_id,
         });
@@ -42,6 +43,7 @@ export default class SelectionController {
 
     async handleUpdateContentCategoryRoute({ req, res, contentCategory }) {
         const category = await this.selectionService.updateContentCategory(contentCategory, {
+            value: req.body.value,
             description: req.body.description,
             questionId: req.body.question_id,
         });
