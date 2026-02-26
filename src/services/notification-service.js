@@ -321,6 +321,7 @@ export default class NotificationService {
      * @param {number} userId User account id
      * @param {object} data
      * @param {boolean} data.isEnable Notification state
+     * @param {string} data.device_token Device token
      * @param {string} data.time Desired time to be notified daily
      * @param {string} data.timezone Desired timezone for the time
      * @returns {Promise<UserNotificationSettings>}
@@ -346,6 +347,10 @@ export default class NotificationService {
                 time_utc: utcTime,
                 timezone: data.timezone,
             });
+
+            if (data.device_token !== undefined) {
+                await this.addUserDeviceToken(userId, data.device_token);
+            }
 
             delete userSetting.dataValues.time_utc;
 

@@ -467,7 +467,7 @@ export default class MiscellaneousService {
                         final_score: score.final_score,
                         avg_score: score.avg_score,
                         group_weight: score.group_weight,
-                        group: group ? { ...group.toJSON() } : null,
+                        group: group ?? null,
                     };
                 })
                 .sort((a, b) => b.score - a.score);
