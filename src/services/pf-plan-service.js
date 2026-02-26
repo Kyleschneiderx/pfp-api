@@ -2417,9 +2417,8 @@ export default class PfPlanService {
      */
     async getPfPlanCategories() {
         try {
-            console.log(123);
             return await this.database.models.SurveyQuestionGroups.findAll({
-                attributes: ['id', ['description', 'name']],
+                attributes: ['id', ['value', 'name'], 'description'],
             });
         } catch (error) {
             this.logger.error(error.message, error);

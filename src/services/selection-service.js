@@ -151,7 +151,7 @@ export default class SelectionService {
         try {
             return await this.database.models.SurveyQuestionGroups.findAll({
                 nest: true,
-                attributes: ['id', 'description'],
+                attributes: ['id', 'value', 'description'],
                 include: [
                     {
                         model: this.database.models.SurveyQuestions,
@@ -512,6 +512,7 @@ export default class SelectionService {
      * Create content category
      *
      * @param {object} data
+     * @param {string} data.value Content category value
      * @param {string} data.description Content category value
      * @param {object} data.questionId Survey question ids
      * @returns {Promise<SurveyQuestionGroups>}
@@ -522,6 +523,7 @@ export default class SelectionService {
         try {
             const surveyGroup = await this.database.models.SurveyQuestionGroups.create(
                 {
+                    value: data.value,
                     description: data.description,
                     question_ids: data.questionId.map((id) => ({
                         question_id: id,
@@ -556,6 +558,7 @@ export default class SelectionService {
      *
      * @param {SurveyQuestionGroups} contentCategory SurveyQuestionGroups instance
      * @param {object} data
+     * @param {string} data.value Content category value
      * @param {string} data.description Content category value
      * @param {object} data.questionId Survey question ids
      * @returns {Promise<SurveyQuestionGroups>}

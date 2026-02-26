@@ -439,7 +439,7 @@ export default class MiscellaneousService {
                     order: [['id', 'DESC']],
                 }),
                 this.database.models.SurveyQuestionGroups.findAll({
-                    attributes: ['id', 'name'],
+                    attributes: ['id', ['value', 'name'], 'description'],
                 }),
             ]);
 
@@ -460,28 +460,26 @@ export default class MiscellaneousService {
                 .map((score) => {
                     const group = groupsMap[score.question_group_id];
                     return {
-                        dataValues: {
-                            score: score.score,
-                            total: score.max_score,
-                            question_group_id: score.question_group_id,
-                            max_score: score.max_score,
-                            final_score: score.final_score,
-                            avg_score: score.avg_score,
-                            group_weight: score.group_weight,
-                            group: group ? { dataValues: group.toJSON() } : null,
-                        },
+                        score: score.score,
+                        total: score.max_score,
+                        question_group_id: score.question_group_id,
+                        max_score: score.max_score,
+                        final_score: score.final_score,
+                        avg_score: score.avg_score,
+                        group_weight: score.group_weight,
+                        group: group ?? null,
                     };
                 })
-                .sort((a, b) => b.dataValues.score - a.dataValues.score);
+                .sort((a, b) => b.score - a.score);
 
             let totalScore = 0;
 
             let totalMaxScore = 0;
 
             surveyScores.forEach((surveyScore) => {
-                totalScore += surveyScore.dataValues.score;
+                totalScore += surveyScore.score;
 
-                totalMaxScore += surveyScore.dataValues.total;
+                totalMaxScore += surveyScore.total;
             });
 
             return {

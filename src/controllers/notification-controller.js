@@ -32,6 +32,7 @@ export default class NotificationController {
         return res.json(
             await this.notificationService.updateUserNotificationSettings(req.auth.user_id, {
                 isEnable: req.body.is_enable,
+                device_token: req.body.device_token,
                 time: req.body.time,
                 timezone: req.body.timezone,
             }),
