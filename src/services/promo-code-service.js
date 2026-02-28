@@ -1,5 +1,6 @@
 import { Sequelize } from 'sequelize';
 import * as exceptions from '../exceptions/index.js';
+import { PREMIUM_USER_TYPE_ID } from '../constants/index.js';
 
 export default class PromoCodeService {
     constructor({ logger, database, password, helper, queryBuilder }) {
@@ -68,6 +69,8 @@ export default class PromoCodeService {
                 order: [['claim_batch', 'DESC']],
             });
 
+            const previousTotalClaimed = promoCode.total_claimed ?? 0;
+
             const [vouchers] = await Promise.all([
                 this.database.models.UserPromoCodes.bulkCreate(
                     Array.from({ length: promoCode.voucher_to_generate }, () => ({
@@ -76,6 +79,7 @@ export default class PromoCodeService {
                         percent_off: promoCode.percent_off,
                         expires_at: promoCode.expires_at,
                         claim_batch: (lastBatch?.claim_batch ?? 0) + 1,
+                        is_user_upgradable: promoCode.is_user_upgradable,
                     })),
                     {
                         transaction: t,
@@ -84,9 +88,23 @@ export default class PromoCodeService {
                 promoCode.increment('total_claimed', { transaction: t }),
             ]);
 
+            if (promoCode.is_user_upgradable) {
+                await this.database.models.Users.update({ type_id: PREMIUM_USER_TYPE_ID }, { where: { id: data.user_id }, transaction: t });
+            }
             await t.commit();
 
-            return vouchers;
+            const promoCodeSnapshot = {
+                id: promoCode.id,
+                code: promoCode.code,
+                times_to_claim: promoCode.times_to_claim,
+                total_claimed: previousTotalClaimed + 1,
+                voucher_to_generate: promoCode.voucher_to_generate,
+                percent_off: promoCode.percent_off,
+                expires_at: promoCode.expires_at,
+                is_user_upgradable: promoCode.is_user_upgradable,
+            };
+
+            return { vouchers, promoCodeSnapshot };
         } catch (error) {
             await t.rollback();
 

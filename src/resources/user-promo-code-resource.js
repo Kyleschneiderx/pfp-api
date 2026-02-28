@@ -11,6 +11,7 @@ export default class UserPromoCodeResource extends BaseResource {
             percent_off: this.resource.percent_off,
             expires_at: this.resource.expires_at,
             claimed_at: this.resource.claimed_at,
+            is_user_upgradable: this.resource.is_user_upgradable,
             created_at: this.resource.created_at,
             updated_at: this.resource.updated_at,
         };

@@ -20,6 +20,16 @@ export default ({ database }) => [
 
             return true;
         }),
+    body('is_user_upgradable')
+        .optional()
+        .isBoolean()
+        .withMessage('is_user_upgradable must be a boolean')
+        .custom((value, { req }) => {
+            if (typeof value === 'string') {
+                req.body.is_user_upgradable = value === 'true';
+            }
+            return true;
+        }),
     body('expires_at')
         .optional()
         .if(body('expires_at').not().isEmpty())
