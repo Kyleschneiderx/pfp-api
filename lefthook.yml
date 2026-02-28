@@ -1,3 +1,5 @@
+lefthook: npx lefthook
+
 pre-commit:
     commands:
         lint:
