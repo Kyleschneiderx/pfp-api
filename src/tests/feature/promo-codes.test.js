@@ -52,6 +52,17 @@ describe('App Promo Codes Feature (v1)', () => {
             expect(res.body).toHaveProperty('data');
             expect(Array.isArray(res.body.data)).toBe(true);
             expect(res.body.data.length).toBe(2);
+            expect(res.body).toHaveProperty('promo_code');
+            expect(res.body.promo_code).toMatchObject({
+                code: 'SAVE20',
+                percent_off: 20,
+                voucher_to_generate: 2,
+                times_to_claim: 10,
+            });
+            expect(res.body.promo_code).toHaveProperty('id', promoCode.id);
+            expect(res.body.promo_code).toHaveProperty('total_claimed', 1);
+            expect(res.body.promo_code).toHaveProperty('expires_at');
+            expect(res.body.promo_code).toHaveProperty('is_user_upgradable');
 
             const userPromoCount = await database.models.UserPromoCodes.count({
                 where: { user_id: user.id, promo_code_id: promoCode.id },

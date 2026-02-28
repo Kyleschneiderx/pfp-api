@@ -33,6 +33,9 @@ describe('PromoCodeService', () => {
                     findOne: jest.fn(),
                     findAndCountAll: jest.fn(),
                 },
+                Users: {
+                    update: jest.fn().mockResolvedValue(undefined),
+                },
             },
         };
         password = {};
@@ -94,6 +97,15 @@ describe('PromoCodeService', () => {
             expect(helper.generatePromoCode).toHaveBeenCalledTimes(2);
         });
 
+        it('does not update user when is_user_upgradable is true', async () => {
+            const data = { code: 'mycode', times_to_claim: 10, voucher_to_generate: 5, is_user_upgradable: true };
+            database.models.PromoCodes.create.mockResolvedValue({ id: 1, code: 'MYCODE', is_user_upgradable: true });
+
+            await service.create(data);
+
+            expect(database.models.Users.update).not.toHaveBeenCalled();
+        });
+
         it('rolls back and throws on error', async () => {
             database.models.PromoCodes.create.mockRejectedValue(new Error('DB error'));
 
@@ -107,9 +119,13 @@ describe('PromoCodeService', () => {
             const data = { user_id: 1, code: 'PROMO123' };
             const promoCode = {
                 id: 10,
+                code: 'PROMO123',
+                times_to_claim: 10,
+                total_claimed: 0,
                 voucher_to_generate: 3,
                 percent_off: 20,
                 expires_at: null,
+                is_user_upgradable: false,
                 increment: jest.fn().mockResolvedValue(undefined),
             };
             const vouchers = [{ id: 1 }, { id: 2 }, { id: 3 }];
@@ -125,32 +141,106 @@ describe('PromoCodeService', () => {
                 transaction,
                 lock: 'UPDATE',
             });
-            expect(database.models.UserPromoCodes.bulkCreate).toHaveBeenCalled();
+            expect(database.models.UserPromoCodes.bulkCreate).toHaveBeenCalledWith(
+                expect.arrayContaining([
+                    expect.objectContaining({
+                        user_id: 1,
+                        promo_code_id: 10,
+                        percent_off: 20,
+                        claim_batch: 1,
+                        is_user_upgradable: false,
+                    }),
+                ]),
+                expect.any(Object)
+            );
+            expect(database.models.Users.update).not.toHaveBeenCalled();
             expect(promoCode.increment).toHaveBeenCalledWith('total_claimed', { transaction });
             expect(transaction.commit).toHaveBeenCalled();
-            expect(result).toEqual(vouchers);
+            expect(result.vouchers).toEqual(vouchers);
+            expect(result.promoCodeSnapshot).toEqual({
+                id: 10,
+                code: 'PROMO123',
+                times_to_claim: 10,
+                total_claimed: 1,
+                voucher_to_generate: 3,
+                percent_off: 20,
+                expires_at: null,
+                is_user_upgradable: false,
+            });
+        });
+
+        it('upgrades user and sets is_user_upgradable on vouchers when promo is_user_upgradable', async () => {
+            const data = { user_id: 1, code: 'UPGRADE' };
+            const promoCode = {
+                id: 20,
+                code: 'UPGRADE',
+                times_to_claim: 5,
+                total_claimed: 0,
+                voucher_to_generate: 1,
+                percent_off: 0,
+                expires_at: null,
+                is_user_upgradable: true,
+                increment: jest.fn().mockResolvedValue(undefined),
+            };
+            const vouchers = [{ id: 1 }];
+
+            database.models.PromoCodes.findOne.mockResolvedValue(promoCode);
+            database.models.UserPromoCodes.findOne.mockResolvedValue(null);
+            database.models.UserPromoCodes.bulkCreate.mockResolvedValue(vouchers);
+
+            const result = await service.claim(data);
+
+            expect(result.vouchers).toEqual(vouchers);
+            expect(result.promoCodeSnapshot).toMatchObject({
+                id: 20,
+                code: 'UPGRADE',
+                total_claimed: 1,
+                voucher_to_generate: 1,
+                is_user_upgradable: true,
+            });
+            expect(database.models.UserPromoCodes.bulkCreate).toHaveBeenCalledWith(
+                expect.arrayContaining([
+                    expect.objectContaining({ is_user_upgradable: true }),
+                ]),
+                expect.any(Object)
+            );
+            expect(database.models.Users.update).toHaveBeenCalledWith(
+                { type_id: 2 },
+                { where: { id: 1 }, transaction }
+            );
         });
 
         it('increments claim batch for existing claims', async () => {
             const data = { user_id: 1, code: 'PROMO' };
             const promoCode = {
                 id: 10,
+                code: 'PROMO',
+                times_to_claim: 10,
+                total_claimed: 2,
                 voucher_to_generate: 1,
                 percent_off: 10,
                 expires_at: null,
+                is_user_upgradable: false,
                 increment: jest.fn(),
             };
             const lastBatch = { claim_batch: 2 };
+            const vouchers = [{ id: 1 }];
 
             database.models.PromoCodes.findOne.mockResolvedValue(promoCode);
             database.models.UserPromoCodes.findOne.mockResolvedValue(lastBatch);
-            database.models.UserPromoCodes.bulkCreate.mockResolvedValue([{ id: 1 }]);
+            database.models.UserPromoCodes.bulkCreate.mockResolvedValue(vouchers);
 
-            await service.claim(data);
+            const result = await service.claim(data);
 
+            expect(result.vouchers).toEqual(vouchers);
+            expect(result.promoCodeSnapshot).toMatchObject({
+                id: 10,
+                total_claimed: 3,
+                voucher_to_generate: 1,
+            });
             expect(database.models.UserPromoCodes.bulkCreate).toHaveBeenCalledWith(
                 expect.arrayContaining([
-                    expect.objectContaining({ claim_batch: 3 }),
+                    expect.objectContaining({ claim_batch: 3, is_user_upgradable: false }),
                 ]),
                 expect.any(Object)
             );
@@ -222,6 +312,15 @@ describe('PromoCodeService', () => {
             expect(promoCode.update).toHaveBeenCalledWith(
                 expect.objectContaining({ code: 'TESTCODE' })
             );
+        });
+
+        it('does not update user when is_user_upgradable is true', async () => {
+            const promoCode = { update: jest.fn().mockResolvedValue(undefined), is_user_upgradable: true };
+            const data = { code: 'newcode', times_to_claim: 20, is_user_upgradable: true };
+
+            await service.update(promoCode, data);
+
+            expect(database.models.Users.update).not.toHaveBeenCalled();
         });
 
         it('rolls back and throws on error', async () => {

@@ -28,6 +28,11 @@ export default (sequelize, DataTypes) => {
             expires_at: {
                 type: DataTypes.DATE,
             },
+            is_user_upgradable: {
+                type: DataTypes.BOOLEAN,
+                allowNull: false,
+                defaultValue: false,
+            },
             created_at: {
                 type: DataTypes.DATE,
             },
