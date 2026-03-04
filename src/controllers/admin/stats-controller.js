@@ -55,4 +55,12 @@ export default class StatsController {
 
         return res.json(stats);
     }
+
+    async handlePromoCodeStatsRoute({ req, res }) {
+        const stats = await this.statsService.getPromoCodeStats({
+            date_from: req.query.date_from,
+            date_to: req.query.date_to,
+        });
+        return res.json(stats);
+    }
 }

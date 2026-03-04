@@ -13,5 +13,7 @@ export default ({ statsControllerAdmin, routeResolver }) => {
 
     router.get('/user-coach-prompt', resolver.resolve('handleAiMessageStatsRoute'));
 
+    router.get('/promo-code', resolver.resolve('handlePromoCodeStatsRoute'));
+
     return router;
 };
