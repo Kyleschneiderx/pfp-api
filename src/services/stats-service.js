@@ -550,4 +550,52 @@ export default class StatsService {
             throw new exceptions.InternalServerError('Failed to get user coach prompt stats.', error);
         }
     }
+
+    async getPromoCodeStats(filter) {
+        try {
+            const now = new Date();
+            const [total_promo_codes, uniqueUsersResult, totalClaimsResult, total_vouchers_generated, promo_codes_at_capacity, active_promo_codes, expired_promo_codes] =
+                await Promise.all([
+                    this.database.models.PromoCodes.count(),
+                    this.database.models.UserPromoCodes.findAll({
+                        attributes: [[Sequelize.fn('COUNT', Sequelize.fn('DISTINCT', Sequelize.col('user_id'))), 'count']],
+                        raw: true,
+                    }),
+                    this.database.models.PromoCodes.findAll({
+                        attributes: [[Sequelize.fn('SUM', Sequelize.col('total_claimed')), 'sum']],
+                        raw: true,
+                    }),
+                    this.database.models.UserPromoCodes.count(),
+                    this.database.models.PromoCodes.count({
+                        where: {
+                            [Sequelize.Op.and]: [Sequelize.where(Sequelize.col('total_claimed'), Sequelize.Op.gte, Sequelize.col('times_to_claim'))],
+                        },
+                    }),
+                    this.database.models.PromoCodes.count({
+                        where: {
+                            [Sequelize.Op.or]: [{ expires_at: null }, { expires_at: { [Sequelize.Op.gte]: now } }],
+                        },
+                    }),
+                    this.database.models.PromoCodes.count({
+                        where: { expires_at: { [Sequelize.Op.lt]: now } },
+                    }),
+                ]);
+
+            const total_claims = parseInt(totalClaimsResult[0]?.sum ?? 0, 10);
+            const unique_users_claimed = parseInt(uniqueUsersResult[0]?.count ?? 0, 10);
+
+            return {
+                total_promo_codes,
+                unique_users_claimed,
+                total_claims,
+                total_vouchers_generated,
+                promo_codes_at_capacity,
+                active_promo_codes,
+                expired_promo_codes,
+            };
+        } catch (error) {
+            this.logger.error(error.message, error);
+            throw new exceptions.InternalServerError('Failed to get promo code statistics', error);
+        }
+    }
 }
