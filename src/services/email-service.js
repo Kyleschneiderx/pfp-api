@@ -90,6 +90,7 @@ export default class EmailService {
      * @param {string} data.receiver.address Email receiver address
      * @param {string} data.receiver.name Email receiver name
      * @param {string} data.link Link to set up account
+     * @param {string} data.provider_name Provider name
      * @returns {Promise<object>} Nodemailer send object
      * @throws {InternalServerError} If failed to send invite email
      */
@@ -101,6 +102,7 @@ export default class EmailService {
             template = this.helper.replacer(template, {
                 link: data.link ?? '',
                 name: data.receiver.name ?? '',
+                provider_name: data.provider_name ?? '',
                 logo: `${EMAIL_ASSETS_URL}/logo.png`,
             });
         }
@@ -109,7 +111,7 @@ export default class EmailService {
             return await this.smtp.send({
                 from: `${process.env.SMTP_SENDER_NAME} <${process.env.SMTP_SENDER_EMAIL}>`,
                 to: data.receiver,
-                subject: `Discover [${process.env.APP_NAME}] – Your New Favorite Mobile App!`,
+                subject: `[${data.provider_name}] has invited you to Pelvic Floor Pro!`,
                 html: template,
             });
         } catch (error) {
