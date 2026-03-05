@@ -191,6 +191,7 @@ export default class UserController {
                 address: user.email,
                 name: user.user_profile.name,
             },
+            provider_name: req.auth.user_profile.name,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.SEND_INVITE, {

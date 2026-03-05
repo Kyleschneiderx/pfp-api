@@ -28,8 +28,8 @@ export default ({ userService, file }) => [
         .withMessage('Gender should be a string.')
         .customSanitizer((value) => (value === '' ? null : value))
         .customSanitizer((value) => value.toLowerCase())
-        .isIn(['male', 'female'])
-        .withMessage('Gender should be either male or female.'),
+        .isIn(['male', 'female', 'other'])
+        .withMessage('Gender should be either male, female, or other.'),
     body('is_pregnant')
         .trim()
         .customSanitizer((value) => {

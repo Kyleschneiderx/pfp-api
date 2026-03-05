@@ -18,22 +18,23 @@ const verifyAuth = async ({ jwt, authorization, database, route }) => {
             distinct: true,
             subQuery: false,
             nest: true,
-            attributes: { exclude: ['password'] },
+            attributes: { exclude: ['password', 'twofa_secret', 'encrypt_meta'] },
             where: { id: verifyToken.user.user_id },
-            include: [{ association: 'roles' }],
+            include: [{ association: 'roles' }, { association: 'user_profile' }],
         });
 
         if (!verifiedUser) {
             throw new Error('User does not exist.');
         }
 
-        const { roles, ...user } = verifiedUser.toJSON();
+        const { roles, user_profile, ...user } = verifiedUser.toJSON();
 
         verifyToken.user = {
             ...verifyToken.user,
             ...user,
             user_id: user.id,
             roles: roles?.map((r) => r.role_id),
+            user_profile: user_profile,
             route: route || null,
         };
 
