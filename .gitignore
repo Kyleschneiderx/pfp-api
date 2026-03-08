@@ -7,6 +7,7 @@ node_modules
 .cursor
 .agent
 .vscode
+.planning
 AGENTS.md
 CLAUDE.md
 coverage
