@@ -11,6 +11,8 @@ import webhookRoute from '../routes/webhook.js';
 export default ({ serviceContainer }) => {
     const app = express();
 
+    app.set('trust proxy', 1);
+
     app.use(
         cors({
             origin: true,
@@ -18,6 +20,8 @@ export default ({ serviceContainer }) => {
             optionsSuccessStatus: 200,
         }),
     );
+
+    app.disable('x-powered-by');
 
     app.use(
         helmet({
