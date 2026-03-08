@@ -37,7 +37,7 @@ export default ({ serviceContainer }) => {
 
     app.use(
         fileUpload({
-            limits: { fieldSize: 1100 * 1024 * 1024 },
+            limits: { fieldSize: 15 * 1024 * 1024 },
         }),
     );
 
@@ -45,14 +45,14 @@ export default ({ serviceContainer }) => {
 
     app.use(
         express.json({
-            limit: '100mb',
+            limit: '15mb',
         }),
     );
 
     app.use(
         express.urlencoded({
             extended: true,
-            limit: '100mb',
+            limit: '15mb',
         }),
     );
 
