@@ -379,26 +379,6 @@ export default class SelectionService {
     }
 
     /**
-     * Remove exercise category
-     *
-     * @deprecated
-     * @param {number} id Exercise category id
-     * @returns {Promise<boolean>}
-     * @throws {InternalServerError} If failed to remove exercise category
-     */
-    async removeExerciseCategory(id) {
-        try {
-            return await this.database.models.ExerciseCategories.destroy({
-                where: { id },
-            });
-        } catch (error) {
-            this.logger.error('Failed to remove exercise category', error);
-
-            throw new exceptions.InternalServerError('Failed to remove exercise category', error);
-        }
-    }
-
-    /**
      * Check if exercise category exist using id
      * @param {number} id Exercise category id
      * @returns {Promise<boolean>}

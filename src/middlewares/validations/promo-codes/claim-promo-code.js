@@ -12,7 +12,7 @@ export default ({ database }) => [
                 throw new Error('Code does not exists.');
             }
 
-            if (promoCode.total_claimed >= promoCode.times_to_claim) {
+            if (promoCode.times_to_claim > 0 && promoCode.total_claimed >= promoCode.times_to_claim) {
                 throw new Error('Promo code has already been claimed.');
             }
 

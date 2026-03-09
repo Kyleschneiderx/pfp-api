@@ -11,6 +11,8 @@ import webhookRoute from '../routes/webhook.js';
 export default ({ serviceContainer }) => {
     const app = express();
 
+    app.set('trust proxy', 1);
+
     app.use(
         cors({
             origin: true,
@@ -18,6 +20,8 @@ export default ({ serviceContainer }) => {
             optionsSuccessStatus: 200,
         }),
     );
+
+    app.disable('x-powered-by');
 
     app.use(
         helmet({
@@ -37,7 +41,7 @@ export default ({ serviceContainer }) => {
 
     app.use(
         fileUpload({
-            limits: { fieldSize: 1100 * 1024 * 1024 },
+            limits: { fieldSize: 15 * 1024 * 1024 },
         }),
     );
 
@@ -45,14 +49,14 @@ export default ({ serviceContainer }) => {
 
     app.use(
         express.json({
-            limit: '100mb',
+            limit: '15mb',
         }),
     );
 
     app.use(
         express.urlencoded({
             extended: true,
-            limit: '100mb',
+            limit: '15mb',
         }),
     );
 
