@@ -7,11 +7,7 @@ export default ({ authControllerAdmin, routeResolver, verifyAuth, verifyAdmin, .
 
     const resolver = routeResolver.create(authControllerAdmin);
 
-    router.post(
-        '/login',
-        rateLimitLogin,
-        resolver.validate(validations.adminLoginValidation(container)).resolve('handleLoginRoute'),
-    );
+    router.post('/login', rateLimitLogin, resolver.validate(validations.adminLoginValidation(container)).resolve('handleLoginRoute'));
 
     router.use(verifyAuth);
 
