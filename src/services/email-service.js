@@ -246,6 +246,7 @@ export default class EmailService {
      * @param {object} data.receiver Email receiver
      * @param {string} data.receiver.address Email receiver address
      * @param {string} data.receiver.name Email receiver name
+     * @param {string} data.link Link to set up account
      * @returns {Promise<object>} Nodemailer send object
      * @throws {InternalServerError} If failed to send welcome email
      */
@@ -255,6 +256,7 @@ export default class EmailService {
         });
         if (template) {
             template = this.helper.replacer(template, {
+                link: data.link ?? '',
                 name: data.receiver.name ?? '',
                 logo: `${EMAIL_ASSETS_URL}/logo.png`,
             });
@@ -264,7 +266,7 @@ export default class EmailService {
             return await this.smtp.send({
                 from: `${process.env.SMTP_SENDER_NAME} <${process.env.SMTP_SENDER_EMAIL}>`,
                 to: data.receiver,
-                subject: `Welcome to ${process.env.APP_NAME}! Let’s Get Started!`,
+                subject: `Welcome to ${process.env.APP_NAME} ${data.receiver.name}`,
                 html: template,
             });
         } catch (error) {
