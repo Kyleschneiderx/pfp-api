@@ -71,13 +71,16 @@ export default class PromoCodeService {
 
             const previousTotalClaimed = promoCode.total_claimed ?? 0;
 
+            const voucherToGenerate = promoCode.voucher_to_generate || (promoCode.is_user_upgradable ? 1 : 0);
+
             const [vouchers] = await Promise.all([
                 this.database.models.UserPromoCodes.bulkCreate(
-                    Array.from({ length: promoCode.voucher_to_generate }, () => ({
+                    Array.from({ length: voucherToGenerate }, () => ({
                         user_id: data.user_id,
                         promo_code_id: promoCode.id,
                         percent_off: promoCode.percent_off,
                         expires_at: promoCode.expires_at,
+                        claimed_at: promoCode.voucher_to_generate <= 0 && promoCode.is_user_upgradable ? new Date().toISOString() : null,
                         claim_batch: (lastBatch?.claim_batch ?? 0) + 1,
                         is_user_upgradable: promoCode.is_user_upgradable,
                     })),
