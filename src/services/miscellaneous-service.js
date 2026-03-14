@@ -1017,7 +1017,12 @@ export default class MiscellaneousService {
                 order: [['id', 'DESC']],
             });
 
-            if (!userSubscription) {
+            const previousExpiredSubscription = await this.database.models.UserSubscriptions.findOne({
+                where: { user_id: appUserId, status: EXPIRED_PURCHASE_STATUS, original_reference: event.original_transaction_id },
+                order: [['id', 'DESC']],
+            });
+
+            if (!userSubscription && !previousExpiredSubscription) {
                 throw new exceptions.InternalServerError('Subscription does not exist.');
             }
 
