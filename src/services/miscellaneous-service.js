@@ -1037,6 +1037,7 @@ export default class MiscellaneousService {
                 platform: event?.store?.toLowerCase(),
                 expires_at: new dateFnsUtc.UTCDate(Number(event.expiration_at_ms)),
                 currency: event.currency,
+                status: ACTIVE_PURCHASE_STATUS,
             };
 
             if (![REVENUECAT_WEBHOOK_EVENTS.EXPIRATION, REVENUECAT_WEBHOOK_EVENTS.CANCELLATION].includes(event.type)) {
