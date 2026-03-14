@@ -991,13 +991,14 @@ export default class MiscellaneousService {
      * @throws {InternalServerError} Failed to process RevenueCat webhook.
      */
     async processRevenuecatWebhook(data) {
+        if (process.env.APP_ENV === 'production' && data.event.app_user_id.includes('sndbx')) return;
+
+        const revenuecatWebhook = await this.database.models.RevenuecatWebhooks.create({
+            data: JSON.stringify(data),
+            error: null,
+        });
+
         try {
-            if (process.env.APP_ENV === 'production' && data.event.app_user_id.includes('sndbx')) return;
-
-            this.database.models.RevenuecatWebhooks.create({
-                data: JSON.stringify(data),
-            });
-
             const { event } = data;
 
             const allowedEvents = [
@@ -1111,7 +1112,11 @@ export default class MiscellaneousService {
         } catch (error) {
             this.logger.error('Failed to process RevenueCat webhook.', error);
 
-            throw new exceptions.InternalServerError('Failed to process RevenueCat webhook.', error);
+            if (revenuecatWebhook) {
+                await revenuecatWebhook.update({ error: { message: error.message, stack: error.stack } });
+            }
+
+            throw new exceptions.InternalServerError('Failed to process RevenueCat webhook. Error: ' + error.message, error);
         }
     }
 

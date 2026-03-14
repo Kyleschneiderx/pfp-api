@@ -10,6 +10,9 @@ export default (sequelize, DataTypes) => {
             data: {
                 type: DataTypes.TEXT('long'),
             },
+            error: {
+                type: DataTypes.JSON,
+            },
             created_at: {
                 type: DataTypes.DATE,
             },
