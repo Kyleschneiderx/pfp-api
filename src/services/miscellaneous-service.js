@@ -1014,7 +1014,11 @@ export default class MiscellaneousService {
             const appUserId = this.revenuecat.parseCustomerId(event.app_user_id);
 
             const previousExpiredSubscription = await this.database.models.UserSubscriptions.findOne({
-                where: { user_id: appUserId, status: EXPIRED_PURCHASE_STATUS, original_reference: event.original_transaction_id },
+                where: {
+                    user_id: appUserId,
+                    status: [EXPIRED_PURCHASE_STATUS, CANCELLED_PURCHASE_STATUS],
+                    original_reference: event.original_transaction_id,
+                },
                 order: [['id', 'DESC']],
             });
 
