@@ -991,13 +991,14 @@ export default class MiscellaneousService {
      * @throws {InternalServerError} Failed to process RevenueCat webhook.
      */
     async processRevenuecatWebhook(data) {
+        if (process.env.APP_ENV === 'production' && data.event.app_user_id.includes('sndbx')) return;
+
+        const revenuecatWebhook = await this.database.models.RevenuecatWebhooks.create({
+            data: JSON.stringify(data),
+            error: null,
+        });
+
         try {
-            if (process.env.APP_ENV === 'production' && data.event.app_user_id.includes('sndbx')) return;
-
-            this.database.models.RevenuecatWebhooks.create({
-                data: JSON.stringify(data),
-            });
-
             const { event } = data;
 
             const allowedEvents = [
@@ -1012,10 +1013,20 @@ export default class MiscellaneousService {
 
             const appUserId = this.revenuecat.parseCustomerId(event.app_user_id);
 
-            const userSubscription = await this.database.models.UserSubscriptions.findOne({
-                where: { user_id: appUserId, status: ACTIVE_PURCHASE_STATUS },
+            const previousExpiredSubscription = await this.database.models.UserSubscriptions.findOne({
+                where: {
+                    user_id: appUserId,
+                    status: [EXPIRED_PURCHASE_STATUS, CANCELLED_PURCHASE_STATUS],
+                    original_reference: event.original_transaction_id,
+                },
                 order: [['id', 'DESC']],
             });
+
+            let userSubscription =
+                (await this.database.models.UserSubscriptions.findOne({
+                    where: { user_id: appUserId, status: ACTIVE_PURCHASE_STATUS },
+                    order: [['id', 'DESC']],
+                })) || previousExpiredSubscription;
 
             if (!userSubscription) {
                 throw new exceptions.InternalServerError('Subscription does not exist.');
@@ -1030,6 +1041,7 @@ export default class MiscellaneousService {
                 platform: event?.store?.toLowerCase(),
                 expires_at: new dateFnsUtc.UTCDate(Number(event.expiration_at_ms)),
                 currency: event.currency,
+                status: ACTIVE_PURCHASE_STATUS,
             };
 
             if (![REVENUECAT_WEBHOOK_EVENTS.EXPIRATION, REVENUECAT_WEBHOOK_EVENTS.CANCELLATION].includes(event.type)) {
@@ -1067,6 +1079,8 @@ export default class MiscellaneousService {
 
             if ([EXPIRED_PURCHASE_STATUS, CANCELLED_PURCHASE_STATUS].includes(updateUserSubscriptionPayload.status)) {
                 await this.database.models.Users.update({ type_id: FREE_USER_TYPE_ID }, { where: { id: userSubscription.user_id } });
+            } else {
+                await this.database.models.Users.update({ type_id: PREMIUM_USER_TYPE_ID }, { where: { id: userSubscription.user_id } });
             }
 
             const conversionApiEvent = CONVERSION_API_EVENTS[event.type?.toUpperCase()];
@@ -1106,7 +1120,11 @@ export default class MiscellaneousService {
         } catch (error) {
             this.logger.error('Failed to process RevenueCat webhook.', error);
 
-            throw new exceptions.InternalServerError('Failed to process RevenueCat webhook.', error);
+            if (revenuecatWebhook) {
+                await revenuecatWebhook.update({ error: { message: error.message, stack: error.stack } });
+            }
+
+            throw new exceptions.InternalServerError('Failed to process RevenueCat webhook. Error: ' + error.message, error);
         }
     }
 
