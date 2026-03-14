@@ -1075,6 +1075,8 @@ export default class MiscellaneousService {
 
             if ([EXPIRED_PURCHASE_STATUS, CANCELLED_PURCHASE_STATUS].includes(updateUserSubscriptionPayload.status)) {
                 await this.database.models.Users.update({ type_id: FREE_USER_TYPE_ID }, { where: { id: userSubscription.user_id } });
+            } else {
+                await this.database.models.Users.update({ type_id: PREMIUM_USER_TYPE_ID }, { where: { id: userSubscription.user_id } });
             }
 
             const conversionApiEvent = CONVERSION_API_EVENTS[event.type?.toUpperCase()];
