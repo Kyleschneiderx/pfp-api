@@ -1146,7 +1146,7 @@ export default class MiscellaneousService {
                 { transaction: t },
             );
 
-            const allowedEvents = ['charge.succeeded'];
+            const allowedEvents = ['charge.succeeded', 'charge.refunded'];
 
             if (!allowedEvents.includes(event.type)) {
                 return { msg: 'Event ignored.' };
@@ -1172,42 +1172,70 @@ export default class MiscellaneousService {
                 return { msg: 'Payload ignored. Payment intent not found in event payload.' };
             }
 
-            const paymentIntent = await this.stripe.paymentIntents.retrieve(charge.payment_intent);
+            if (event.type === 'charge.succeeded') {
+                const paymentIntent = await this.stripe.paymentIntents.retrieve(charge.payment_intent);
 
-            if (!paymentIntent.metadata?.product_id) {
-                await t.commit();
-                return { msg: 'Payload ignored. Product ID not found in event payload.' };
-            }
+                if (!paymentIntent.metadata?.product_id) {
+                    await t.commit();
+                    return { msg: 'Payload ignored. Product ID not found in event payload.' };
+                }
 
-            const product = await this.stripe.products.retrieve(paymentIntent.metadata?.product_id);
-            if (!product) {
-                await t.commit();
-                return { msg: 'Payload ignored. Product not found for Stripe product.' };
-            }
+                const product = await this.stripe.products.retrieve(paymentIntent.metadata?.product_id);
+                if (!product) {
+                    await t.commit();
+                    return { msg: 'Payload ignored. Product not found for Stripe product.' };
+                }
 
-            const paymentMethodId = paymentIntent.payment_method || charge.payment_method;
-            if (paymentMethodId) {
-                await this.stripe.customers.update(user.stripe_id, {
-                    invoice_settings: {
-                        default_payment_method: paymentMethodId,
+                const paymentMethodId = paymentIntent.payment_method || charge.payment_method;
+                if (paymentMethodId) {
+                    await this.stripe.customers.update(user.stripe_id, {
+                        invoice_settings: {
+                            default_payment_method: paymentMethodId,
+                        },
+                    });
+
+                    user.default_card_id = paymentMethodId;
+                }
+
+                await this.database.models.UserPromoCodes.bulkCreate(
+                    Array.from({ length: Number(product.metadata?.generate_voucher) }, () => ({
+                        user_id: user.id,
+                        payment_id: null,
+                        stripe_payment_intent_id: charge.payment_intent,
+                        percent_off: Number(product.metadata?.voucher_percent_off),
+                        claim_batch: 1,
+                    })),
+                    {
+                        transaction: t,
                     },
-                });
+                );
+            } else if (event.type === 'charge.refunded') {
+                const [meeting, userPromoCode] = await Promise.all([
+                    this.database.models.Meetings.findOne({
+                        where: { transaction_id: charge.payment_intent },
+                    }),
+                    this.database.models.UserPromoCodes.findOne({
+                        where: { stripe_payment_intent_id: charge.payment_intent },
+                    }),
+                ]);
 
-                user.default_card_id = paymentMethodId;
+                if (meeting) {
+                    await meeting.update(
+                        {
+                            amount_paid: meeting.amount_paid - charge.amount_refunded,
+                            amount_refunded: charge.amount_refunded,
+                        },
+                        { transaction: t },
+                    );
+                }
+
+                if (userPromoCode) {
+                    await this.database.models.UserPromoCodes.destroy(
+                        { where: { stripe_payment_intent_id: charge.payment_intent } },
+                        { transaction: t },
+                    );
+                }
             }
-
-            await this.database.models.UserPromoCodes.bulkCreate(
-                Array.from({ length: Number(product.metadata?.generate_voucher) }, () => ({
-                    user_id: user.id,
-                    payment_id: null,
-                    stripe_payment_intent_id: charge.payment_intent,
-                    percent_off: Number(product.metadata?.voucher_percent_off),
-                    claim_batch: 1,
-                })),
-                {
-                    transaction: t,
-                },
-            );
 
             await t.commit();
 
