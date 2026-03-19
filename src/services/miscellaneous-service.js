@@ -1149,6 +1149,7 @@ export default class MiscellaneousService {
             const allowedEvents = ['charge.succeeded', 'charge.refunded'];
 
             if (!allowedEvents.includes(event.type)) {
+                await t.commit();
                 return { msg: 'Event ignored.' };
             }
 
@@ -1195,6 +1196,7 @@ export default class MiscellaneousService {
                     });
 
                     user.default_card_id = paymentMethodId;
+                    await user.save({ transaction: t });
                 }
 
                 await this.database.models.UserPromoCodes.bulkCreate(
