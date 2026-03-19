@@ -1195,6 +1195,7 @@ export default class MiscellaneousService {
                     });
 
                     user.default_card_id = paymentMethodId;
+                    await user.save({ transaction: t });
                 }
 
                 await this.database.models.UserPromoCodes.bulkCreate(
