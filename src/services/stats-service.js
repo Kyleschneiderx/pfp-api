@@ -365,7 +365,7 @@ export default class StatsService {
                             : 'canceled';
                 stats[status] += row.total_count;
                 stats.total_count += row.total_count;
-                stats.total_amount_paid += parseInt(row?.total_amount_paid ?? 0, 10);
+                stats.total_amount_paid += parseInt(row?.total_amount_paid ?? 0, 10) / 100;
             });
 
             const periodLabelFormat = filter.period === WEEKLY_PERIOD ? WEEKLY_PERIOD_LABEL_FORMAT : MONTHLY_PERIOD_LABEL_FORMAT;
@@ -425,7 +425,7 @@ export default class StatsService {
                                 : 'canceled';
                     periodMapping[status] += row.total_count;
                     periodMapping.total_count += row.total_count;
-                    periodMapping.total_amount_paid += parseInt(row?.total_amount_paid ?? 0, 10);
+                    periodMapping.total_amount_paid += parseInt(row?.total_amount_paid ?? 0, 10) / 100;
                 });
                 periodStats.push({
                     period_label: dateFns.format(new dateFnsUtc.UTCDate(date.start), periodLabelFormat),
@@ -554,32 +554,39 @@ export default class StatsService {
     async getPromoCodeStats(filter) {
         try {
             const now = new Date();
-            const [total_promo_codes, uniqueUsersResult, totalClaimsResult, total_vouchers_generated, promo_codes_at_capacity, active_promo_codes, expired_promo_codes] =
-                await Promise.all([
-                    this.database.models.PromoCodes.count(),
-                    this.database.models.UserPromoCodes.findAll({
-                        attributes: [[Sequelize.fn('COUNT', Sequelize.fn('DISTINCT', Sequelize.col('user_id'))), 'count']],
-                        raw: true,
-                    }),
-                    this.database.models.PromoCodes.findAll({
-                        attributes: [[Sequelize.fn('SUM', Sequelize.col('total_claimed')), 'sum']],
-                        raw: true,
-                    }),
-                    this.database.models.UserPromoCodes.count(),
-                    this.database.models.PromoCodes.count({
-                        where: {
-                            [Sequelize.Op.and]: [Sequelize.where(Sequelize.col('total_claimed'), Sequelize.Op.gte, Sequelize.col('times_to_claim'))],
-                        },
-                    }),
-                    this.database.models.PromoCodes.count({
-                        where: {
-                            [Sequelize.Op.or]: [{ expires_at: null }, { expires_at: { [Sequelize.Op.gte]: now } }],
-                        },
-                    }),
-                    this.database.models.PromoCodes.count({
-                        where: { expires_at: { [Sequelize.Op.lt]: now } },
-                    }),
-                ]);
+            const [
+                total_promo_codes,
+                uniqueUsersResult,
+                totalClaimsResult,
+                total_vouchers_generated,
+                promo_codes_at_capacity,
+                active_promo_codes,
+                expired_promo_codes,
+            ] = await Promise.all([
+                this.database.models.PromoCodes.count(),
+                this.database.models.UserPromoCodes.findAll({
+                    attributes: [[Sequelize.fn('COUNT', Sequelize.fn('DISTINCT', Sequelize.col('user_id'))), 'count']],
+                    raw: true,
+                }),
+                this.database.models.PromoCodes.findAll({
+                    attributes: [[Sequelize.fn('SUM', Sequelize.col('total_claimed')), 'sum']],
+                    raw: true,
+                }),
+                this.database.models.UserPromoCodes.count(),
+                this.database.models.PromoCodes.count({
+                    where: {
+                        [Sequelize.Op.and]: [Sequelize.where(Sequelize.col('total_claimed'), Sequelize.Op.gte, Sequelize.col('times_to_claim'))],
+                    },
+                }),
+                this.database.models.PromoCodes.count({
+                    where: {
+                        [Sequelize.Op.or]: [{ expires_at: null }, { expires_at: { [Sequelize.Op.gte]: now } }],
+                    },
+                }),
+                this.database.models.PromoCodes.count({
+                    where: { expires_at: { [Sequelize.Op.lt]: now } },
+                }),
+            ]);
 
             const total_claims = parseInt(totalClaimsResult[0]?.sum ?? 0, 10);
             const unique_users_claimed = parseInt(uniqueUsersResult[0]?.count ?? 0, 10);
