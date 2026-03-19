@@ -544,7 +544,7 @@ export default class MeetingService {
             meeting.amount_paid = amountToPay;
             meeting.amount_refunded = 0;
             if (amountToPay > 0) {
-                await this.stripe.paymentIntents.create({
+                const paymentIntent = await this.stripe.paymentIntents.create({
                     customer: user.stripe_id,
                     payment_method: user.default_card_id,
                     description: 'Pelvic Floor Pro Telehealth Visit Payment',
@@ -553,6 +553,7 @@ export default class MeetingService {
                     amount: amountToPay,
                     currency: price.currency,
                 });
+                meeting.transaction_id = paymentIntent.id;
             }
 
             await meeting.save();
