@@ -538,19 +538,22 @@ export default class MeetingService {
 
             meeting.encrypt_meta = encryptMeta;
 
-            meeting.amount = price.unit_amount;
-            meeting.amount_paid = meeting.benefit ? price.unit_amount * (meeting.benefit.percent_off / 100) : price.unit_amount;
-            meeting.amount_refunded = 0;
+            const amountToPay = meeting.benefit ? price.unit_amount - price.unit_amount * (meeting.benefit.percent_off / 100) : price.unit_amount;
 
-            await this.stripe.paymentIntents.create({
-                customer: user.stripe_id,
-                payment_method: user.default_card_id,
-                description: 'Pelvic Floor Pro Telehealth Visit Payment',
-                confirm: true,
-                off_session: true,
-                amount: meeting.benefit ? price.unit_amount * (meeting.benefit.percent_off / 100) : price.unit_amount,
-                currency: price.currency,
-            });
+            meeting.amount = price.unit_amount;
+            meeting.amount_paid = amountToPay;
+            meeting.amount_refunded = 0;
+            if (amountToPay > 0) {
+                await this.stripe.paymentIntents.create({
+                    customer: user.stripe_id,
+                    payment_method: user.default_card_id,
+                    description: 'Pelvic Floor Pro Telehealth Visit Payment',
+                    confirm: true,
+                    off_session: true,
+                    amount: amountToPay,
+                    currency: price.currency,
+                });
+            }
 
             await meeting.save();
 
