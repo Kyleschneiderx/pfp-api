@@ -27,6 +27,22 @@ export default (sequelize, DataTypes) => {
                 type: DataTypes.BOOLEAN,
                 defaultValue: true,
             },
+            month_start: {
+                type: DataTypes.SMALLINT,
+                allowNull: true,
+            },
+            month_end: {
+                type: DataTypes.SMALLINT,
+                allowNull: true,
+            },
+            day_start: {
+                type: DataTypes.SMALLINT,
+                allowNull: true,
+            },
+            day_end: {
+                type: DataTypes.SMALLINT,
+                allowNull: true,
+            },
             created_at: {
                 type: DataTypes.DATE,
             },
