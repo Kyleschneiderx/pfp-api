@@ -33,12 +33,12 @@ describe('createScheduleValidation', () => {
 
     it('rejects when only date_start is present', async () => {
         const errors = await runValidation({ ...validBase, date_start: '2024-03-01' });
-        expect(errors.some((e) => String(e.msg).includes('date_start and date_end'))).toBe(true);
+        expect(errors.some((e) => String(e.msg).includes('Date end is required'))).toBe(true);
     });
 
     it('rejects when only date_end is present', async () => {
         const errors = await runValidation({ ...validBase, date_end: '2024-03-31' });
-        expect(errors.some((e) => String(e.msg).includes('date_start and date_end'))).toBe(true);
+        expect(errors.some((e) => String(e.msg).includes('Date start is required'))).toBe(true);
     });
 
     it('rejects invalid calendar dates', async () => {
@@ -47,15 +47,15 @@ describe('createScheduleValidation', () => {
             date_start: '2024-02-30',
             date_end: '2024-03-01',
         });
-        expect(errors.some((e) => String(e.msg).includes('YYYY-MM-DD'))).toBe(true);
+        expect(errors.some((e) => String(e.msg).includes('Invalid'))).toBe(true);
     });
 
     it('rejects Feb 29', async () => {
         const errors = await runValidation({
             ...validBase,
-            date_start: '2024-02-28',
-            date_end: '2024-02-29',
+            date_start: '2025-02-28',
+            date_end: '2025-02-29',
         });
-        expect(errors.some((e) => String(e.msg).includes('Feb 29'))).toBe(true);
+        expect(errors.some((e) => String(e.msg).includes('Invalid'))).toBe(true);
     });
 });

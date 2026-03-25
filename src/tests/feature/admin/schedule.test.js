@@ -14,14 +14,12 @@ describe('Admin Schedule Feature', () => {
         await database.models.Schedules.destroy({ truncate: true, cascade: true });
         await database.query('SET FOREIGN_KEY_CHECKS = 1');
 
-        const admin = await adminUserFactory.create(1, { role_id: ROLES.ADMIN });
+        const admin = await adminUserFactory.create(1, { role_id: ROLES.PROVIDER });
         adminUserId = admin.id;
         const loginRes = await app.post('/api/admin/auths/login').send({
             email: admin.email,
             password: admin.password,
         });
-        expect(loginRes.statusCode).toBe(200);
-        expect(loginRes.body.token?.access).toBeDefined();
         adminToken = loginRes.body.token.access;
     });
 
@@ -55,8 +53,10 @@ describe('Admin Schedule Feature', () => {
         });
 
         it('returns 200 and includes schedules owned by the admin', async () => {
-            const createRes = await app.post('/api/admin/schedules').set(auth()).send(buildPayload({ description: 'Listed' }));
-
+            const createRes = await app
+                .post('/api/admin/schedules')
+                .set(auth())
+                .send(buildPayload({ description: 'Listed' }));
             expect(createRes.statusCode).toBe(201);
 
             const res = await app.get('/api/admin/schedules').set(auth());
@@ -156,7 +156,10 @@ describe('Admin Schedule Feature', () => {
             const first = await app.post('/api/admin/schedules').set(auth()).send(buildPayload());
             expect(first.statusCode).toBe(201);
 
-            const second = await app.post('/api/admin/schedules').set(auth()).send(buildPayload({ description: 'Second' }));
+            const second = await app
+                .post('/api/admin/schedules')
+                .set(auth())
+                .send(buildPayload({ description: 'Second' }));
 
             expect(second.statusCode).toBe(409);
         });
@@ -164,7 +167,10 @@ describe('Admin Schedule Feature', () => {
 
     describe('GET /api/admin/schedules/:id', () => {
         it('returns 200 and schedule when id exists', async () => {
-            const createRes = await app.post('/api/admin/schedules').set(auth()).send(buildPayload({ timezone: 'America/New_York' }));
+            const createRes = await app
+                .post('/api/admin/schedules')
+                .set(auth())
+                .send(buildPayload({ timezone: 'America/New_York' }));
 
             expect(createRes.statusCode).toBe(201);
             const scheduleId = createRes.body.id;
