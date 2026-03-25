@@ -25,6 +25,7 @@ describe('App Schedules Feature (v1)', () => {
             email: user.email,
             password: user.password,
         });
+        expect(loginRes.statusCode).toBe(200);
         userToken = loginRes.body.token.access;
     });
 
@@ -43,13 +44,20 @@ describe('App Schedules Feature (v1)', () => {
     });
 
     describe('GET /api/v1/schedules', () => {
-        it('should return 200 or 404 and list of schedules', async () => {
+        it('should return 200 with paginated provider schedules or 404 when none match', async () => {
             const res = await app.get('/api/v1/schedules').set('Authorization', `Bearer ${userToken}`);
 
             expect([200, 404]).toContain(res.statusCode);
             if (res.statusCode === 200) {
                 expect(res.body).toHaveProperty('data');
                 expect(Array.isArray(res.body.data)).toBe(true);
+                expect(res.body).toHaveProperty('page');
+                expect(res.body).toHaveProperty('page_items');
+                expect(res.body).toHaveProperty('max_page');
+            }
+            if (res.statusCode === 404) {
+                expect(res.body).toHaveProperty('error');
+                expect(res.body).toHaveProperty('code', 404);
             }
         });
     });
