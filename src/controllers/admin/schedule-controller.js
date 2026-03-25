@@ -16,10 +16,8 @@ export default class ScheduleController {
             availabilities: req.body.availabilities,
             duration: req.body.duration,
             is_active: req.body.is_active,
-            month_start: req.body.month_start,
-            month_end: req.body.month_end,
-            day_start: req.body.day_start,
-            day_end: req.body.day_end,
+            date_start: req.body.date_start,
+            date_end: req.body.date_end,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_SCHEDULE, {
@@ -78,10 +76,8 @@ export default class ScheduleController {
             availabilities: req.body.availabilities,
             duration: req.body.duration,
             is_active: req.body.is_active,
-            month_start: req.body.month_start,
-            month_end: req.body.month_end,
-            day_start: req.body.day_start,
-            day_end: req.body.day_end,
+            date_start: req.body.date_start,
+            date_end: req.body.date_end,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_SCHEDULE, {

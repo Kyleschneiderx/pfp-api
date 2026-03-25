@@ -17,66 +17,45 @@ describe('createScheduleValidation', () => {
         availabilities: [{ day: 1, starts_at: '09:00:00', ends_at: '17:00:00' }],
     };
 
-    it('accepts when month bounds omitted', async () => {
+    it('accepts when date bounds omitted', async () => {
         const errors = await runValidation({ ...validBase });
         expect(errors.length).toBe(0);
     });
 
-    it('accepts valid bounded window including wrap start > end', async () => {
+    it('accepts valid date pair including wrap window', async () => {
         const errors = await runValidation({
             ...validBase,
-            month_start: 11,
-            month_end: 2,
-            day_start: 15,
-            day_end: 10,
+            date_start: '2024-11-15',
+            date_end: '2024-02-10',
         });
         expect(errors.length).toBe(0);
     });
 
-    it('rejects when only month_start is present', async () => {
-        const errors = await runValidation({ ...validBase, month_start: 3 });
-        expect(errors.some((e) => String(e.msg).includes('month_start and month_end'))).toBe(true);
+    it('rejects when only date_start is present', async () => {
+        const errors = await runValidation({ ...validBase, date_start: '2024-03-01' });
+        expect(errors.some((e) => String(e.msg).includes('date_start and date_end'))).toBe(true);
     });
 
-    it('rejects when only month_end is present', async () => {
-        const errors = await runValidation({ ...validBase, month_end: 3 });
-        expect(errors.some((e) => String(e.msg).includes('month_start and month_end'))).toBe(true);
+    it('rejects when only date_end is present', async () => {
+        const errors = await runValidation({ ...validBase, date_end: '2024-03-31' });
+        expect(errors.some((e) => String(e.msg).includes('date_start and date_end'))).toBe(true);
     });
 
-    it('rejects invalid month integers', async () => {
+    it('rejects invalid calendar dates', async () => {
         const errors = await runValidation({
             ...validBase,
-            month_start: 0,
-            month_end: 3,
-            day_start: 1,
-            day_end: 31,
+            date_start: '2024-02-30',
+            date_end: '2024-03-01',
         });
-        expect(errors.some((e) => String(e.msg).includes('integers from 1 to 12'))).toBe(true);
+        expect(errors.some((e) => String(e.msg).includes('YYYY-MM-DD'))).toBe(true);
     });
 
-    it('rejects month bounds without days', async () => {
-        const errors = await runValidation({ ...validBase, month_start: 3, month_end: 4 });
-        expect(errors.some((e) => String(e.msg).includes('day_start and day_end are required'))).toBe(true);
-    });
-
-    it('rejects days without months', async () => {
-        const errors = await runValidation({ ...validBase, day_start: 1, day_end: 15 });
-        expect(errors.some((e) => String(e.msg).includes('cannot be set without month_start'))).toBe(true);
-    });
-
-    it('rejects only day_start', async () => {
-        const errors = await runValidation({ ...validBase, month_start: 3, month_end: 4, day_start: 1 });
-        expect(errors.some((e) => String(e.msg).includes('day_start and day_end must both'))).toBe(true);
-    });
-
-    it('rejects impossible calendar dates', async () => {
+    it('rejects Feb 29', async () => {
         const errors = await runValidation({
             ...validBase,
-            month_start: 2,
-            month_end: 2,
-            day_start: 1,
-            day_end: 30,
+            date_start: '2024-02-28',
+            date_end: '2024-02-29',
         });
-        expect(errors.some((e) => String(e.msg).includes('valid calendar days'))).toBe(true);
+        expect(errors.some((e) => String(e.msg).includes('Feb 29'))).toBe(true);
     });
 });

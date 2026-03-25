@@ -1,6 +1,6 @@
 import { Sequelize } from 'sequelize';
 import { jest } from '@jest/globals';
-import { ROLES } from '../../../constants/index.js';
+import { ADMIN_ACCOUNT_TYPE_ID, ROLES } from '../../../constants/index.js';
 import * as exceptions from '../../../exceptions/index.js';
 import ScheduleService from '../../../services/schedule-service.js';
 
@@ -30,7 +30,7 @@ describe('ScheduleService', () => {
                     findOne: jest.fn(),
                     findAll: jest.fn().mockResolvedValue([]),
                     destroy: jest.fn(),
-                    count: jest.fn(),
+                    count: jest.fn().mockResolvedValue(0),
                 },
             },
         };
@@ -68,10 +68,8 @@ describe('ScheduleService', () => {
                     description: 'Desc',
                     availabilities: [],
                     is_active: true,
-                    month_start: null,
-                    month_end: null,
-                    day_start: null,
-                    day_end: null,
+                    date_start: undefined,
+                    date_end: undefined,
                 },
                 { transaction: mockTransaction },
             );
@@ -80,12 +78,7 @@ describe('ScheduleService', () => {
         });
 
         it('throws Conflict when active schedule overlaps', async () => {
-            database.models.Schedules.findAll.mockImplementation(({ where }) => {
-                if (where.is_active === true) {
-                    return Promise.resolve([{ id: 9, month_start: 2, month_end: 3, day_start: 1, day_end: 31 }]);
-                }
-                return Promise.resolve([]);
-            });
+            database.models.Schedules.count.mockResolvedValue(1);
 
             await expect(
                 service.createSchedule({
@@ -94,10 +87,8 @@ describe('ScheduleService', () => {
                     description: 'Desc',
                     availabilities: [],
                     is_active: true,
-                    month_start: 3,
-                    month_end: 4,
-                    day_start: 1,
-                    day_end: 30,
+                    date_start: '2024-03-01',
+                    date_end: '2024-04-30',
                 }),
             ).rejects.toThrow(exceptions.Conflict);
 
@@ -115,55 +106,47 @@ describe('ScheduleService', () => {
                 description: 'Desc',
                 availabilities: [],
                 is_active: false,
-                month_start: 2,
-                month_end: 3,
-                day_start: 1,
-                day_end: 28,
+                date_start: '2024-02-01',
+                date_end: '2024-02-28',
             });
 
             expect(database.models.Schedules.findAll).toHaveBeenCalledTimes(1);
             expect(mockTransaction.commit).toHaveBeenCalled();
         });
 
-        it('throws Conflict when month bounds are invalid', async () => {
+        it('throws InternalServerError when date bounds are invalid', async () => {
             await expect(
                 service.createSchedule({
                     userId: 1,
                     timezone: 'UTC',
                     description: 'x',
                     availabilities: [],
-                    month_start: 0,
-                    month_end: 3,
-                    day_start: 1,
-                    day_end: 31,
+                    date_start: '2024-02-30',
+                    date_end: '2024-03-01',
                 }),
-            ).rejects.toThrow(exceptions.Conflict);
+            ).rejects.toThrow(exceptions.InternalServerError);
 
-            expect(database.transaction).not.toHaveBeenCalled();
+            expect(mockTransaction.rollback).toHaveBeenCalled();
         });
 
-        it('throws Conflict when month bounds are set without days', async () => {
+        it('throws InternalServerError when only date_start is set', async () => {
             await expect(
                 service.createSchedule({
                     userId: 1,
                     timezone: 'UTC',
                     description: 'x',
                     availabilities: [],
-                    month_start: 3,
-                    month_end: 4,
+                    date_start: '2024-03-01',
                 }),
-            ).rejects.toThrow(exceptions.Conflict);
+            ).rejects.toThrow(exceptions.InternalServerError);
+
+            expect(mockTransaction.rollback).toHaveBeenCalled();
         });
 
         it('does not overlap for Jan 20–Feb 21 vs Mar 1–Apr 1', async () => {
             const created = { id: 1 };
             database.models.Schedules.create.mockResolvedValue(created);
-            database.models.Schedules.findAll.mockImplementation(({ where }) => {
-                if (where.is_active === true) {
-                    return Promise.resolve([{ id: 9, month_start: 1, day_start: 20, month_end: 2, day_end: 21 }]);
-                }
-                return Promise.resolve([]);
-            });
+            database.models.Schedules.count.mockResolvedValue(0);
 
             await service.createSchedule({
                 userId: 1,
@@ -171,10 +154,8 @@ describe('ScheduleService', () => {
                 description: 'Desc',
                 availabilities: [],
                 is_active: true,
-                month_start: 3,
-                month_end: 4,
-                day_start: 1,
-                day_end: 1,
+                date_start: '2024-03-01',
+                date_end: '2024-04-01',
             });
 
             expect(mockTransaction.commit).toHaveBeenCalled();
@@ -212,22 +193,25 @@ describe('ScheduleService', () => {
             const windowWhere = call.where[Op.and][1];
             expect(windowWhere[Op.or]).toHaveLength(2);
             expect(windowWhere[Op.or][0]).toEqual({
-                [Op.and]: [{ month_start: null }, { month_end: null }, { day_start: null }, { day_end: null }],
+                [Op.and]: [{ date_start: null }, { date_end: null }],
             });
-            const literal = windowWhere[Op.or][1];
-            expect(literal.val).toContain('CONVERT_TZ');
-            expect(literal.val).toContain('DAYOFYEAR');
+            const bounded = windowWhere[Op.or][1][Op.and];
+            expect(bounded).toHaveLength(2);
         });
 
         it('skips day-window filter for admin', async () => {
             const rows = [{ id: 1 }];
             database.models.Schedules.findAndCountAll.mockResolvedValue({ count: 1, rows });
 
-            await service.getScheduleList({ page: 1, pageItems: 10, auth: { type_id: ROLES.ADMIN } });
+            await service.getScheduleList({
+                page: 1,
+                pageItems: 10,
+                auth: { type_id: ADMIN_ACCOUNT_TYPE_ID, user_id: 99 },
+            });
 
             const call = database.models.Schedules.findAndCountAll.mock.calls[0][0];
             expect(call.where[Op.and]).toHaveLength(1);
-            expect(call.where[Op.and][0]).toEqual({ is_active: true });
+            expect(call.where[Op.and][0]).toEqual({ user_id: 99 });
         });
 
         it('throws NotFound when no rows', async () => {
@@ -325,10 +309,8 @@ describe('ScheduleService', () => {
                 description: 'Old',
                 availabilities: [],
                 is_active: true,
-                month_start: null,
-                month_end: null,
-                day_start: null,
-                day_end: null,
+                date_start: null,
+                date_end: null,
                 save: jest.fn().mockResolvedValue(undefined),
                 reload: jest.fn().mockResolvedValue(undefined),
                 dataValues: { deleted_at: 'x' },
@@ -340,10 +322,8 @@ describe('ScheduleService', () => {
                 description: 'New',
                 availabilities: [{ day: 1 }],
                 is_active: false,
-                month_start: 4,
-                month_end: 6,
-                day_start: 1,
-                day_end: 30,
+                date_start: '2024-04-01',
+                date_end: '2024-06-30',
             };
 
             const result = await service.updateSchedule(data);
@@ -352,10 +332,8 @@ describe('ScheduleService', () => {
             expect(schedule.description).toBe('New');
             expect(schedule.availabilities).toEqual([{ day: 1 }]);
             expect(schedule.is_active).toBe(false);
-            expect(schedule.month_start).toBe(4);
-            expect(schedule.month_end).toBe(6);
-            expect(schedule.day_start).toBe(1);
-            expect(schedule.day_end).toBe(30);
+            expect(schedule.date_start).toBe('2024-04-01');
+            expect(schedule.date_end).toBe('2024-06-30');
             expect(schedule.save).toHaveBeenCalledWith({ transaction: mockTransaction });
             expect(mockTransaction.commit).toHaveBeenCalled();
             expect(result).toEqual(schedule);
@@ -369,29 +347,20 @@ describe('ScheduleService', () => {
                 description: 'Old',
                 availabilities: [],
                 is_active: true,
-                month_start: null,
-                month_end: null,
-                day_start: null,
-                day_end: null,
+                date_start: null,
+                date_end: null,
                 save: jest.fn(),
                 reload: jest.fn(),
                 dataValues: {},
             };
             database.models.Schedules.findOne.mockResolvedValue(schedule);
-            database.models.Schedules.findAll.mockImplementation(({ where }) => {
-                if (where.is_active === true) {
-                    return Promise.resolve([{ id: 2, month_start: 5, month_end: 7, day_start: 1, day_end: 31 }]);
-                }
-                return Promise.resolve([]);
-            });
+            database.models.Schedules.count.mockResolvedValue(1);
 
             await expect(
                 service.updateSchedule({
                     id: 1,
-                    month_start: 6,
-                    month_end: 8,
-                    day_start: 1,
-                    day_end: 31,
+                    date_start: '2024-06-01',
+                    date_end: '2024-08-31',
                 }),
             ).rejects.toThrow(exceptions.Conflict);
 

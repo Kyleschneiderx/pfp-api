@@ -1,8 +1,10 @@
 import BaseResource from './base-resource.js';
 import UserProfileResource from './user-profile-resource.js';
+import * as dateFns from 'date-fns';
 
 export default class ScheduleResource extends BaseResource {
     toJSON() {
+        const currentYear = new Date().getFullYear();
         return {
             id: this.resource.id,
             user_id: this.resource.user_id,
@@ -11,10 +13,8 @@ export default class ScheduleResource extends BaseResource {
             timezone: this.resource.timezone,
             availabilities: this.resource.availabilities,
             is_active: this.resource.is_active,
-            month_start: this.resource.month_start ?? null,
-            month_end: this.resource.month_end ?? null,
-            day_start: this.resource.day_start ?? null,
-            day_end: this.resource.day_end ?? null,
+            date_start: this.resource.date_start ? `${currentYear}-${dateFns.format(new Date(this.resource.date_start), 'MM-dd')}` : null,
+            date_end: this.resource.date_end ? `${currentYear}-${dateFns.format(new Date(this.resource.date_end), 'MM-dd')}` : null,
             created_at: this.resource.created_at,
             updated_at: this.resource.updated_at,
         };
