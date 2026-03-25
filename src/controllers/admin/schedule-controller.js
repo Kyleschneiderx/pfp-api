@@ -15,6 +15,9 @@ export default class ScheduleController {
             description: req.body.description,
             availabilities: req.body.availabilities,
             duration: req.body.duration,
+            is_active: req.body.is_active,
+            date_start: req.body.date_start,
+            date_end: req.body.date_end,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_SCHEDULE, {
@@ -27,11 +30,11 @@ export default class ScheduleController {
 
     /**
      *
-     * @deprecated
      * @returns
      */
     async handleGetSchedulesRoute({ req, res }) {
         const list = await this.scheduleService.getScheduleList({
+            auth: req.auth,
             page: Number(req.query.page ?? REPORT_DEFAULT_PAGE),
             pageItems: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),
         });
@@ -72,6 +75,9 @@ export default class ScheduleController {
             description: req.body.description,
             availabilities: req.body.availabilities,
             duration: req.body.duration,
+            is_active: req.body.is_active,
+            date_start: req.body.date_start,
+            date_end: req.body.date_end,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_SCHEDULE, {

@@ -27,6 +27,14 @@ export default (sequelize, DataTypes) => {
                 type: DataTypes.BOOLEAN,
                 defaultValue: true,
             },
+            date_start: {
+                type: DataTypes.DATEONLY,
+                allowNull: true,
+            },
+            date_end: {
+                type: DataTypes.DATEONLY,
+                allowNull: true,
+            },
             created_at: {
                 type: DataTypes.DATE,
             },

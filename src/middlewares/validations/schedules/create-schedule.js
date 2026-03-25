@@ -22,7 +22,7 @@ export default () => {
             .custom((value) => {
                 try {
                     dateFnsTz.formatInTimeZone(new Date(), value, DATE_FORMAT);
-                } catch (error) {
+                } catch {
                     throw new Error('Invalid timezone.');
                 }
 
@@ -60,6 +60,22 @@ export default () => {
 
                 return true;
             }),
+        body('date_start').optional().isISO8601().withMessage('Date start should be ISO 8601 date.'),
+        body('date_end').optional().isISO8601().withMessage('Date end should be ISO 8601 date.'),
+        body('date').custom((value, { req }) => {
+            const dateStart = req.body.date_start;
+            const dateEnd = req.body.date_end;
+
+            if (dateStart !== undefined && dateEnd === undefined) {
+                throw new Error('Date end is required when date start is provided.');
+            }
+
+            if (dateStart === undefined && dateEnd !== undefined) {
+                throw new Error('Date start is required when date end is provided.');
+            }
+
+            return true;
+        }),
         body('is_active').optional().isBoolean().withMessage('Is active should be boolean.'),
     ];
 };

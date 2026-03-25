@@ -1,5 +1,6 @@
-import { Sequelize } from 'sequelize';
-import { ROLES } from '../constants/index.js';
+import { Sequelize, Op } from 'sequelize';
+import * as dateFns from 'date-fns';
+import { ADMIN_ACCOUNT_TYPE_ID, ROLES } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 
 export default class ScheduleService {
@@ -7,6 +8,45 @@ export default class ScheduleService {
         this.database = database;
         this.logger = logger;
         this.helper = helper;
+    }
+
+    async assertNoActiveOverlap(userId, dateRange, excludeId = null) {
+        const mdStart = dateFns.format(dateRange.date_start, 'MM-dd');
+        const mdEnd = dateFns.format(dateRange.date_end, 'MM-dd');
+        const hasOverlap = await this.database.models.Schedules.count({
+            where: {
+                user_id: userId,
+                is_active: true,
+                ...(excludeId ? { id: { [Op.ne]: excludeId } } : {}),
+                [Op.or]: [
+                    { [Op.and]: [{ date_start: null }, { date_end: null }] },
+                    {
+                        [Op.or]: [
+                            ...(mdStart > mdEnd
+                                ? [
+                                      Sequelize.where(Sequelize.fn('DATE_FORMAT', Sequelize.col('date_start'), '%m-%d'), {
+                                          [Op.or]: [{ [Op.gte]: mdStart }, { [Op.lte]: mdEnd }],
+                                      }),
+                                      Sequelize.where(Sequelize.fn('DATE_FORMAT', Sequelize.col('date_end'), '%m-%d'), {
+                                          [Op.or]: [{ [Op.gte]: mdStart }, { [Op.lte]: mdEnd }],
+                                      }),
+                                  ]
+                                : [
+                                      Sequelize.where(Sequelize.fn('DATE_FORMAT', Sequelize.col('date_start'), '%m-%d'), {
+                                          [Op.between]: [mdStart, mdEnd],
+                                      }),
+                                      Sequelize.where(Sequelize.fn('DATE_FORMAT', Sequelize.col('date_end'), '%m-%d'), {
+                                          [Op.between]: [mdStart, mdEnd],
+                                      }),
+                                  ]),
+                        ],
+                    },
+                ],
+            },
+        });
+        if (hasOverlap) {
+            throw new exceptions.Conflict('This schedule window overlaps another active schedule for this provider.');
+        }
     }
 
     /**
@@ -21,21 +61,49 @@ export default class ScheduleService {
      * @param {string} data.availabilities[].ends_at Schedule available day end
      * @param {boolean} data.is_active Schedule active status
      * @param {number} data.duration Schedule duration
+     * @param {string|null} [data.date_start] YYYY-MM-DD
+     * @param {string|null} [data.date_end] YYYY-MM-DD
      * @returns {Promise<Schedules>} Schedules model instance
      * @throws {InternalServerError} If failed to create schedule
      */
     async createSchedule(data) {
+        const isActive = data.is_active !== undefined ? data.is_active : true;
+
+        const t = await this.database.transaction();
         try {
-            const schedule = await this.database.models.Schedules.create({
-                user_id: data.userId,
-                timezone: data.timezone,
-                description: data.description,
-                availabilities: data.availabilities,
-                is_active: data.is_active,
+            await this.database.models.Schedules.findAll({
+                where: { user_id: data.userId },
+                transaction: t,
+                lock: t.LOCK.UPDATE,
             });
+
+            if (isActive) {
+                await this.assertNoActiveOverlap(data.userId, { date_start: data.date_start, date_end: data.date_end });
+            }
+
+            const schedule = await this.database.models.Schedules.create(
+                {
+                    user_id: data.userId,
+                    timezone: data.timezone,
+                    description: data.description,
+                    availabilities: data.availabilities,
+                    is_active: isActive,
+                    date_start: data.date_start,
+                    date_end: data.date_end,
+                },
+                { transaction: t },
+            );
+
+            await t.commit();
 
             return schedule;
         } catch (error) {
+            await t.rollback();
+
+            if (error instanceof exceptions.BadRequest || error instanceof exceptions.Conflict) {
+                throw error;
+            }
+
             this.logger.error('Failed to create schedule.', error);
 
             throw new exceptions.InternalServerError('Failed to create schedule', error);
@@ -46,6 +114,7 @@ export default class ScheduleService {
      * Get schedule list
      *
      * @param {object} filter
+     * @param {object} filter.auth Authentication object
      * @param {Array=} filter.sort Field and order to be use for sorting
      * @example [ [ {field}:{order} ] ]
      * @param {number=} filter.page Page for list to navigate
@@ -58,6 +127,8 @@ export default class ScheduleService {
      * }>} Schedules instance and pagination details
      * @throws {InternalServerError} If failed to get schedule list
      * @throws {NotFoundError} If no records found
+     *
+     * Non-admin list uses UTC calendar month and day against recurring windows from date_start/date_end (month/day only).
      */
     async getScheduleList(filter) {
         const options = {
@@ -72,7 +143,7 @@ export default class ScheduleService {
                 {
                     association: 'user',
                     required: true,
-                    include: [{ association: 'roles', required: true, where: { role_id: ROLES.PROVIDER }, attributes: [] }],
+                    include: [{ association: 'roles', required: true, where: { role_id: [ROLES.PROVIDER, ROLES.ADMIN] }, attributes: [] }],
                 },
                 {
                     association: 'user_profile',
@@ -90,7 +161,32 @@ export default class ScheduleService {
                 },
             ],
             order: [['id', 'DESC']],
-            where: { is_active: true },
+            where: {
+                [Op.and]: [
+                    ...(filter.auth?.type_id !== ADMIN_ACCOUNT_TYPE_ID
+                        ? [
+                              { is_active: true },
+                              {
+                                  [Op.or]: [
+                                      {
+                                          [Op.and]: [{ date_start: null }, { date_end: null }],
+                                      },
+                                      {
+                                          [Op.and]: [
+                                              Sequelize.where(Sequelize.fn('DATE_FORMAT', Sequelize.col('date_start'), '%m-%d'), {
+                                                  [Op.lte]: dateFns.format(new Date(), 'MM-dd'),
+                                              }),
+                                              Sequelize.where(Sequelize.fn('DATE_FORMAT', Sequelize.col('date_end'), '%m-%d'), {
+                                                  [Op.gte]: dateFns.format(new Date(), 'MM-dd'),
+                                              }),
+                                          ],
+                                      },
+                                  ],
+                              },
+                          ]
+                        : [{ user_id: filter.auth?.user_id }]),
+                ],
+            },
         };
 
         if (filter.sort !== undefined) {
@@ -98,6 +194,7 @@ export default class ScheduleService {
                 filter.sort,
                 {
                     id: undefined,
+                    updated_at: undefined,
                 },
                 this.database,
             );
@@ -210,22 +307,65 @@ export default class ScheduleService {
      * @param {string} data.availabilities[].ends_at Schedule available day end
      * @param {boolean} data.is_active Schedule active status
      * @param {number} data.duration Schedule duration
+     * @param {string|null} [data.date_start]
+     * @param {string|null} [data.date_end]
      * @returns {Promise<Schedules>} Schedules model instance
      * @throws {InternalServerError} If failed to create schedule
      */
     async updateSchedule(data) {
+        const t = await this.database.transaction();
         try {
-            const schedule = await this.database.models.Schedules.findOne({ where: { id: data.id } });
+            const schedule = await this.database.models.Schedules.findOne({
+                where: { id: data.id },
+                transaction: t,
+                lock: t.LOCK.UPDATE,
+            });
 
-            schedule.timezone = data.timezone;
+            if (!schedule) {
+                await t.rollback();
 
-            schedule.description = data.description;
+                throw new exceptions.InternalServerError('Failed to update schedule');
+            }
 
-            schedule.availabilities = data.availabilities;
+            await this.database.models.Schedules.findAll({
+                where: { user_id: schedule.user_id },
+                transaction: t,
+                lock: t.LOCK.UPDATE,
+            });
 
-            schedule.is_active = data.is_active;
+            if (data.timezone !== undefined) {
+                schedule.timezone = data.timezone;
+            }
+            if (data.description !== undefined) {
+                schedule.description = data.description;
+            }
+            if (data.availabilities !== undefined) {
+                schedule.availabilities = data.availabilities;
+            }
+            if (data.is_active !== undefined) {
+                schedule.is_active = data.is_active;
+            }
+            if (data.date_start !== undefined) {
+                schedule.date_start = data.date_start;
+            }
+            if (data.date_end !== undefined) {
+                schedule.date_end = data.date_end;
+            }
 
-            await schedule.save();
+            if (schedule.is_active) {
+                await this.assertNoActiveOverlap(
+                    schedule.user_id,
+                    {
+                        date_start: schedule.date_start,
+                        date_end: schedule.date_end,
+                    },
+                    schedule.id,
+                );
+            }
+
+            await schedule.save({ transaction: t });
+
+            await t.commit();
 
             await schedule.reload();
 
@@ -233,6 +373,12 @@ export default class ScheduleService {
 
             return schedule;
         } catch (error) {
+            await t.rollback();
+
+            if (error instanceof exceptions.BadRequest || error instanceof exceptions.Conflict) {
+                throw error;
+            }
+
             this.logger.error('Failed to update schedule.', error);
 
             throw new exceptions.InternalServerError('Failed to update schedule', error);
@@ -252,7 +398,7 @@ export default class ScheduleService {
         } catch (error) {
             this.logger.error(error.message, error);
 
-            throw new exceptions.InternalServerError('Failed to check schedule', error);
+            throw new exceptions.InternalServerError('Failed to check schedule by id', error);
         }
     }
 }

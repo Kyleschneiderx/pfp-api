@@ -7,6 +7,8 @@ export default ({ scheduleControllerAdmin, routeResolver, ...container }) => {
 
     const resolver = routeResolver.create(scheduleControllerAdmin);
 
+    router.get('/', resolver.validate(validations.getSchedulesValidation()).resolve('handleGetSchedulesRoute'));
+
     router.get(
         '/:id',
         resolver
