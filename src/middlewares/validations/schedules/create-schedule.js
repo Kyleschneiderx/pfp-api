@@ -60,8 +60,32 @@ export default () => {
 
                 return true;
             }),
-        body('date_start').optional().isISO8601().withMessage('Date start should be ISO 8601 date.'),
-        body('date_end').optional().isISO8601().withMessage('Date end should be ISO 8601 date.'),
+        body('date_start')
+            .optional()
+            .if(body('date_start').not().isEmpty())
+            .notEmpty()
+            .isISO8601()
+            .withMessage('Date start should be ISO 8601 date.')
+            .custom((value) => {
+                if (!dateFns.isValid(dateFns.parseISO(value))) {
+                    throw new Error('Invalid date start');
+                }
+
+                return true;
+            }),
+        body('date_end')
+            .optional()
+            .if(body('date_end').not().isEmpty())
+            .notEmpty()
+            .isISO8601()
+            .withMessage('Date end should be ISO 8601 date.')
+            .custom((value) => {
+                if (!dateFns.isValid(dateFns.parseISO(value))) {
+                    throw new Error('Invalid date end');
+                }
+
+                return true;
+            }),
         body('date').custom((value, { req }) => {
             const dateStart = req.body.date_start;
             const dateEnd = req.body.date_end;
