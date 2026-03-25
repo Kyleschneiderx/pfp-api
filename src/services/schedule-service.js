@@ -11,35 +11,58 @@ export default class ScheduleService {
     }
 
     async assertNoActiveOverlap(userId, dateRange, excludeId = null) {
+        const baseQuery = {
+            user_id: userId,
+            is_active: true,
+            ...(excludeId ? { id: { [Op.ne]: excludeId } } : {}),
+        };
+
+        if (!dateRange.date_start && !dateRange.date_end) {
+            const nonCustomScheduleExists = await this.database.models.Schedules.count({
+                where: {
+                    ...baseQuery,
+                    [Op.or]: [
+                        { [Op.and]: [{ date_start: null }, { date_end: null }] },
+                        { [Op.and]: [{ date_start: { [Op.ne]: null } }, { date_end: { [Op.ne]: null } }] },
+                    ],
+                },
+            });
+            if (nonCustomScheduleExists) {
+                throw new exceptions.Conflict('This schedule window overlaps another active schedule for this provider.');
+            }
+            return;
+        }
         const mdStart = dateFns.format(dateRange.date_start, 'MM-dd');
         const mdEnd = dateFns.format(dateRange.date_end, 'MM-dd');
+        const dayOfYearStart = dateFns.getDayOfYear(dateRange.date_start);
+        const dayOfYearEnd = dateFns.getDayOfYear(dateRange.date_end);
         const hasOverlap = await this.database.models.Schedules.count({
             where: {
-                user_id: userId,
-                is_active: true,
-                ...(excludeId ? { id: { [Op.ne]: excludeId } } : {}),
+                ...baseQuery,
                 [Op.or]: [
                     { [Op.and]: [{ date_start: null }, { date_end: null }] },
                     {
-                        [Op.or]: [
-                            ...(mdStart > mdEnd
-                                ? [
-                                      Sequelize.where(Sequelize.fn('DATE_FORMAT', Sequelize.col('date_start'), '%m-%d'), {
-                                          [Op.or]: [{ [Op.gte]: mdStart }, { [Op.lte]: mdEnd }],
+                        ...(mdStart > mdEnd
+                            ? {
+                                  [Op.or]: [
+                                      Sequelize.where(Sequelize.fn('DAYOFYEAR', Sequelize.col('date_start')), {
+                                          [Op.lte]: dayOfYearEnd,
                                       }),
-                                      Sequelize.where(Sequelize.fn('DATE_FORMAT', Sequelize.col('date_end'), '%m-%d'), {
-                                          [Op.or]: [{ [Op.gte]: mdStart }, { [Op.lte]: mdEnd }],
+                                      Sequelize.where(Sequelize.fn('DAYOFYEAR', Sequelize.col('date_end')), {
+                                          [Op.gte]: dayOfYearStart,
                                       }),
-                                  ]
-                                : [
-                                      Sequelize.where(Sequelize.fn('DATE_FORMAT', Sequelize.col('date_start'), '%m-%d'), {
-                                          [Op.between]: [mdStart, mdEnd],
+                                  ],
+                              }
+                            : {
+                                  [Op.and]: [
+                                      Sequelize.where(Sequelize.fn('DAYOFYEAR', Sequelize.col('date_start')), {
+                                          [Op.lte]: dayOfYearEnd,
                                       }),
-                                      Sequelize.where(Sequelize.fn('DATE_FORMAT', Sequelize.col('date_end'), '%m-%d'), {
-                                          [Op.between]: [mdStart, mdEnd],
+                                      Sequelize.where(Sequelize.fn('DAYOFYEAR', Sequelize.col('date_end')), {
+                                          [Op.gte]: dayOfYearStart,
                                       }),
-                                  ]),
-                        ],
+                                  ],
+                              }),
                     },
                 ],
             },
@@ -143,7 +166,7 @@ export default class ScheduleService {
                 {
                     association: 'user',
                     required: true,
-                    include: [{ association: 'roles', required: true, where: { role_id: [ROLES.PROVIDER, ROLES.ADMIN] }, attributes: [] }],
+                    include: [{ association: 'roles', required: true, where: { role_id: [ROLES.PROVIDER] }, attributes: [] }],
                 },
                 {
                     association: 'user_profile',
@@ -173,11 +196,11 @@ export default class ScheduleService {
                                       },
                                       {
                                           [Op.and]: [
-                                              Sequelize.where(Sequelize.fn('DATE_FORMAT', Sequelize.col('date_start'), '%m-%d'), {
-                                                  [Op.lte]: dateFns.format(new Date(), 'MM-dd'),
+                                              Sequelize.where(Sequelize.fn('DAYOFYEAR', Sequelize.col('date_start')), {
+                                                  [Op.lte]: dateFns.getDayOfYear(new Date()),
                                               }),
-                                              Sequelize.where(Sequelize.fn('DATE_FORMAT', Sequelize.col('date_end'), '%m-%d'), {
-                                                  [Op.gte]: dateFns.format(new Date(), 'MM-dd'),
+                                              Sequelize.where(Sequelize.fn('DAYOFYEAR', Sequelize.col('date_end')), {
+                                                  [Op.gte]: dateFns.getDayOfYear(new Date()),
                                               }),
                                           ],
                                       },
