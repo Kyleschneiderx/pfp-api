@@ -114,6 +114,8 @@ export const PUBLISHED_PF_PLAN_STATUS_ID = 5;
 
 export const PFPLAN_PHOTO_PATH = `${process.env.APP_ENV}/pf-plan-photo`;
 
+export const PFPLAN_MEDIA_PATH = `${process.env.APP_ENV}/pf-plan-media`;
+
 export const DRAFT_EDUCATION_STATUS_ID = 4;
 
 export const PUBLISHED_EDUCATION_STATUS_ID = 5;

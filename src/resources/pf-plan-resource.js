@@ -7,6 +7,8 @@ export default class PfPlanResource extends BaseResource {
     toJSON() {
         this.resource.photo = Helper.generateAssetUrl(this.resource.photo);
 
+        this.resource.media_upload = Helper.generateAssetUrl(this.resource.media_upload);
+
         const latestUserPfPlanProgress = this.resource.user_pf_plan_progress?.[0];
 
         return {
@@ -21,6 +23,8 @@ export default class PfPlanResource extends BaseResource {
             is_premium: this.resource.is_premium,
             is_selected: this.when(this.resource.user_pf_plan?.length, !!this.resource.user_pf_plan, false),
             photo: this.resource.photo,
+            media_url: this.resource.media_url || null,
+            media_upload: this.resource.media_upload,
             status_id: this.resource.status_id,
             status: this.when(this.resource.status, this.resource.status, null),
             is_favorite: this.when(this.resource.user_favorite_pf_plans?.length, this.resource.user_favorite_pf_plans?.[0]?.is_favorite, false),

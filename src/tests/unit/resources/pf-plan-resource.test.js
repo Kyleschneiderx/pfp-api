@@ -37,6 +37,21 @@ describe('PfPlanResource', () => {
         expect(result.status).toEqual({ id: 1, name: 'Active' });
     });
 
+    it('exposes media_url and asset URL for media_upload', () => {
+        const resource = {
+            id: 20,
+            name: 'Plan with media',
+            photo: '/images/plan.jpg',
+            media_url: 'https://video.example.com/clip.mp4',
+            media_upload: 'pf-plan-media/file.mp4',
+        };
+
+        const result = new PfPlanResource(resource).toJSON();
+
+        expect(result.media_url).toBe('https://video.example.com/clip.mp4');
+        expect(result.media_upload).toBe('https://cdn.example.compf-plan-media/file.mp4');
+    });
+
     it('returns is_selected true when user has selected plan', () => {
         const resource = {
             id: 2,
