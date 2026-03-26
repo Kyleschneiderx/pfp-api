@@ -4,6 +4,7 @@ import * as dateFnsUtc from '@date-fns/utc';
 import { v4 as uuid } from 'uuid';
 import {
     PFPLAN_PHOTO_PATH,
+    PFPLAN_MEDIA_PATH,
     ASSET_URL,
     S3_OBJECT_URL,
     ADMIN_ACCOUNT_TYPE_ID,
@@ -182,6 +183,8 @@ export default class PfPlanService {
      * @param {string} data.content PF plan content
      * @param {number} data.status_id PF plan status id
      * @param {object} data.photo PF plan photo
+     * @param {string=} data.media_url PF plan media URL
+     * @param {object=} data.media_upload PF plan media upload file
      * @param {object[]=} data.dailies PF plan daily content
      * @param {number} data.dailies[].day PF plan daily day indicator
      * @param {number} data.dailies[].name PF plan daily name
@@ -203,6 +206,7 @@ export default class PfPlanService {
                     ...data,
                     is_premium: true,
                     photo: JSON.stringify(data.photo),
+                    media_upload: JSON.stringify(data.media_upload),
                     content_categories: data?.category_id?.map((id) => ({
                         category_id: id,
                         content_type: CONTENT_CATEGORIES_TYPE.PF_PLAN,
@@ -330,6 +334,7 @@ export default class PfPlanService {
      */
     async createPfPlan(data) {
         let storeResponse;
+        let mediaStoreResponse;
         try {
             if (data.photo) {
                 data.photo.data = await this.file.resizeImage(data.photo?.data, CONTENT_PHOTO_WIDTH, CONTENT_PHOTO_HEIGHT);
@@ -340,6 +345,13 @@ export default class PfPlanService {
                 s3: { bucket: process.env.S3_BUCKET_NAME },
             });
 
+            if (data.media_upload) {
+                mediaStoreResponse = await this.storage.store(data.media_upload, PFPLAN_MEDIA_PATH, {
+                    contentType: data.media_upload.mimetype,
+                    s3: { bucket: process.env.S3_BUCKET_NAME },
+                });
+            }
+
             const pfPlanInfo = await this.database.transaction(async (transaction) => {
                 const pfPlan = await this.database.models.PfPlans.create(
                     {
@@ -347,6 +359,8 @@ export default class PfPlanService {
                         description: data.description,
                         content: data.content,
                         photo: storeResponse?.path ? storeResponse?.path : null,
+                        media_url: data.media_url ?? null,
+                        media_upload: mediaStoreResponse?.path ? mediaStoreResponse.path : null,
                         user_id: data.userId,
                         is_premium: true,
                         is_custom: data.isCustom,
@@ -356,6 +370,8 @@ export default class PfPlanService {
                 );
 
                 pfPlan.photo = this.helper.generateAssetUrl(pfPlan.photo);
+
+                pfPlan.media_upload = this.helper.generateAssetUrl(pfPlan.media_upload);
 
                 if (data.categoryId.length > 0) {
                     await this.database.models.ContentCategories.bulkCreate(
@@ -434,7 +450,16 @@ export default class PfPlanService {
 
             return pfPlanInfo;
         } catch (error) {
-            await this.storage.delete(storeResponse?.path, { s3: { bucket: process.env.S3_BUCKET_NAME } });
+            const rollbackUploads = [];
+            if (storeResponse?.path) {
+                rollbackUploads.push(this.storage.delete(storeResponse.path, { s3: { bucket: process.env.S3_BUCKET_NAME } }));
+            }
+            if (mediaStoreResponse?.path) {
+                rollbackUploads.push(this.storage.delete(mediaStoreResponse.path, { s3: { bucket: process.env.S3_BUCKET_NAME } }));
+            }
+            if (rollbackUploads.length) {
+                await Promise.all(rollbackUploads);
+            }
 
             this.logger.error('Failed to create PF plan.', error);
 
@@ -555,6 +580,8 @@ export default class PfPlanService {
      * @param {string} data.content PF plan content
      * @param {number=} data.status_id PF plan status id
      * @param {object=} data.photo PF plan photo
+     * @param {string=} data.media_url PF plan media URL
+     * @param {object=} data.media_upload PF plan media upload file
      * @param {object[]=} data.exercises PF plan exercises
      * @param {number=} data.dailies[].daily_id PF plan daily id
      * @param {number} data.dailies[].day PF plan daily day indicator
@@ -587,6 +614,7 @@ export default class PfPlanService {
             pfPlan.set({
                 ...data,
                 photo: data.photo ? JSON.stringify(data.photo) : pfPlan.photo,
+                media_upload: data.media_upload ? JSON.stringify(data.media_upload) : pfPlan.media_upload,
             });
 
             await pfPlan.save({ transaction: t });
@@ -951,6 +979,8 @@ export default class PfPlanService {
 
             let newFilePath = null;
 
+            let newMediaUploadPath = null;
+
             if (pfPlan.photo) {
                 const fileStat = await this.awsStorage.stat(pfPlan.photo);
                 const fileExtension = this.file.getExtensionByMimeType(fileStat.mimeType);
@@ -960,12 +990,23 @@ export default class PfPlanService {
                 await this.awsStorage.copyFile(pfPlan.photo, newFilePath);
             }
 
+            if (pfPlan.media_upload) {
+                const mediaStat = await this.awsStorage.stat(pfPlan.media_upload);
+                const mediaExtension = this.file.getExtensionByMimeType(mediaStat.mimeType);
+                const mediaFileName = `${uuid()}.${mediaExtension}`;
+                newMediaUploadPath = `${PFPLAN_MEDIA_PATH}/${mediaFileName}`;
+
+                await this.awsStorage.copyFile(pfPlan.media_upload, newMediaUploadPath);
+            }
+
             const newPfPlan = await this.database.models.PfPlans.create(
                 {
                     name: `${pfPlan.name} Duplicate`,
                     description: pfPlan.description,
                     content: pfPlan.content,
                     photo: newFilePath,
+                    media_url: pfPlan.media_url,
+                    media_upload: newMediaUploadPath,
                     is_premium: pfPlan.is_premium,
                     is_custom: pfPlan.is_custom,
                     status_id: DRAFT_PF_PLAN_STATUS_ID,

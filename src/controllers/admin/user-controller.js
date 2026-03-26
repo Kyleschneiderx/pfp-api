@@ -212,6 +212,8 @@ export default class UserController {
             content: req.body.content,
             statusId: req.body.status_id,
             photo: req?.files?.photo,
+            media_url: req.body.media_url,
+            media_upload: req?.files?.media_upload,
             dailies: req.body.dailies,
         });
 
@@ -233,6 +235,8 @@ export default class UserController {
             content: req.body.content,
             status_id: req.body.status_id,
             photo: req?.files?.photo,
+            media_url: req.body.media_url,
+            media_upload: req?.files?.media_upload,
             dailies: req.body.dailies,
         });
 

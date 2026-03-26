@@ -1,12 +1,13 @@
 import { Visibility } from '@flystorage/file-storage';
 import file from '../../utils/file.js';
 import storage from '../../common/aws-storage/index.js';
-import { CONTENT_PHOTO_HEIGHT, CONTENT_PHOTO_WIDTH, PFPLAN_PHOTO_PATH, CONTENT_CATEGORIES_TYPE } from '../../constants/index.js';
+import { CONTENT_PHOTO_HEIGHT, CONTENT_PHOTO_WIDTH, PFPLAN_PHOTO_PATH, PFPLAN_MEDIA_PATH, CONTENT_CATEGORIES_TYPE } from '../../constants/index.js';
 
 export default (sequelize, DataTypes) => {
     const handleUpload = async (instance) => {
-        const [photo] = await Promise.all([
+        const [photo, media] = await Promise.all([
             file.prepareUpload(instance.photo, { resize: { width: CONTENT_PHOTO_WIDTH, height: CONTENT_PHOTO_HEIGHT } }),
+            file.prepareUpload(instance.media_upload),
         ]);
 
         const uploads = [];
@@ -16,6 +17,13 @@ export default (sequelize, DataTypes) => {
         if (photo) {
             instance.photo = `${PFPLAN_PHOTO_PATH}/${photo.upload.filename}`;
             uploads.push(storage.write(instance.photo, photo.upload.data, { mimeType: photo.upload.mimetype, visibility: Visibility.PRIVATE }));
+        }
+
+        if (media) {
+            instance.media_upload = `${PFPLAN_MEDIA_PATH}/${media.upload.filename}`;
+            uploads.push(
+                storage.write(instance.media_upload, media.upload.data, { mimeType: media.upload.mimetype, visibility: Visibility.PRIVATE }),
+            );
         }
 
         if (uploads.length) {
@@ -31,6 +39,10 @@ export default (sequelize, DataTypes) => {
             toRemove.push(storage.deleteFile(originalValues.photo));
         }
 
+        if (instance.changed('media_upload') && instance.media_upload && originalValues.media_upload) {
+            toRemove.push(storage.deleteFile(originalValues.media_upload));
+        }
+
         if (toRemove.length) {
             await Promise.all(toRemove);
         }
@@ -40,6 +52,10 @@ export default (sequelize, DataTypes) => {
 
         if (instance.photo) {
             toRemove.push(storage.deleteFile(instance.photo));
+        }
+
+        if (instance.media_upload) {
+            toRemove.push(storage.deleteFile(instance.media_upload));
         }
 
         if (toRemove.length) {
@@ -67,6 +83,12 @@ export default (sequelize, DataTypes) => {
                 type: DataTypes.TEXT('long'),
             },
             photo: {
+                type: DataTypes.STRING(300),
+            },
+            media_url: {
+                type: DataTypes.STRING(300),
+            },
+            media_upload: {
                 type: DataTypes.STRING(300),
             },
             user_id: {

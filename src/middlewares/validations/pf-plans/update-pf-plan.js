@@ -70,6 +70,8 @@ export default ({ exerciseService, educationService, pfPlanService, selectionSer
             return true;
         }),
     ...commonValidation.photoValidation({ field: 'photo', file: file }),
+    commonValidation.mediaUrlValidation({ file }),
+    commonValidation.mediaUploadValidation({ file }),
     body('dailies')
         .if(body('dailies').exists({ value: 'falsy' }))
         .customSanitizer((value) => {

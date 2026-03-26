@@ -18,7 +18,6 @@ export default class PfPlanController {
         const list = await this.pfPlanService.list({
             ...req.query,
             auth: req.auth,
-            is_custom: false,
             user_id: [null, req.auth.user_id],
             include: ['status', 'categories', 'user_pf_plan_progress', 'user_favorite_pf_plans', 'user_pf_plan'],
             status_id: PUBLISHED_PF_PLAN_STATUS_ID,
