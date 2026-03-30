@@ -7,10 +7,6 @@ import {
     USER_ACCOUNT_TYPE_ID,
     ACTIVE_STATUS_ID,
     INACTIVE_STATUS_ID,
-    ADMIN_ACCOUNT_TYPE_ID,
-    USER_PHOTO_PATH,
-    USER_PHOTO_HEIGHT,
-    USER_PHOTO_WIDTH,
     ASSET_URL,
     S3_OBJECT_URL,
     FREE_USER_TYPE_ID,
@@ -23,18 +19,28 @@ import {
     MONTHLY_PERIOD_UNIT,
     MONTHLY_PERIOD_LABEL_FORMAT,
     WEEKLY_PERIOD_LABEL_FORMAT,
-    EXPIRED_PURCHASE_STATUS,
     CANCELLED_PURCHASE_STATUS,
-    SUBSCRIPTION_PRODUCTS,
     CONVERSION_API_EVENTS,
     ROLES,
-    STRIPE_PAYMENT_PLATFORM,
     USER_EXPORT_PATH,
 } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 
 export default class UserService {
-    constructor({ logger, database, password, storage, file, helper, notificationService, facebookPixel, queryBuilder, stripe, awsStorage }) {
+    constructor({
+        logger,
+        database,
+        password,
+        storage,
+        file,
+        helper,
+        notificationService,
+        facebookPixel,
+        queryBuilder,
+        stripe,
+        awsStorage,
+        mailingListService,
+    }) {
         this.database = database;
         this.logger = logger;
         this.password = password;
@@ -46,6 +52,7 @@ export default class UserService {
         this.queryBuilder = queryBuilder;
         this.stripe = stripe;
         this.awsStorage = awsStorage;
+        this.mailingListService = mailingListService;
     }
 
     /**
@@ -486,7 +493,13 @@ export default class UserService {
             user.stripe_id = customer.id;
             user.save();
 
-            this.notificationService.createNotification({ userId: user.id, descriptionId: NOTIFICATIONS.WELCOME });
+            this.notificationService.createNotification({ userId: user.id, descriptionId: NOTIFICATIONS.WELCOME }).catch((error) => {
+                this.logger.error('Failed to create welcome notification.', error);
+            });
+
+            this.mailingListService.addProfileToList(user.id).catch((error) => {
+                this.logger.error('Failed to add profile to mailing list.', error);
+            });
 
             return user;
         } catch (error) {
