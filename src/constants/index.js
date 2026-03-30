@@ -1,3 +1,5 @@
+export const IS_PRODUCTION = process.env.APP_ENV === 'production';
+
 export const DATE_FORMAT = 'yyyy-MM-dd';
 
 export const DATETIME_FORMAT = 'yyyy-MM-dd HH:mm:ss';
@@ -345,3 +347,5 @@ export const ROLES = {
 };
 
 export const INVITE_VISIT_DISCOUNT = 50;
+
+export const PELVIC_FLOOR_PRO_MAILING_LIST_NAME = 'Pelvic Floor Pro Users';

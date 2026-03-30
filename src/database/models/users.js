@@ -61,6 +61,10 @@ export default (sequelize, DataTypes) => {
             default_card_id: {
                 type: DataTypes.STRING(100),
             },
+            klaviyo_id: {
+                type: DataTypes.STRING(100),
+                unique: true,
+            },
             status_id: {
                 type: DataTypes.INTEGER,
                 comment: 'see statuses table',
