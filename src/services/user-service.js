@@ -160,6 +160,7 @@ export default class UserService {
      * @param {string=} filter.search User account name, email
      * @param {number[]} filter.statusId User account status id
      * @param {number} filter.provider_id Provider whole added the user
+     * @param {number} filter.type_id User account account type id
      * @param {Array=} filter.sort Field and order to be use for sorting
      * @example [ [ {field}:{order} ] ]
      * @param {number=} filter.page Page for list to navigate
@@ -196,6 +197,7 @@ export default class UserService {
                     },
                 }),
                 ...builder.allowedFilter('provider_id'),
+                ...builder.allowedFilter('type_id'),
             },
         };
 

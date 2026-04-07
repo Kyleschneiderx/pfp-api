@@ -109,6 +109,7 @@ export default class UserController {
             name: req.query.name,
             search: req.query.search,
             statusId: req.query.status_id,
+            type_id: req.query.type_id,
             sort: req.query.sort,
             page: req.query.page ?? REPORT_DEFAULT_PAGE,
             pageItems: req.query.page_items ?? REPORT_DEFAULT_ITEMS,
