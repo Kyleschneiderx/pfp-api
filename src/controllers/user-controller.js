@@ -57,6 +57,7 @@ export default class UserController {
             inviter_id: req.body.inviter_id,
             verified_at: null,
             last_login_at: now,
+            category_id: req.body.category_id,
         };
 
         if (req.body.google_id !== undefined || req.body.apple_id !== undefined) {
@@ -322,6 +323,17 @@ export default class UserController {
 
         if (req.body.device_token !== undefined) {
             await this.notificationService.addUserDeviceToken(req.auth.user_id, req.body.device_token);
+        }
+
+        if (req.body.category_id) {
+            user.save(user.id, {
+                metadata: {
+                    ...user.metadata,
+                    category_id: req.body.category_id,
+                },
+            }).catch((error) => {
+                this.logger.error('Failed to update user metadata.', error);
+            });
         }
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.SETUP_PASSWORD, {

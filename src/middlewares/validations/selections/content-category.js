@@ -4,6 +4,8 @@ export default ({ selectionService, miscellaneousService }) => {
     const rules = [
         body('description')
             .trim()
+            .optional()
+            .if(body('description').not().isEmpty())
             .exists({ values: 'falsy' })
             .withMessage('Description is required.')
             .isString()
