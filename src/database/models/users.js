@@ -65,6 +65,11 @@ export default (sequelize, DataTypes) => {
                 type: DataTypes.STRING(100),
                 unique: true,
             },
+            metadata: {
+                type: DataTypes.JSON,
+                defaultValue: {},
+                allowNull: false,
+            },
             status_id: {
                 type: DataTypes.INTEGER,
                 comment: 'see statuses table',

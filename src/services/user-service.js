@@ -419,6 +419,7 @@ export default class UserService {
      * @param {number=} data.trimester User account trimester
      * @param {string=} data.gender User account gender
      * @param {Date=} data.verified_at User account verified date
+     * @param {number[]=} data.category_id User account category ids
      * @returns {Promise<Users>} Users model instance
      * @throws {InternalServerError} If failed to process photo
      * @throws {InternalServerError} If failed to create user account
@@ -440,6 +441,9 @@ export default class UserService {
                     inviter_id: data.inviter_id,
                     last_login_at: data.last_login_at,
                     roles: [{ role_id: ROLES.USER }],
+                    metadata: {
+                        category_id: data.category_id,
+                    },
                     user_profile: {
                         name: data.name,
                         contact_number: data.contact_number ?? null,
