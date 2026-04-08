@@ -48,6 +48,20 @@ describe('Admin PF Plan Feature', () => {
 
             expect(res.statusCode).toBe(400);
         });
+
+        it('should create pf plan without photo using default image', async () => {
+            const name = `No Photo PF Plan ${Date.now()}`;
+            const res = await app.post('/api/admin/pf-plans').set('Authorization', `Bearer ${adminToken}`).type('form').send({
+                name,
+                description: 'Test Description',
+                content: 'Content',
+                status_id: 4,
+                is_custom: 'false',
+            });
+
+            expect(res.statusCode).toBe(201);
+            expect(res.body.photo).toBeTruthy();
+        });
     });
 
     describe('GET /api/admin/pf-plans', () => {

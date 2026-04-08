@@ -1,3 +1,7 @@
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { Sequelize } from 'sequelize';
 import * as dateFns from 'date-fns';
 import * as dateFnsUtc from '@date-fns/utc';
@@ -20,6 +24,60 @@ import {
     CONTENT_PHOTO_HEIGHT,
 } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
+
+const pfPlanDefaultPhotoPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../templates/assets/pf-plan-default.png');
+
+let pfPlanDefaultPhotoCache;
+
+function getDefaultPfPlanPhotoFile() {
+    if (!pfPlanDefaultPhotoCache) {
+        const data = fs.readFileSync(pfPlanDefaultPhotoPath);
+        pfPlanDefaultPhotoCache = {
+            raw: data,
+            mimetype: 'image/png',
+            name: 'pf-plan-default.png',
+            md5: crypto.createHash('md5').update(data).digest('hex'),
+        };
+    }
+
+    const data = Buffer.from(pfPlanDefaultPhotoCache.raw);
+
+    return {
+        name: pfPlanDefaultPhotoCache.name,
+        data,
+        size: data.length,
+        encoding: '7bit',
+        tempFilePath: '',
+        truncated: false,
+        mimetype: pfPlanDefaultPhotoCache.mimetype,
+        md5: pfPlanDefaultPhotoCache.md5,
+        mv: (filePath, callback) => {
+            const dir = path.dirname(filePath);
+            if (dir !== '.' && dir !== '') {
+                fs.mkdirSync(dir, { recursive: true });
+            }
+            if (typeof callback === 'function') {
+                fs.writeFile(filePath, data, callback);
+                return undefined;
+            }
+            return new Promise((resolve, reject) => {
+                fs.writeFile(filePath, data, (err) => {
+                    if (err) reject(err);
+                    else resolve();
+                });
+            });
+        },
+    };
+}
+
+function shouldUseDefaultPfPlanPhoto(photo) {
+    if (photo == null || photo === '') return true;
+    if (typeof photo !== 'object') return true;
+    const raw = photo.data;
+    if (raw == null) return true;
+    const len = Buffer.isBuffer(raw) ? raw.length : raw.byteLength;
+    return !len;
+}
 
 export default class PfPlanService {
     constructor({ logger, database, helper, storage, notificationService, file, queryBuilder, awsStorage }) {
@@ -199,6 +257,10 @@ export default class PfPlanService {
      * @throws {InternalServerError} If failed to create PF plan
      */
     async create(data) {
+        if (shouldUseDefaultPfPlanPhoto(data.photo)) {
+            data.photo = getDefaultPfPlanPhotoFile();
+        }
+
         const t = await this.database.transaction();
         try {
             const pfPlan = await this.database.models.PfPlans.create(
@@ -336,6 +398,10 @@ export default class PfPlanService {
         let storeResponse;
         let mediaStoreResponse;
         try {
+            if (shouldUseDefaultPfPlanPhoto(data.photo)) {
+                data.photo = getDefaultPfPlanPhotoFile();
+            }
+
             if (data.photo) {
                 data.photo.data = await this.file.resizeImage(data.photo?.data, CONTENT_PHOTO_WIDTH, CONTENT_PHOTO_HEIGHT);
             }
