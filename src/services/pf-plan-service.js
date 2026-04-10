@@ -9,8 +9,6 @@ import { v4 as uuid } from 'uuid';
 import {
     PFPLAN_PHOTO_PATH,
     PFPLAN_MEDIA_PATH,
-    ASSET_URL,
-    S3_OBJECT_URL,
     ADMIN_ACCOUNT_TYPE_ID,
     PUBLISHED_PF_PLAN_STATUS_ID,
     FAVORITE_PF_PLAN_STATUS,

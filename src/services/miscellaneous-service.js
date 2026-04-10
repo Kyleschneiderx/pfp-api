@@ -13,15 +13,15 @@ import {
     PAGES_TO_TRACK,
     ACTIVE_PURCHASE_STATUS,
     CONVERSION_API_EVENTS,
-    PUBLISHED_PF_PLAN_STATUS_ID,
     DATETIME_FORMAT,
     STRIPE_PAYMENT_PLATFORM,
+    APP_OPEN_URL,
 } from '../constants/index.js';
 import { WEBHOOK_EVENTS as REVENUECAT_WEBHOOK_EVENTS, CANCELLATION_REASON as REVENUECAT_CANCELLATION_REASON } from '../common/revenuecat/index.js';
 import * as exceptions from '../exceptions/index.js';
 
 export default class MiscellaneousService {
-    constructor({ logger, database, inAppPurchase, revenuecat, facebookPixel, helper, stripe, keyManager }) {
+    constructor({ logger, database, inAppPurchase, revenuecat, facebookPixel, helper, stripe, keyManager, emailService }) {
         this.database = database;
         this.logger = logger;
         this.inAppPurchase = inAppPurchase;
@@ -30,6 +30,7 @@ export default class MiscellaneousService {
         this.helper = helper;
         this.stripe = stripe;
         this.keyManager = keyManager;
+        this.emailService = emailService;
     }
 
     /**
@@ -1032,7 +1033,9 @@ export default class MiscellaneousService {
                 throw new exceptions.InternalServerError('Subscription does not exist.');
             }
 
-            const user = await this.database.models.Users.findOne({ where: { id: appUserId } });
+            const isTrial = event.period_type?.toLowerCase() === 'trial';
+
+            const user = await this.database.models.Users.findOne({ where: { id: appUserId }, include: ['user_profile'] });
 
             const updateUserSubscriptionPayload = {
                 ...(event.original_transaction_id && { original_reference: event.original_transaction_id }),
@@ -1050,6 +1053,20 @@ export default class MiscellaneousService {
 
             if (event.type === REVENUECAT_WEBHOOK_EVENTS.INITIAL_PURCHASE) {
                 updateUserSubscriptionPayload.response = JSON.stringify(event);
+
+                if (isTrial) {
+                    this.emailService
+                        .sendWelcomeEmail({
+                            link: `${APP_OPEN_URL}`,
+                            receiver: {
+                                address: user.email,
+                                name: user.user_profile.name,
+                            },
+                        })
+                        .catch((error) => {
+                            this.logger.error('Failed to send welcome email.', error);
+                        });
+                }
             }
 
             if (event.period_type?.toLowerCase() === 'trial') {

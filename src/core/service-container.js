@@ -211,6 +211,7 @@ export default async () => {
             chatAiService: serviceContainer.chatAiService,
             stripe: serviceContainer.stripe,
             keyManager: serviceContainer.keyManager,
+            emailService: serviceContainer.emailService,
         }),
         statsService: new services.StatsService({
             logger: serviceContainer.logger,

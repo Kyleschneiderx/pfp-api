@@ -1,4 +1,4 @@
-import { ACTIVE_STATUS_ID, APP_OPEN_URL, SYSTEM_AUDITS } from '../constants/index.js';
+import { ACTIVE_STATUS_ID, SYSTEM_AUDITS } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 import PfPlanResource from '../resources/pf-plan-resource.js';
 import UserPromoCodeResource from '../resources/user-promo-code-resource.js';
@@ -83,14 +83,6 @@ export default class UserController {
         this.loggerService.logSystemAudit(user.id, SYSTEM_AUDITS.REGISTER, {
             resource_id: user.id,
             resource_type: user.constructor.getTableName(),
-        });
-
-        this.emailService.sendWelcomeEmail({
-            link: `${APP_OPEN_URL}`,
-            receiver: {
-                address: user.email,
-                name: user.dataValues.user_profile.name,
-            },
         });
 
         return res.status(201).json({
