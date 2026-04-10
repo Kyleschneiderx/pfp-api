@@ -54,7 +54,7 @@ export default ({ exerciseService, selectionService, file, educationService, pfP
         .withMessage('Trimester should be 1 - 4.'),
     body('content').trim().exists({ value: 'falsy' }).isString().withMessage('Content should be string.'),
     commonValidation.statusIdValidation({ selectionService, allowedStatuses: [DRAFT_PF_PLAN_STATUS_ID, PUBLISHED_PF_PLAN_STATUS_ID] }),
-    ...commonValidation.photoValidation({ field: 'photo', file: file, isRequired: true }),
+    ...commonValidation.photoValidation({ field: 'photo', file: file, isRequired: false }),
     commonValidation.mediaUrlValidation({ file }),
     commonValidation.mediaUploadValidation({ file }),
     body('dailies')

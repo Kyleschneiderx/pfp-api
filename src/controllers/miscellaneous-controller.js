@@ -10,15 +10,15 @@ export default class MiscellaneousController {
         this.stripe = stripe;
     }
 
-    async handleGetPrivacyPolicyRoute({ req, res }) {
+    async handleGetPrivacyPolicyRoute({ res }) {
         return res.json(await this.miscellaneousService.getPrivacyPolicy());
     }
 
-    async handleGetAboutAppRoute({ req, res }) {
+    async handleGetAboutAppRoute({ res }) {
         return res.json(await this.miscellaneousService.getAboutApp());
     }
 
-    async handleGetSurveyQuestionsRoute({ req, res }) {
+    async handleGetSurveyQuestionsRoute({ res }) {
         return res.json(await this.miscellaneousService.getSurveyQuestions());
     }
 

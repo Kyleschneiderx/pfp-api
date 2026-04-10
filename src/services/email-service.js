@@ -266,7 +266,7 @@ export default class EmailService {
             return await this.smtp.send({
                 from: `${process.env.SMTP_SENDER_NAME} <${process.env.SMTP_SENDER_EMAIL}>`,
                 to: data.receiver,
-                subject: `Welcome to ${process.env.APP_NAME} ${data.receiver.name}`,
+                subject: `[${process.env.APP_NAME}] Let's Get Started!`,
                 html: template,
             });
         } catch (error) {
