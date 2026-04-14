@@ -13,7 +13,7 @@ export default class MailingListService {
     }
 
     _canProceedAction() {
-        return IS_PRODUCTION || true;
+        return IS_PRODUCTION;
     }
 
     async _getListIdByName(name) {
