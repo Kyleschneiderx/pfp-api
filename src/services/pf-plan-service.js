@@ -815,7 +815,7 @@ export default class PfPlanService {
                         ...builder.allowedFilter({ field: 'user_id', op: 'or', callback: (value) => [...(Array.isArray(value) ? value : [value])] }),
                     },
                     paranoid: !filter.with_archive ?? true,
-                    ...builder.allowedSort(['id']),
+                    ...builder.allowedSort(['id', 'trimester']),
                     ...builder.allowedPaginate(),
                 }),
             );
