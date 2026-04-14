@@ -17,7 +17,7 @@ import stripe from '../common/stripe/index.js';
 import awsStorage from '../common/aws-storage/index.js';
 import openai from '../common/openai/index.js';
 import luma from '../common/luma/index.js';
-import klaviyo from '../common/klaviyo/index.js';
+import sendgrid from '../common/sendgrid/index.js';
 
 export default async () => {
     const logger = createLogger();
@@ -74,7 +74,7 @@ export default async () => {
         routeResolver: utils.RouteResolver.init({ resourceResolver: resourceResolver }),
         twoFA: utils.TwoFA,
         luma: luma,
-        klaviyo: klaviyo,
+        sendgrid: sendgrid,
     };
 
     Object.assign(serviceContainer, {
@@ -127,7 +127,7 @@ export default async () => {
         mailingListService: new services.MailingListService({
             logger: serviceContainer.logger,
             database: serviceContainer.database,
-            klaviyo: serviceContainer.klaviyo,
+            sendgrid: serviceContainer.sendgrid,
         }),
     });
 
