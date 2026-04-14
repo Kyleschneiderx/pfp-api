@@ -520,6 +520,10 @@ export default async () => {
             userService: serviceContainer.userService,
             loggerService: serviceContainer.loggerService,
         }),
+        opengraphController: new controllers.OpengraphController({
+            database: serviceContainer.database,
+            userService: serviceContainer.userService,
+        }),
         miscellaneousController: new controllers.MiscellaneousController({
             logger: serviceContainer.logger,
             miscellaneousService: serviceContainer.miscellaneousService,

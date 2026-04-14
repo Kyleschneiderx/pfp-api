@@ -16,6 +16,10 @@ export default class PfPlanController {
 
     async handleGetPfPlansRoute({ req, res }) {
         const list = await this.pfPlanService.list({
+            sort: [
+                ['trimester', 'DESC'],
+                ['id', 'DESC'],
+            ],
             ...req.query,
             auth: req.auth,
             user_id: [null, req.auth.user_id],
