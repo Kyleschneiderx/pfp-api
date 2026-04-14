@@ -6,6 +6,7 @@ import encryptKeyRotation from './encrypt-key-rotation.js';
 import meetingReminder from './meeting-reminder.js';
 import cleanupApiLogs from './cleanup-api-logs.js';
 import cleanupExpiredMeeting from './cleanup-expired-meeting.js';
+import syncSendgridContactJobs from './sync-sendgrid-contact-jobs.js';
 
 export default (container) => [
     deactivateInactiveAccounts(container),
@@ -17,4 +18,5 @@ export default (container) => [
     meetingReminder(container),
     cleanupApiLogs(container),
     cleanupExpiredMeeting(container),
+    syncSendgridContactJobs(container),
 ];

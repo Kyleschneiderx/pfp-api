@@ -13,8 +13,8 @@ export default ({ userService, file }) => [
         }),
     body('name').trim().exists({ values: 'falsy' }).withMessage('Name is required.').isString().isLength({ max: 150 }),
     body('birthdate')
-        .trim()
         .if(body('birthdate').exists({ values: 'falsy' }))
+        .trim()
         .isDate()
         .withMessage('Birthdate should be a valid date.')
         .isISO8601()

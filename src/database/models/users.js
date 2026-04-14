@@ -63,7 +63,12 @@ export default (sequelize, DataTypes) => {
             },
             klaviyo_id: {
                 type: DataTypes.STRING(100),
-                unique: true,
+            },
+            sendgrid_id: {
+                type: DataTypes.STRING(100),
+            },
+            sendgrid_job_id: {
+                type: DataTypes.STRING(100),
             },
             metadata: {
                 type: DataTypes.JSON,
