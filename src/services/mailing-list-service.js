@@ -127,20 +127,21 @@ export default class MailingListService {
         }
 
         let mainId;
-        let paywallId;
-        let payingId;
+        // TEMP: paywall / paying segmentation disabled — all users upserted to main list only
+        // let paywallId;
+        // let payingId;
         try {
             mainId = await this._getListIdByName(SENDGRID_LIST_PELVIC_FLOOR_PRO_USERS);
-            paywallId = await this._getListIdByName(SENDGRID_LIST_PAYWALL_NO_TRIAL_START);
-            payingId = await this._getListIdByName(SENDGRID_LIST_PFP_PAYING_USER);
+            // paywallId = await this._getListIdByName(SENDGRID_LIST_PAYWALL_NO_TRIAL_START);
+            // payingId = await this._getListIdByName(SENDGRID_LIST_PFP_PAYING_USER);
         } catch {
             return;
         }
 
-        if (!paywallId || !payingId) {
-            this.logger.error('SendGrid paywall or paying list id missing.', { paywallId, payingId });
-            return;
-        }
+        // if (!paywallId || !payingId) {
+        //     this.logger.error('SendGrid paywall or paying list id missing.', { paywallId, payingId });
+        //     return;
+        // }
 
         let mainListId = mainId;
         if (!mainListId) {
@@ -156,20 +157,21 @@ export default class MailingListService {
             return;
         }
 
-        let contactId = user.sendgrid_id;
-        if (!contactId) {
-            const key = user.email.toLowerCase();
-            try {
-                const map = await this.sendgrid.getContactsByEmail([key]);
-                contactId = map[key] ?? null;
-            } catch (error) {
-                this.logger.error('Failed to resolve SendGrid contact by email.', error);
-            }
-        }
+        // let contactId = user.sendgrid_id;
+        // if (!contactId) {
+        //     const key = user.email.toLowerCase();
+        //     try {
+        //         const map = await this.sendgrid.getContactsByEmail([key]);
+        //         contactId = map[key] ?? null;
+        //     } catch (error) {
+        //         this.logger.error('Failed to resolve SendGrid contact by email.', error);
+        //     }
+        // }
 
-        const isPremium = user.type_id === PREMIUM_USER_TYPE_ID;
-        const addListIds = isPremium ? [mainListId, payingId] : [mainListId, paywallId];
-        const removeFromListId = isPremium ? paywallId : payingId;
+        // const isPremium = user.type_id === PREMIUM_USER_TYPE_ID;
+        // const addListIds = isPremium ? [mainListId, payingId] : [mainListId, paywallId];
+        // const removeFromListId = isPremium ? paywallId : payingId;
+        const addListIds = [mainListId];
 
         try {
             await this._upsertSendGridContactOnLists(user, addListIds);
@@ -178,13 +180,13 @@ export default class MailingListService {
             return;
         }
 
-        if (contactId) {
-            try {
-                await this.sendgrid.removeContactsFromList(removeFromListId, [contactId]);
-            } catch (error) {
-                this.logger.error('Failed to remove SendGrid contact from segment list.', error);
-            }
-        }
+        // if (contactId) {
+        //     try {
+        //         await this.sendgrid.removeContactsFromList(removeFromListId, [contactId]);
+        //     } catch (error) {
+        //         this.logger.error('Failed to remove SendGrid contact from segment list.', error);
+        //     }
+        // }
     }
 
     async removeEndUserFromSegmentLists({ email, sendgridId, accountTypeId }) {
