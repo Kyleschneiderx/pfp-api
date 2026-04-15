@@ -1,3 +1,32 @@
+import { Op } from 'sequelize';
+import { USER_ACCOUNT_TYPE_ID } from '../../constants/index.js';
+import { notifyUserIdsForSendgridSync } from '../../utils/sendgrid-user-sync-bridge.js';
+
+function userIdsFromBulkUpdateWhere(where) {
+    if (!where || typeof where !== 'object') {
+        return [];
+    }
+    if (typeof where.id === 'number') {
+        return [where.id];
+    }
+    if (where.id?.[Op.in] && Array.isArray(where.id[Op.in])) {
+        return where.id[Op.in];
+    }
+    return [];
+}
+
+function scheduleSendgridSyncAfterCommit(userIds, transaction) {
+    if (!userIds?.length) {
+        return;
+    }
+    const run = () => notifyUserIdsForSendgridSync(userIds);
+    if (transaction && typeof transaction.afterCommit === 'function') {
+        transaction.afterCommit(run);
+    } else {
+        run();
+    }
+}
+
 export default (sequelize, DataTypes) => {
     const model = sequelize.define(
         'Users',
@@ -142,6 +171,32 @@ export default (sequelize, DataTypes) => {
                         exclude: fields ?? [],
                     },
                 }),
+            },
+            hooks: {
+                beforeCreate(instance) {
+                    if (instance.account_type_id === USER_ACCOUNT_TYPE_ID && instance.email) {
+                        instance._syncSendgridMarketingLists = true;
+                    }
+                },
+                beforeUpdate(instance) {
+                    if (instance.changed('type_id') && instance.account_type_id === USER_ACCOUNT_TYPE_ID) {
+                        instance._syncSendgridMarketingLists = true;
+                    }
+                },
+                afterSave(instance, options) {
+                    if (!instance._syncSendgridMarketingLists) {
+                        return;
+                    }
+                    delete instance._syncSendgridMarketingLists;
+                    scheduleSendgridSyncAfterCommit([instance.id], options.transaction);
+                },
+                async afterBulkUpdate(options) {
+                    if (options?.attributes?.type_id === undefined) {
+                        return;
+                    }
+                    const ids = userIdsFromBulkUpdateWhere(options.where);
+                    scheduleSendgridSyncAfterCommit(ids, options.transaction);
+                },
             },
         },
     );

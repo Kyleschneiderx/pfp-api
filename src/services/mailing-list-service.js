@@ -1,5 +1,12 @@
 import { Op } from 'sequelize';
-import { IS_PRODUCTION, PELVIC_FLOOR_PRO_MAILING_LIST_NAME } from '../constants/index.js';
+import {
+    IS_PRODUCTION,
+    SENDGRID_LIST_PELVIC_FLOOR_PRO_USERS,
+    SENDGRID_LIST_PAYWALL_NO_TRIAL_START,
+    SENDGRID_LIST_PFP_PAYING_USER,
+    USER_ACCOUNT_TYPE_ID,
+    PREMIUM_USER_TYPE_ID,
+} from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 import { parseFullName } from 'parse-full-name';
 
@@ -25,7 +32,7 @@ export default class MailingListService {
         }
     }
 
-    async _createSendGridProfile(user, listId) {
+    async _upsertSendGridContactOnLists(user, listIds) {
         try {
             const parsedFullName = parseFullName(user.user_profile?.name);
             let userCategoryIds = user.metadata?.category_id;
@@ -47,7 +54,7 @@ export default class MailingListService {
             }
 
             const upsertResult = await this.sendgrid.upsertContacts({
-                list_ids: [listId],
+                list_ids: listIds,
                 contacts: [
                     {
                         email: user.email,
@@ -71,38 +78,9 @@ export default class MailingListService {
 
             return upsertResult;
         } catch (error) {
-            this.logger.error('Failed to create SendGrid profile.', error);
-            throw new exceptions.InternalServerError('Failed to create SendGrid profile.', error);
+            this.logger.error('Failed to upsert SendGrid contact.', error);
+            throw new exceptions.InternalServerError('Failed to upsert SendGrid contact.', error);
         }
-    }
-
-    /**
-     * Create tag
-     *
-     * @param {object} options - Options
-     * @param {string} options.name Tag name
-     * @returns {Promise<Object|void>} Tag (not supported with SendGrid)
-     */
-    async createTag(options) {
-        if (!this._canProceedAction()) {
-            return;
-        }
-
-        this.logger.warn('createTag is not supported when using SendGrid Marketing; skipping.', { name: options?.name });
-    }
-
-    /**
-     * Remove tag
-     *
-     * @param {string} tagId Tag id
-     * @returns {Promise<void>}
-     */
-    async removeTag(tagId) {
-        if (!this._canProceedAction()) {
-            return;
-        }
-
-        this.logger.warn('removeTag is not supported when using SendGrid Marketing; skipping.', { tagId });
     }
 
     async createList(options) {
@@ -111,7 +89,7 @@ export default class MailingListService {
         }
 
         try {
-            const name = options?.name ?? PELVIC_FLOOR_PRO_MAILING_LIST_NAME;
+            const name = options?.name ?? SENDGRID_LIST_PELVIC_FLOOR_PRO_USERS;
             const existingId = await this._getListIdByName(name);
 
             if (existingId) {
@@ -128,7 +106,7 @@ export default class MailingListService {
         }
     }
 
-    async addProfileToList(userId, listName = PELVIC_FLOOR_PRO_MAILING_LIST_NAME) {
+    async syncEndUserMarketingListsByType(userId) {
         if (!this._canProceedAction()) {
             return;
         }
@@ -140,33 +118,117 @@ export default class MailingListService {
             include: ['user_profile'],
         });
 
-        if (!user) {
+        if (!user?.email) {
             return;
         }
 
-        if (user.sendgrid_id || user.sendgrid_job_id) {
+        if (user.account_type_id !== USER_ACCOUNT_TYPE_ID) {
             return;
         }
 
+        let mainId;
+        let paywallId;
+        let payingId;
         try {
-            let listId = await this._getListIdByName(listName);
+            mainId = await this._getListIdByName(SENDGRID_LIST_PELVIC_FLOOR_PRO_USERS);
+            paywallId = await this._getListIdByName(SENDGRID_LIST_PAYWALL_NO_TRIAL_START);
+            payingId = await this._getListIdByName(SENDGRID_LIST_PFP_PAYING_USER);
+        } catch {
+            return;
+        }
 
-            if (!listId) {
-                const list = await this.createList({ name: listName });
-                listId = list?.id ?? (await this._getListIdByName(listName));
-            }
+        if (!paywallId || !payingId) {
+            this.logger.error('SendGrid paywall or paying list id missing.', { paywallId, payingId });
+            return;
+        }
 
-            if (!listId) {
+        let mainListId = mainId;
+        if (!mainListId) {
+            try {
+                const list = await this.createList({ name: SENDGRID_LIST_PELVIC_FLOOR_PRO_USERS });
+                mainListId = list?.id ?? (await this._getListIdByName(SENDGRID_LIST_PELVIC_FLOOR_PRO_USERS));
+            } catch {
                 return;
             }
+        }
 
-            await this._createSendGridProfile(user, listId);
-        } catch (error) {
-            if (error instanceof exceptions.InternalServerError) {
-                throw error;
+        if (!mainListId) {
+            return;
+        }
+
+        let contactId = user.sendgrid_id;
+        if (!contactId) {
+            const key = user.email.toLowerCase();
+            try {
+                const map = await this.sendgrid.getContactsByEmail([key]);
+                contactId = map[key] ?? null;
+            } catch (error) {
+                this.logger.error('Failed to resolve SendGrid contact by email.', error);
             }
-            this.logger.error('Failed to add profile to list.', error);
-            throw new exceptions.InternalServerError('Failed to add profile to list.', error);
+        }
+
+        const isPremium = user.type_id === PREMIUM_USER_TYPE_ID;
+        const addListIds = isPremium ? [mainListId, payingId] : [mainListId, paywallId];
+        const removeFromListId = isPremium ? paywallId : payingId;
+
+        try {
+            await this._upsertSendGridContactOnLists(user, addListIds);
+        } catch (error) {
+            this.logger.error('Failed to upsert SendGrid contact for segmentation.', error);
+            return;
+        }
+
+        if (contactId) {
+            try {
+                await this.sendgrid.removeContactsFromList(removeFromListId, [contactId]);
+            } catch (error) {
+                this.logger.error('Failed to remove SendGrid contact from segment list.', error);
+            }
+        }
+    }
+
+    async removeEndUserFromSegmentLists({ email, sendgridId, accountTypeId }) {
+        if (!this._canProceedAction()) {
+            return;
+        }
+
+        if (accountTypeId !== USER_ACCOUNT_TYPE_ID) {
+            return;
+        }
+
+        let contactId = sendgridId;
+        const emailKey = email?.toLowerCase();
+        if (!contactId && emailKey) {
+            try {
+                const map = await this.sendgrid.getContactsByEmail([emailKey]);
+                contactId = map[emailKey] ?? null;
+            } catch (error) {
+                this.logger.error('Failed to resolve SendGrid contact for list removal.', error);
+                return;
+            }
+        }
+
+        if (!contactId) {
+            return;
+        }
+
+        let mainId;
+        let paywallId;
+        let payingId;
+        try {
+            mainId = await this._getListIdByName(SENDGRID_LIST_PELVIC_FLOOR_PRO_USERS);
+            paywallId = await this._getListIdByName(SENDGRID_LIST_PAYWALL_NO_TRIAL_START);
+            payingId = await this._getListIdByName(SENDGRID_LIST_PFP_PAYING_USER);
+        } catch {
+            return;
+        }
+
+        for (const listId of [mainId, paywallId, payingId].filter(Boolean)) {
+            try {
+                await this.sendgrid.removeContactsFromList(listId, [contactId]);
+            } catch (error) {
+                this.logger.error('Failed to remove user from SendGrid list on account delete.', { listId, error });
+            }
         }
     }
 
@@ -185,7 +247,6 @@ export default class MailingListService {
         for (const user of users) {
             try {
                 const job = await this.sendgrid.getImportJobStatus(user.sendgrid_job_id);
-                console.log(job);
                 const status = job?.status;
 
                 if (status === 'pending') {
@@ -207,6 +268,9 @@ export default class MailingListService {
                         user.sendgrid_id = contactId;
                         user.sendgrid_job_id = null;
                         await user.save();
+                        await this.syncEndUserMarketingListsByType(user.id).catch((error) => {
+                            this.logger.error('SendGrid post-import segmentation sync failed.', error);
+                        });
                     } else {
                         this.logger.error('SendGrid job completed but contact not found by email; clearing job id.', {
                             userId: user.id,

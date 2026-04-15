@@ -348,4 +348,8 @@ export const ROLES = {
 
 export const INVITE_VISIT_DISCOUNT = 50;
 
-export const PELVIC_FLOOR_PRO_MAILING_LIST_NAME = 'Pelvic Floor Pro Users';
+export const SENDGRID_LIST_PELVIC_FLOOR_PRO_USERS = 'Pelvic Floor Pro Users';
+
+export const SENDGRID_LIST_PAYWALL_NO_TRIAL_START = 'Paywall - No Trial Start';
+
+export const SENDGRID_LIST_PFP_PAYING_USER = 'PFP Paying User';
