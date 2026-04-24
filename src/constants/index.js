@@ -62,6 +62,8 @@ export const EMAIL_CONFIRMATION_URL = `${process.env.APP_URL}/verification/email
 
 export const WEB_RESET_PASSWORD_URL = `${process.env.WEB_URL}/reset-password`;
 
+export const DEEPLINK_URL = process.env.DEEPLINK_URL;
+
 export const APP_OPEN_URL = `${process.env.MOBILE_URL}/open`;
 
 export const APP_RESET_PASSWORD_URL = `${process.env.MOBILE_URL}/forgot-password/reset`;

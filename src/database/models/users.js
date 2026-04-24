@@ -173,29 +173,35 @@ export default (sequelize, DataTypes) => {
                 }),
             },
             hooks: {
+                // TEMP: hook-driven sync disabled — contacts are added explicitly via MailingListService
                 beforeCreate(instance) {
-                    if (instance.account_type_id === USER_ACCOUNT_TYPE_ID && instance.email) {
-                        instance._syncSendgridMarketingLists = true;
-                    }
+                    // if (instance.account_type_id === USER_ACCOUNT_TYPE_ID && instance.email) {
+                    //     instance._syncSendgridMarketingLists = true;
+                    // }
+                    void instance;
                 },
                 beforeUpdate(instance) {
-                    if (instance.changed('type_id') && instance.account_type_id === USER_ACCOUNT_TYPE_ID) {
-                        instance._syncSendgridMarketingLists = true;
-                    }
+                    // if (instance.changed('type_id') && instance.account_type_id === USER_ACCOUNT_TYPE_ID) {
+                    //     instance._syncSendgridMarketingLists = true;
+                    // }
+                    void instance;
                 },
                 afterSave(instance, options) {
-                    if (!instance._syncSendgridMarketingLists) {
-                        return;
-                    }
-                    delete instance._syncSendgridMarketingLists;
-                    scheduleSendgridSyncAfterCommit([instance.id], options.transaction);
+                    // if (!instance._syncSendgridMarketingLists) {
+                    //     return;
+                    // }
+                    // delete instance._syncSendgridMarketingLists;
+                    // scheduleSendgridSyncAfterCommit([instance.id], options.transaction);
+                    void instance;
+                    void options;
                 },
                 async afterBulkUpdate(options) {
-                    if (options?.attributes?.type_id === undefined) {
-                        return;
-                    }
-                    const ids = userIdsFromBulkUpdateWhere(options.where);
-                    scheduleSendgridSyncAfterCommit(ids, options.transaction);
+                    // if (options?.attributes?.type_id === undefined) {
+                    //     return;
+                    // }
+                    // const ids = userIdsFromBulkUpdateWhere(options.where);
+                    // scheduleSendgridSyncAfterCommit(ids, options.transaction);
+                    void options;
                 },
             },
         },

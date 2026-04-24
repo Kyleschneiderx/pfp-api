@@ -5,7 +5,8 @@ import {
     SENDGRID_LIST_PAYWALL_NO_TRIAL_START,
     SENDGRID_LIST_PFP_PAYING_USER,
     USER_ACCOUNT_TYPE_ID,
-    PREMIUM_USER_TYPE_ID,
+    // TODO: uncomment this when the paywall list automation is live
+    // PREMIUM_USER_TYPE_ID,
 } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 import { parseFullName } from 'parse-full-name';
@@ -127,21 +128,14 @@ export default class MailingListService {
         }
 
         let mainId;
-        // TEMP: paywall / paying segmentation disabled — all users upserted to main list only
+        // TODO: uncomment this when the paywall list automation is live
         // let paywallId;
-        // let payingId;
         try {
             mainId = await this._getListIdByName(SENDGRID_LIST_PELVIC_FLOOR_PRO_USERS);
             // paywallId = await this._getListIdByName(SENDGRID_LIST_PAYWALL_NO_TRIAL_START);
-            // payingId = await this._getListIdByName(SENDGRID_LIST_PFP_PAYING_USER);
         } catch {
             return;
         }
-
-        // if (!paywallId || !payingId) {
-        //     this.logger.error('SendGrid paywall or paying list id missing.', { paywallId, payingId });
-        //     return;
-        // }
 
         let mainListId = mainId;
         if (!mainListId) {
@@ -157,36 +151,60 @@ export default class MailingListService {
             return;
         }
 
-        // let contactId = user.sendgrid_id;
-        // if (!contactId) {
-        //     const key = user.email.toLowerCase();
-        //     try {
-        //         const map = await this.sendgrid.getContactsByEmail([key]);
-        //         contactId = map[key] ?? null;
-        //     } catch (error) {
-        //         this.logger.error('Failed to resolve SendGrid contact by email.', error);
-        //     }
+        // TODO: uncomment this when the paywall list automation is live
+        // if (!paywallId) {
+        //     this.logger.error('SendGrid paywall list id missing; skipping contact sync.', { userId });
+        //     return;
         // }
 
-        // const isPremium = user.type_id === PREMIUM_USER_TYPE_ID;
-        // const addListIds = isPremium ? [mainListId, payingId] : [mainListId, paywallId];
-        // const removeFromListId = isPremium ? paywallId : payingId;
+        // TODO: uncomment this when the paywall list automation is live
+        // const addListIds = [mainListId, paywallId];
         const addListIds = [mainListId];
 
         try {
             await this._upsertSendGridContactOnLists(user, addListIds);
         } catch (error) {
             this.logger.error('Failed to upsert SendGrid contact for segmentation.', error);
+        }
+    }
+
+    async addContactToPayingUserList(userId) {
+        if (!this._canProceedAction()) {
             return;
         }
 
-        // if (contactId) {
-        //     try {
-        //         await this.sendgrid.removeContactsFromList(removeFromListId, [contactId]);
-        //     } catch (error) {
-        //         this.logger.error('Failed to remove SendGrid contact from segment list.', error);
-        //     }
-        // }
+        const user = await this.database.models.Users.findOne({
+            where: {
+                id: userId,
+            },
+            include: ['user_profile'],
+        });
+
+        if (!user?.email) {
+            return;
+        }
+
+        if (user.account_type_id !== USER_ACCOUNT_TYPE_ID) {
+            return;
+        }
+
+        let payingId;
+        try {
+            payingId = await this._getListIdByName(SENDGRID_LIST_PFP_PAYING_USER);
+        } catch {
+            return;
+        }
+
+        if (!payingId) {
+            this.logger.error('SendGrid paying user list id missing; skipping contact add.', { userId });
+            return;
+        }
+
+        try {
+            await this._upsertSendGridContactOnLists(user, [payingId]);
+        } catch (error) {
+            this.logger.error('Failed to add SendGrid contact to paying user list.', error);
+        }
     }
 
     async removeEndUserFromSegmentLists({ email, sendgridId, accountTypeId }) {

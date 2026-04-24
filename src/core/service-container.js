@@ -214,6 +214,7 @@ export default async () => {
             stripe: serviceContainer.stripe,
             keyManager: serviceContainer.keyManager,
             emailService: serviceContainer.emailService,
+            mailingListService: serviceContainer.mailingListService,
         }),
         statsService: new services.StatsService({
             logger: serviceContainer.logger,

@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import MailingListService from '../../../services/mailing-list-service.js';
-import { USER_ACCOUNT_TYPE_ID, PREMIUM_USER_TYPE_ID } from '../../../constants/index.js';
+import { USER_ACCOUNT_TYPE_ID, PREMIUM_USER_TYPE_ID, SENDGRID_LIST_PFP_PAYING_USER } from '../../../constants/index.js';
 
 describe('MailingListService', () => {
     let logger;
@@ -52,37 +52,32 @@ describe('MailingListService', () => {
             expect(sendgrid.upsertContacts).not.toHaveBeenCalled();
         });
 
-        it('upserts main + paywall lists for free user and removes from paying when contact id known', async () => {
+        it('upserts to main list only for any end user regardless of type', async () => {
             const mockUser = {
                 id: 1,
                 email: 'a@b.com',
                 account_type_id: USER_ACCOUNT_TYPE_ID,
                 type_id: 1,
-                sendgrid_id: 'cid-1',
+                sendgrid_id: null,
                 user_profile: {},
                 metadata: {},
                 save: jest.fn().mockResolvedValue(),
             };
             database.models.Users.findOne.mockResolvedValue(mockUser);
-            sendgrid.findListIdByName.mockImplementation((name) => {
-                if (name.includes('Pelvic Floor Pro Users')) return Promise.resolve('list-main');
-                if (name.includes('Paywall')) return Promise.resolve('list-paywall');
-                if (name.includes('PFP Paying')) return Promise.resolve('list-paying');
-                return Promise.resolve(null);
-            });
+            sendgrid.findListIdByName.mockResolvedValue('list-main');
             sendgrid.upsertContacts.mockResolvedValue({ job_id: null });
 
             await service.syncEndUserMarketingListsByType(1);
 
             expect(sendgrid.upsertContacts).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    list_ids: ['list-main', 'list-paywall'],
+                    list_ids: ['list-main'],
                 }),
             );
-            expect(sendgrid.removeContactsFromList).toHaveBeenCalledWith('list-paying', ['cid-1']);
+            expect(sendgrid.removeContactsFromList).not.toHaveBeenCalled();
         });
 
-        it('upserts main + paying lists for premium user and removes from paywall when contact id known', async () => {
+        it('upserts to main list only for premium user as well', async () => {
             const mockUser = {
                 id: 2,
                 email: 'p@b.com',
@@ -94,22 +89,85 @@ describe('MailingListService', () => {
                 save: jest.fn().mockResolvedValue(),
             };
             database.models.Users.findOne.mockResolvedValue(mockUser);
-            sendgrid.findListIdByName.mockImplementation((name) => {
-                if (name.includes('Pelvic Floor Pro Users')) return Promise.resolve('list-main');
-                if (name.includes('Paywall')) return Promise.resolve('list-paywall');
-                if (name.includes('PFP Paying')) return Promise.resolve('list-paying');
-                return Promise.resolve(null);
-            });
+            sendgrid.findListIdByName.mockResolvedValue('list-main');
             sendgrid.upsertContacts.mockResolvedValue({});
 
             await service.syncEndUserMarketingListsByType(2);
 
             expect(sendgrid.upsertContacts).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    list_ids: ['list-main', 'list-paying'],
+                    list_ids: ['list-main'],
                 }),
             );
-            expect(sendgrid.removeContactsFromList).toHaveBeenCalledWith('list-paywall', ['cid-2']);
+            expect(sendgrid.removeContactsFromList).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('addContactToPayingUserList', () => {
+        it('returns early when user is not found', async () => {
+            database.models.Users.findOne.mockResolvedValue(null);
+
+            await service.addContactToPayingUserList(99);
+
+            expect(sendgrid.upsertContacts).not.toHaveBeenCalled();
+        });
+
+        it('returns early when user is not USER account type', async () => {
+            database.models.Users.findOne.mockResolvedValue({
+                id: 1,
+                email: 'admin@b.com',
+                account_type_id: 2,
+                user_profile: {},
+                metadata: {},
+            });
+
+            await service.addContactToPayingUserList(1);
+
+            expect(sendgrid.upsertContacts).not.toHaveBeenCalled();
+        });
+
+        it('logs error and returns when paying list id is missing', async () => {
+            database.models.Users.findOne.mockResolvedValue({
+                id: 1,
+                email: 'u@b.com',
+                account_type_id: USER_ACCOUNT_TYPE_ID,
+                user_profile: {},
+                metadata: {},
+                save: jest.fn().mockResolvedValue(),
+            });
+            sendgrid.findListIdByName.mockResolvedValue(null);
+
+            await service.addContactToPayingUserList(1);
+
+            expect(logger.error).toHaveBeenCalled();
+            expect(sendgrid.upsertContacts).not.toHaveBeenCalled();
+        });
+
+        it('upserts contact to only the paying user list', async () => {
+            const mockUser = {
+                id: 1,
+                email: 'u@b.com',
+                account_type_id: USER_ACCOUNT_TYPE_ID,
+                type_id: PREMIUM_USER_TYPE_ID,
+                sendgrid_id: null,
+                user_profile: {},
+                metadata: {},
+                save: jest.fn().mockResolvedValue(),
+            };
+            database.models.Users.findOne.mockResolvedValue(mockUser);
+            sendgrid.findListIdByName.mockImplementation((name) => {
+                if (name === SENDGRID_LIST_PFP_PAYING_USER) return Promise.resolve('list-paying');
+                return Promise.resolve(null);
+            });
+            sendgrid.upsertContacts.mockResolvedValue({});
+
+            await service.addContactToPayingUserList(1);
+
+            expect(sendgrid.upsertContacts).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    list_ids: ['list-paying'],
+                }),
+            );
         });
     });
 
@@ -157,12 +215,7 @@ describe('MailingListService', () => {
                 metadata: {},
                 save: jest.fn().mockResolvedValue(),
             });
-            sendgrid.findListIdByName.mockImplementation((name) => {
-                if (name.includes('Pelvic Floor Pro Users')) return Promise.resolve('list-main');
-                if (name.includes('Paywall')) return Promise.resolve('list-paywall');
-                if (name.includes('PFP Paying')) return Promise.resolve('list-paying');
-                return Promise.resolve(null);
-            });
+            sendgrid.findListIdByName.mockResolvedValue('list-main');
             sendgrid.upsertContacts.mockResolvedValue({});
 
             await service.processPendingSendgridImportJobs();

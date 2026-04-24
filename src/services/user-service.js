@@ -503,6 +503,10 @@ export default class UserService {
                 this.logger.error('Failed to create welcome notification.', error);
             });
 
+            this.mailingListService.syncEndUserMarketingListsByType(user.id).catch((error) => {
+                this.logger.error('Failed to sync SendGrid marketing lists on account creation.', error);
+            });
+
             return user;
         } catch (error) {
             await t.rollback();
