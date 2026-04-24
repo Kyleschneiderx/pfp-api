@@ -1,10 +1,4 @@
-import {
-    ACTIVE_STATUS_ID,
-    DRAFT_PF_PLAN_STATUS_ID,
-    PUBLISHED_EDUCATION_STATUS_ID,
-    PUBLISHED_PF_PLAN_STATUS_ID,
-    ROLES,
-} from '../constants/index.js';
+import { ACTIVE_STATUS_ID, DRAFT_PF_PLAN_STATUS_ID, PUBLISHED_EDUCATION_STATUS_ID, PUBLISHED_PF_PLAN_STATUS_ID, ROLES } from '../constants/index.js';
 import Helper from '../utils/helper.js';
 import * as exceptions from '../exceptions/index.js';
 
@@ -108,8 +102,7 @@ export default class OpengraphController {
         const name = profile?.name?.trim() || 'Pelvic Floor Pro';
         const title = `${name} — Pelvic Floor Pro`;
         const description =
-            truncateText(profile?.description, OG_DESC_MAX) ||
-            `${name} invites you to join Pelvic Floor Pro. Download the app to get started.`;
+            truncateText(profile?.description, OG_DESC_MAX) || `${name} invites you to join Pelvic Floor Pro. Download the app to get started.`;
 
         const image = profile?.photo ? Helper.generatePublicAssetUrl(profile.photo) : null;
 

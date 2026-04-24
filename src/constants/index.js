@@ -62,6 +62,8 @@ export const EMAIL_CONFIRMATION_URL = `${process.env.APP_URL}/verification/email
 
 export const WEB_RESET_PASSWORD_URL = `${process.env.WEB_URL}/reset-password`;
 
+export const DEEPLINK_URL = process.env.DEEPLINK_URL;
+
 export const APP_OPEN_URL = `${process.env.MOBILE_URL}/open`;
 
 export const APP_RESET_PASSWORD_URL = `${process.env.MOBILE_URL}/forgot-password/reset`;
@@ -348,4 +350,8 @@ export const ROLES = {
 
 export const INVITE_VISIT_DISCOUNT = 50;
 
-export const PELVIC_FLOOR_PRO_MAILING_LIST_NAME = 'Pelvic Floor Pro Users';
+export const SENDGRID_LIST_PELVIC_FLOOR_PRO_USERS = 'Pelvic Floor Pro Users';
+
+export const SENDGRID_LIST_PAYWALL_NO_TRIAL_START = 'Paywall - No Trial Start';
+
+export const SENDGRID_LIST_PFP_PAYING_USER = 'PFP Paying User';

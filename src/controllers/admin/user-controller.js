@@ -187,7 +187,7 @@ export default class UserController {
         const token = this.authService.generateSession(user);
 
         await this.emailService.sendInviteEmail({
-            link: `${APP_SETUP_ACCOUNT_URL}${token.access}`,
+            link: this.helper.generateDeepLinkUrl(`${APP_SETUP_ACCOUNT_URL}${token.access}`),
             receiver: {
                 address: user.email,
                 name: user.user_profile.name,

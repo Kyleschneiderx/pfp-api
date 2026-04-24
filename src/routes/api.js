@@ -153,7 +153,7 @@ export default (container) => {
                                     const token = container.authService.generateSession(user);
 
                                     invited = await container.emailService.sendInviteEmail({
-                                        link: `${APP_SETUP_ACCOUNT_URL}${token.access}`,
+                                        link: container.helper.generateDeepLinkUrl(`${APP_SETUP_ACCOUNT_URL}${token.access}`),
                                         receiver: {
                                             address: user.email,
                                             name: user.dataValues.user_profile.name,

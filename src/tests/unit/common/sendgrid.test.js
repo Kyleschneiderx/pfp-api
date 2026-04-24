@@ -107,4 +107,24 @@ describe('SendGrid marketing helpers', () => {
         expect(out).toEqual({});
         expect(client.request).not.toHaveBeenCalled();
     });
+
+    it('removeContactsFromList sends DELETE with contact_ids query', async () => {
+        jest.spyOn(client, 'request').mockResolvedValueOnce([{ statusCode: 202 }, {}]);
+
+        await sendgrid.removeContactsFromList('list-uuid', ['c1', 'c2']);
+
+        expect(client.request).toHaveBeenCalledWith({
+            url: '/v3/marketing/lists/list-uuid/contacts?contact_ids=c1%2Cc2',
+            method: 'DELETE',
+        });
+    });
+
+    it('removeContactsFromList returns null for empty contact ids', async () => {
+        jest.spyOn(client, 'request');
+
+        const out = await sendgrid.removeContactsFromList('list-uuid', []);
+
+        expect(out).toBeNull();
+        expect(client.request).not.toHaveBeenCalled();
+    });
 });

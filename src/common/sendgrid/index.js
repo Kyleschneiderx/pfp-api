@@ -153,6 +153,27 @@ class SendGrid {
         }
         return out;
     }
+
+    async removeContactsFromList(listId, contactIds) {
+        const ids = (contactIds || []).filter(Boolean);
+        if (!ids.length) {
+            return null;
+        }
+        const qs = new URLSearchParams();
+        qs.set('contact_ids', ids.join(','));
+        const { statusCode, body } = await this._request({
+            url: `/v3/marketing/lists/${encodeURIComponent(listId)}/contacts?${qs.toString()}`,
+            method: 'DELETE',
+        });
+        if (statusCode !== 202 && statusCode !== 204) {
+            const msg = body?.errors?.[0]?.message || 'Failed to remove SendGrid contacts from list';
+            const err = new Error(msg);
+            err.statusCode = statusCode;
+            err.body = body;
+            throw err;
+        }
+        return body;
+    }
 }
 
 export default new SendGrid();

@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import * as dateFns from 'date-fns';
-import { ASSET_URL, ASSETS_ENDPOINT_EXPIRATION_IN_MINUTES } from '../constants/index.js';
+import { ASSET_URL, ASSETS_ENDPOINT_EXPIRATION_IN_MINUTES, DEEPLINK_URL } from '../constants/index.js';
 
 export default class Helper {
     /**
@@ -179,5 +179,9 @@ export default class Helper {
         const randomBlock = () => Array.from({ length: blockLength }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
 
         return Array.from({ length: blocks }, randomBlock).join('-');
+    }
+
+    static generateDeepLinkUrl(path) {
+        return `${DEEPLINK_URL}?af_dp=${encodeURIComponent(path)}`;
     }
 }

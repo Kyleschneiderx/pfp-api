@@ -506,8 +506,8 @@ export default class UserService {
                 this.logger.error('Failed to create welcome notification.', error);
             });
 
-            this.mailingListService.addProfileToList(user.id).catch((error) => {
-                this.logger.error('Failed to add profile to mailing list.', error);
+            this.mailingListService.syncEndUserMarketingListsByType(user.id).catch((error) => {
+                this.logger.error('Failed to sync SendGrid marketing lists on account creation.', error);
             });
 
             return user;
@@ -785,6 +785,16 @@ export default class UserService {
         try {
             const user = await this.getUser({ userId: userId, include: ['user_profile'] });
 
+            await this.mailingListService
+                .removeEndUserFromSegmentLists({
+                    email: user.email,
+                    sendgridId: user.sendgrid_id,
+                    accountTypeId: user.account_type_id,
+                })
+                .catch((error) => {
+                    this.logger.error('Failed to remove user from SendGrid segment lists.', error);
+                });
+
             if (user.user_profile.photo) {
                 await this.storage.delete(user.user_profile.photo.replace(ASSET_URL, S3_OBJECT_URL), { s3: { bucket: process.env.S3_BUCKET_NAME } });
             }
@@ -810,6 +820,16 @@ export default class UserService {
     async removeUserAccountViaApp(userId) {
         try {
             const user = await this.getUser({ userId: userId, include: ['user_profile'] });
+
+            await this.mailingListService
+                .removeEndUserFromSegmentLists({
+                    email: user.email,
+                    sendgridId: user.sendgrid_id,
+                    accountTypeId: user.account_type_id,
+                })
+                .catch((error) => {
+                    this.logger.error('Failed to remove user from SendGrid segment lists.', error);
+                });
 
             if (user.user_profile.photo) {
                 await this.storage.delete(user.user_profile.photo.replace(ASSET_URL, S3_OBJECT_URL), { s3: { bucket: process.env.S3_BUCKET_NAME } });

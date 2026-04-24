@@ -21,7 +21,7 @@ import { WEBHOOK_EVENTS as REVENUECAT_WEBHOOK_EVENTS, CANCELLATION_REASON as REV
 import * as exceptions from '../exceptions/index.js';
 
 export default class MiscellaneousService {
-    constructor({ logger, database, inAppPurchase, revenuecat, facebookPixel, helper, stripe, keyManager, emailService }) {
+    constructor({ logger, database, inAppPurchase, revenuecat, facebookPixel, helper, stripe, keyManager, emailService, mailingListService }) {
         this.database = database;
         this.logger = logger;
         this.inAppPurchase = inAppPurchase;
@@ -31,6 +31,7 @@ export default class MiscellaneousService {
         this.stripe = stripe;
         this.keyManager = keyManager;
         this.emailService = emailService;
+        this.mailingListService = mailingListService;
     }
 
     /**
@@ -1057,7 +1058,7 @@ export default class MiscellaneousService {
                 if (isTrial) {
                     this.emailService
                         .sendWelcomeEmail({
-                            link: `${APP_OPEN_URL}`,
+                            link: this.helper.generateDeepLinkUrl(APP_OPEN_URL),
                             receiver: {
                                 address: user.email,
                                 name: user.user_profile.name,
@@ -1067,6 +1068,10 @@ export default class MiscellaneousService {
                             this.logger.error('Failed to send welcome email.', error);
                         });
                 }
+
+                // this.mailingListService.addContactToPayingUserList(user.id).catch((error) => {
+                //     this.logger.error('Failed to add user to SendGrid paying list.', error);
+                // });
             }
 
             if (event.period_type?.toLowerCase() === 'trial') {

@@ -18,6 +18,8 @@ import awsStorage from '../common/aws-storage/index.js';
 import openai from '../common/openai/index.js';
 import luma from '../common/luma/index.js';
 import sendgrid from '../common/sendgrid/index.js';
+import { setSendgridMarketingListSyncDelegate } from '../utils/sendgrid-user-sync-bridge.js';
+import { USER_ACCOUNT_TYPE_ID } from '../constants/index.js';
 
 export default async () => {
     const logger = createLogger();
@@ -212,6 +214,7 @@ export default async () => {
             stripe: serviceContainer.stripe,
             keyManager: serviceContainer.keyManager,
             emailService: serviceContainer.emailService,
+            mailingListService: serviceContainer.mailingListService,
         }),
         statsService: new services.StatsService({
             logger: serviceContainer.logger,
@@ -605,6 +608,18 @@ export default async () => {
             eventService: serviceContainer.eventService,
             loggerService: serviceContainer.loggerService,
         }),
+    });
+
+    setSendgridMarketingListSyncDelegate(async (userIds) => {
+        const { Users } = serviceContainer.database.models;
+        const rows = await Users.findAll({
+            attributes: ['id'],
+            where: { id: userIds, account_type_id: USER_ACCOUNT_TYPE_ID },
+            raw: true,
+        });
+        for (const { id } of rows) {
+            await serviceContainer.mailingListService.syncEndUserMarketingListsByType(id);
+        }
     });
 
     return serviceContainer;
