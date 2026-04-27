@@ -27,6 +27,7 @@ export default class UserController {
         scheduleService,
         inviteService,
         logger,
+        helper,
     }) {
         this.userService = userService;
         this.verificationService = verificationService;
@@ -41,6 +42,7 @@ export default class UserController {
         this.scheduleService = scheduleService;
         this.inviteService = inviteService;
         this.logger = logger;
+        this.helper = helper;
     }
 
     async handleCreateUserRoute({ req, res }) {

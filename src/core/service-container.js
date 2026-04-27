@@ -379,6 +379,7 @@ export default async () => {
         }),
         userControllerAdmin: new controllers.admin.UserController({
             logger: serviceContainer.logger,
+            helper: serviceContainer.helper,
             userService: serviceContainer.userService,
             verificationService: serviceContainer.verificationService,
             authService: serviceContainer.authService,
@@ -472,6 +473,7 @@ export default async () => {
         }),
         userController: new controllers.UserController({
             logger: serviceContainer.logger,
+            helper: serviceContainer.helper,
             userService: serviceContainer.userService,
             verificationService: serviceContainer.verificationService,
             authService: serviceContainer.authService,
@@ -529,6 +531,7 @@ export default async () => {
         }),
         miscellaneousController: new controllers.MiscellaneousController({
             logger: serviceContainer.logger,
+            helper: serviceContainer.helper,
             miscellaneousService: serviceContainer.miscellaneousService,
             paymentService: serviceContainer.paymentService,
             loggerService: serviceContainer.loggerService,
