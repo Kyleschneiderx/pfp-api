@@ -31,7 +31,7 @@ import routeAsset from './assets.js';
 import routeScripts from './scripts.js';
 import routeAdmin from './admin/index.js';
 import * as middlewares from '../middlewares/index.js';
-import { ACTIVE_STATUS_ID, APP_SETUP_ACCOUNT_URL, PREMIUM_USER_TYPE_ID } from '../constants/index.js';
+import { ACTIVE_STATUS_ID, APP_SETUP_ACCOUNT_URL, DEEPLINK_URL_OPTIONS, PREMIUM_USER_TYPE_ID } from '../constants/index.js';
 
 export default (container) => {
     const router = express.Router();
@@ -153,7 +153,10 @@ export default (container) => {
                                     const token = container.authService.generateSession(user);
 
                                     invited = await container.emailService.sendInviteEmail({
-                                        link: container.helper.generateDeepLinkUrl(`${APP_SETUP_ACCOUNT_URL}${token.access}`),
+                                        link: container.helper.generateDeepLinkUrl({
+                                            ...DEEPLINK_URL_OPTIONS.setup_account,
+                                            af_dp: `${APP_SETUP_ACCOUNT_URL}${token.access}`,
+                                        }),
                                         receiver: {
                                             address: user.email,
                                             name: user.dataValues.user_profile.name,

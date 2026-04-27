@@ -1,4 +1,12 @@
-import { REPORT_DEFAULT_PAGE, REPORT_DEFAULT_ITEMS, INACTIVE_STATUS_ID, APP_SETUP_ACCOUNT_URL, SYSTEM_AUDITS, ROLES } from '../../constants/index.js';
+import {
+    REPORT_DEFAULT_PAGE,
+    REPORT_DEFAULT_ITEMS,
+    INACTIVE_STATUS_ID,
+    APP_SETUP_ACCOUNT_URL,
+    SYSTEM_AUDITS,
+    ROLES,
+    DEEPLINK_URL_OPTIONS,
+} from '../../constants/index.js';
 import UserResource from '../../resources/user-resource.js';
 import * as exceptions from '../../exceptions/index.js';
 import ScheduleResource from '../../resources/schedule-resource.js';
@@ -187,7 +195,10 @@ export default class UserController {
         const token = this.authService.generateSession(user);
 
         await this.emailService.sendInviteEmail({
-            link: this.helper.generateDeepLinkUrl(`${APP_SETUP_ACCOUNT_URL}${token.access}`),
+            link: this.helper.generateDeepLinkUrl({
+                ...DEEPLINK_URL_OPTIONS.setup_account,
+                af_dp: `${APP_SETUP_ACCOUNT_URL}${token.access}`,
+            }),
             receiver: {
                 address: user.email,
                 name: user.user_profile.name,
