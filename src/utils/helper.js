@@ -181,7 +181,8 @@ export default class Helper {
         return Array.from({ length: blocks }, randomBlock).join('-');
     }
 
-    static generateDeepLinkUrl(path) {
-        return `${DEEPLINK_URL}?af_dp=${encodeURIComponent(path)}`;
+    static generateDeepLinkUrl(options = {}) {
+        const queryString = new URLSearchParams(options).toString();
+        return `${DEEPLINK_URL}?${queryString}`;
     }
 }

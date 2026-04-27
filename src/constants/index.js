@@ -64,6 +64,14 @@ export const WEB_RESET_PASSWORD_URL = `${process.env.WEB_URL}/reset-password`;
 
 export const DEEPLINK_URL = process.env.DEEPLINK_URL;
 
+export const DEEPLINK_URL_OPTIONS = {
+    setup_account: {
+        pid: 'account',
+        c: 'setup_account',
+        af_force_deeplink: true,
+    },
+};
+
 export const APP_OPEN_URL = `${process.env.MOBILE_URL}/open`;
 
 export const APP_RESET_PASSWORD_URL = `${process.env.MOBILE_URL}/forgot-password/reset`;

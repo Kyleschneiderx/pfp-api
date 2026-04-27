@@ -1058,7 +1058,7 @@ export default class MiscellaneousService {
                 if (isTrial) {
                     this.emailService
                         .sendWelcomeEmail({
-                            link: this.helper.generateDeepLinkUrl(APP_OPEN_URL),
+                            link: this.helper.generateDeepLinkUrl(),
                             receiver: {
                                 address: user.email,
                                 name: user.user_profile.name,
