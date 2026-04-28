@@ -154,8 +154,8 @@ export default (container) => {
 
                                     invited = await container.emailService.sendInviteEmail({
                                         link: container.helper.generateDeepLinkUrl({
-                                            ...DEEPLINK_URL_OPTIONS.setup_account,
                                             af_dp: `${APP_SETUP_ACCOUNT_URL}${token.access}`,
+                                            ...DEEPLINK_URL_OPTIONS.setup_account,
                                         }),
                                         receiver: {
                                             address: user.email,
