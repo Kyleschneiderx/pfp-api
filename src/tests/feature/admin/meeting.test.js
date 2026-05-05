@@ -88,4 +88,32 @@ describe('Admin Meeting Feature', () => {
             expect([200, 404]).toContain(res.statusCode);
         });
     });
+
+    describe('POST /api/admin/meetings/:meeting/recording/start', () => {
+        it('should reject without authorization', async () => {
+            const res = await app.post('/api/admin/meetings/1/recording/start');
+
+            expect(res.statusCode).toBe(401);
+        });
+
+        it('should return 404 when meeting does not exist', async () => {
+            const res = await app.post('/api/admin/meetings/999999/recording/start').set('Authorization', `Bearer ${adminToken}`);
+
+            expect(res.statusCode).toBe(404);
+        });
+    });
+
+    describe('POST /api/admin/meetings/:meeting/recording/stop', () => {
+        it('should reject without authorization', async () => {
+            const res = await app.post('/api/admin/meetings/1/recording/stop');
+
+            expect(res.statusCode).toBe(401);
+        });
+
+        it('should return 404 when meeting does not exist', async () => {
+            const res = await app.post('/api/admin/meetings/999999/recording/stop').set('Authorization', `Bearer ${adminToken}`);
+
+            expect(res.statusCode).toBe(404);
+        });
+    });
 });

@@ -63,4 +63,27 @@ export default class MeetingController {
 
         return res.json({ msg: 'Successfully canceled meeting.' });
     }
+
+    async handleGetMeetingSessionRoute({ req, res, meeting }) {
+        const session = await this.meetingService.createChimeSession(meeting, req.auth.user_id);
+
+        await session.meetingRecord.reload({
+            include: [
+                {
+                    association: 'schedule',
+                    include: [{ association: 'user_profile' }],
+                },
+                { association: 'user_profile' },
+                { association: 'status' },
+            ],
+        });
+
+        session.meetingRecord.decryptData();
+
+        return res.json({
+            meeting: session.meeting,
+            attendee: session.attendee,
+            meetingModel: new MeetingResource(session.meetingRecord),
+        });
+    }
 }

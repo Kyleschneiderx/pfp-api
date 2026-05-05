@@ -8,9 +8,13 @@ export default ({ meetingControllerAdmin, routeResolver }) => {
 
     router.get('/', resolver.validate(validations.getMeetingsValidation()).resolve('handleGetMeetingsRoute'));
 
-    router.put('/:meeting/cancel', resolver.resolve('handleCancelMeetingRoute'));
+    router.get('/:meeting/session', resolver.resolve('handleGetMeetingSessionRoute'));
 
-    router.get('/:meeting', resolver.resolve('handleGetMeetingRoute'));
+    router.post('/:meeting/recording/start', resolver.resolve('handleStartMeetingRecordingRoute'));
+
+    router.post('/:meeting/recording/stop', resolver.resolve('handleStopMeetingRecordingRoute'));
+
+    router.put('/:meeting/cancel', resolver.resolve('handleCancelMeetingRoute'));
 
     router.put('/:meeting/complete', resolver.resolve('handleCompleteMeetingRoute'));
 
@@ -19,6 +23,8 @@ export default ({ meetingControllerAdmin, routeResolver }) => {
     router.post('/:meeting/transcribe', resolver.resolve('handleTranscribeMeetingRoute'));
 
     router.post('/:meeting/generate-soap-notes', resolver.resolve('handleGenerateNotesRoute'));
+
+    router.get('/:meeting', resolver.resolve('handleGetMeetingRoute'));
 
     router.delete('/:meeting', resolver.resolve('handleRemoveMeetingRoute'));
 
