@@ -10,6 +10,8 @@ export default ({ meetingController, routeResolver, ...container }) => {
 
     router.put('/:meeting/cancel', resolver.resolve('handleCancelMeetingRoute'));
 
+    router.get('/:meeting/session', resolver.resolve('handleGetMeetingSessionRoute'));
+
     router.get('/:meeting', resolver.resolve('handleGetMeetingRoute'));
 
     router.post('/', resolver.validate(validations.createMeetingValidation(container)).resolve('handleCreateMeetingRoute'));
