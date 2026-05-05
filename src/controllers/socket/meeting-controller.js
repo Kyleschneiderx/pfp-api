@@ -44,11 +44,18 @@ export default class MeetingController extends BaseController {
     async handleOnConnect(socket) {
         await super.handleOnConnect(socket);
 
+        // @deprecated - Chime SDK clients no longer need ICE servers from the server.
+        // Use GET /v1/meetings/:slug/session to obtain the Chime MeetingSessionConfiguration instead.
         const iceServers = await this.meetingService.getIceServers();
 
         socket.emit('ice_servers', iceServers);
     }
 
+    /**
+     * @deprecated Client-side audio capture is superseded by Amazon Transcribe via Chime SDK
+     * Live Transcription. Use POST /v1/meetings/:slug/transcription to persist transcription
+     * segments collected from the client-side TranscriptEvent. Kept for backward compatibility.
+     */
     async handleOnAudio(socket, data, ack) {
         try {
             const { roomId, audio, speaker } = data;
@@ -92,6 +99,10 @@ export default class MeetingController extends BaseController {
         }
     }
 
+    /**
+     * @deprecated WebRTC signaling (offer/answer/candidate) is no longer used by Chime SDK clients.
+     * Chime SDK handles media negotiation internally. Use GET /v1/meetings/:slug/session instead.
+     */
     async handleOnOffer(socket, data, ack) {
         try {
             const { auth } = socket;
@@ -117,6 +128,10 @@ export default class MeetingController extends BaseController {
         }
     }
 
+    /**
+     * @deprecated WebRTC signaling (offer/answer/candidate) is no longer used by Chime SDK clients.
+     * Chime SDK handles media negotiation internally. Use GET /v1/meetings/:slug/session instead.
+     */
     async handleOnAnswer(socket, data, ack) {
         try {
             const { auth } = socket;
@@ -142,6 +157,10 @@ export default class MeetingController extends BaseController {
         }
     }
 
+    /**
+     * @deprecated WebRTC signaling (offer/answer/candidate) is no longer used by Chime SDK clients.
+     * Chime SDK handles media negotiation internally. Use GET /v1/meetings/:slug/session instead.
+     */
     async handleOnCandidate(socket, data, ack) {
         try {
             const { auth } = socket;

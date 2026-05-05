@@ -109,4 +109,39 @@ export default class MeetingController {
 
         return res.json(generatedNotes);
     }
+
+    async handleGetMeetingSessionRoute({ req, res, meeting }) {
+        const session = await this.meetingService.createChimeSession(meeting, req.auth.user_id);
+
+        await session.meeting.reload({
+            include: [
+                {
+                    association: 'schedule',
+                    include: [{ association: 'user_profile' }],
+                },
+                { association: 'user_profile' },
+                { association: 'status' },
+            ],
+        });
+
+        session.meeting.decryptData();
+
+        return res.json({
+            chime_meeting: session.chime_meeting,
+            attendee: session.attendee,
+            meeting: new MeetingResource(session.meeting),
+        });
+    }
+
+    async handleStartMeetingRecordingRoute({ res, meeting }) {
+        await this.meetingService.startMeetingRecording(meeting);
+
+        return res.json({ msg: 'Recording started.' });
+    }
+
+    async handleStopMeetingRecordingRoute({ res, meeting }) {
+        await this.meetingService.stopMeetingRecording(meeting);
+
+        return res.json({ msg: 'Recording stopped.' });
+    }
 }

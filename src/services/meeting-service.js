@@ -2,16 +2,31 @@ import { Sequelize } from 'sequelize';
 import { v7 as uuid, validate as validateUuid } from 'uuid';
 import { Visibility } from '@flystorage/file-storage';
 import * as dateFns from 'date-fns';
+import {
+    CreateMeetingCommand,
+    CreateAttendeeCommand,
+    GetMeetingCommand,
+    ListAttendeesCommand,
+    StartMeetingTranscriptionCommand,
+    NotFoundException as ChimeMeetingNotFoundException,
+} from '@aws-sdk/client-chime-sdk-meetings';
+import {
+    CreateMediaCapturePipelineCommand,
+    DeleteMediaCapturePipelineCommand,
+    NotFoundException as ChimeMediaPipelineNotFoundException,
+} from '@aws-sdk/client-chime-sdk-media-pipelines';
 import * as exceptions from '../exceptions/index.js';
 import { CANCELED_STATUS_ID, COMPLETE_STATUS_ID, INCOMPLETE_STATUS_ID, MEETING_AUDIO_PATH, UPCOMING_STATUS_ID } from '../constants/index.js';
 
 export default class MeetingService {
-    constructor({ logger, database, helper, keyManager, twilio, awsStorage, openai, stripe, openAiChat, queryBuilder }) {
+    constructor({ logger, database, helper, keyManager, twilio, chime, chimePipelines, awsStorage, openai, stripe, openAiChat, queryBuilder }) {
         this.database = database;
         this.logger = logger;
         this.helper = helper;
         this.keyManager = keyManager;
         this.twilio = twilio;
+        this.chime = chime;
+        this.chimePipelines = chimePipelines;
         this.awsStorage = awsStorage;
         this.openai = openai;
         this.stripe = stripe;
@@ -19,6 +34,10 @@ export default class MeetingService {
         this.queryBuilder = queryBuilder;
     }
 
+    /**
+     * @deprecated Use saveChimeTranscription() instead. Amazon Transcribe via Chime SDK Live
+     * Transcription replaces the per-speaker Whisper audio pipeline.
+     */
     async _transcribeProviderAudio(files, transcription) {
         for (const file of files) {
             let audio = await this.awsStorage.readToString(file.path);
@@ -53,6 +72,10 @@ export default class MeetingService {
         }
     }
 
+    /**
+     * @deprecated Use saveChimeTranscription() instead. Amazon Transcribe via Chime SDK Live
+     * Transcription replaces the per-speaker Whisper audio pipeline.
+     */
     async _transcribePatientAudio(files, transcription) {
         for (const file of files) {
             let audio = await this.awsStorage.readToString(file.path);
@@ -87,6 +110,10 @@ export default class MeetingService {
         }
     }
 
+    /**
+     * @deprecated Use saveChimeTranscription() instead. Amazon Transcribe via Chime SDK Live
+     * Transcription replaces the per-speaker Whisper audio pipeline.
+     */
     async _transcribeAudio(meeting) {
         try {
             if (!(await this.awsStorage.directoryExists(`${MEETING_AUDIO_PATH}/${meeting.slug}`))) {
@@ -600,6 +627,9 @@ export default class MeetingService {
     /**
      * Get ice servers for RTCPeerConnection
      *
+     * @deprecated Use createChimeSession() instead. AWS Chime SDK manages its own
+     * media infrastructure — clients no longer need separate ICE servers.
+     *
      * @returns
      */
     async getIceServers() {
@@ -616,6 +646,10 @@ export default class MeetingService {
 
     /**
      * Save and append audio buffer to existing meeting audio
+     *
+     * @deprecated Client-side audio capture is superseded by Amazon Transcribe via Chime SDK
+     * Live Transcription. Use saveChimeTranscription() to persist the resulting text segments.
+     * Kept for backward compatibility with clients that have not yet migrated to Chime SDK.
      *
      * @param {number} id Meeting id
      * @param {Buffer} buffer Audio buffer
@@ -657,7 +691,147 @@ export default class MeetingService {
     }
 
     /**
+     * Save transcription produced by Amazon Transcribe via Chime SDK Live Transcription.
+     * The client collects speaker-attributed segments from TranscriptEvent and submits them here.
+     * Stored in the same encrypted format used by the Whisper pipeline so downstream SOAP note
+     * generation is unchanged.
+     *
+     * Expected segment shape:
+     * @example [{ speaker: 'provider'|'patient', start: number, end: number, text: string }]
+     *
+     * @param {Meetings} meeting - Meeting model instance
+     * @param {{ segments: Array<{ speaker: string, start: number, end: number, text: string }> }} data
+     * @returns {Promise<void>}
+     * @throws {InternalServerError} If failed to save transcription
+     */
+    async saveChimeTranscription(meeting, data) {
+        try {
+            const activeKey = this.keyManager.getActiveKey();
+
+            const providerSegments = data.segments.filter((s) => s.speaker === 'provider').sort((a, b) => a.start - b.start);
+
+            const patientSegments = data.segments.filter((s) => s.speaker === 'patient').sort((a, b) => a.start - b.start);
+
+            const providerDuration = providerSegments.length ? providerSegments[providerSegments.length - 1].end : 0;
+            const patientDuration = patientSegments.length ? patientSegments[patientSegments.length - 1].end : 0;
+
+            const transcription = {
+                provider_segments: providerSegments,
+                patient_segments: patientSegments,
+                provider_duration: providerDuration,
+                patient_duration: patientDuration,
+                total_duration: Math.max(providerDuration, patientDuration),
+            };
+
+            const encryptedTranscription = this.keyManager.encrypt(activeKey.key, JSON.stringify(transcription));
+
+            meeting.encrypt_meta = {
+                ...(meeting.encrypt_meta ?? {}),
+                transcription: {
+                    kid: activeKey.keyId,
+                    iv: encryptedTranscription.iv,
+                    tag: encryptedTranscription.tag,
+                },
+            };
+
+            meeting.transcription = encryptedTranscription.ciphertext;
+
+            await meeting.save();
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to save Chime transcription', error);
+        }
+    }
+
+    /**
+     * Poll S3 for completed Amazon Transcribe jobs and persist the results.
+     * Called by the cron task every minute. Processes all completed meetings that
+     * still have no transcription saved.
+     *
+     * Lambda names each Transcribe job "meeting-{slug}" and writes the output to
+     * meetings/{slug}/transcription/meeting-{slug}.json. This method checks that
+     * key for each eligible meeting.
+     *
+     * @returns {Promise<void>}
+     */
+    async pollTranscriptionResults() {
+        const meetings = await this.database.models.Meetings.findAll({
+            where: {
+                status_id: COMPLETE_STATUS_ID,
+                transcription: null,
+            },
+        });
+
+        for (const meeting of meetings) {
+            try {
+                const transcriptKey = `${MEETING_AUDIO_PATH}/${meeting.slug}/transcription/meeting-${meeting.slug}.json`;
+
+                const fileExists = await this.awsStorage.fileExists(transcriptKey);
+
+                if (!fileExists) continue;
+
+                const raw = await this.awsStorage.readToString(transcriptKey);
+                const transcribeResult = JSON.parse(raw);
+                const segments = this._parseTranscribeOutput(transcribeResult);
+
+                await this.saveChimeTranscription(meeting, { segments });
+            } catch (error) {
+                this.logger.error(`Failed to save transcription for meeting ${meeting.slug}`, error);
+            }
+        }
+    }
+
+    /**
+     * Parse Amazon Transcribe JSON output into the speaker-attributed segment format
+     * expected by saveChimeTranscription(). Maps spk_0 → provider, spk_1 → patient.
+     * Consecutive pronunciation items from the same speaker are merged into one segment.
+     *
+     * @param {object} transcribeResult - Parsed Transcribe output JSON
+     * @returns {Array<{ speaker: string, start: number, end: number, text: string }>}
+     */
+    _parseTranscribeOutput(transcribeResult) {
+        const items = transcribeResult.results?.items ?? [];
+        const speakerSegments = transcribeResult.results?.speaker_labels?.segments ?? [];
+
+        const timeToSpeaker = new Map();
+        for (const seg of speakerSegments) {
+            for (const item of seg.items ?? []) {
+                timeToSpeaker.set(item.start_time, seg.speaker_label);
+            }
+        }
+
+        const segments = [];
+        let currentSegment = null;
+
+        for (const item of items) {
+            if (item.type !== 'pronunciation') continue;
+
+            const speakerLabel = timeToSpeaker.get(item.start_time) ?? 'spk_0';
+            const role = speakerLabel === 'spk_0' ? 'provider' : 'patient';
+            const word = item.alternatives?.[0]?.content ?? '';
+            const start = parseFloat(item.start_time);
+            const end = parseFloat(item.end_time);
+
+            if (!currentSegment || currentSegment.speaker !== role) {
+                if (currentSegment) segments.push(currentSegment);
+                currentSegment = { speaker: role, start, end, text: word };
+            } else {
+                currentSegment.end = end;
+                currentSegment.text += ` ${word}`;
+            }
+        }
+
+        if (currentSegment) segments.push(currentSegment);
+
+        return segments;
+    }
+
+    /**
      * Transcribe meeting audio
+     *
+     * @deprecated Use saveChimeTranscription() instead. Amazon Transcribe via Chime SDK Live
+     * Transcription replaces the Whisper-based audio capture pipeline.
      *
      * @param {Meetings} meeting Meeting instance
      * @throws {UnprocessableEntity} If meeting captured audio not found
@@ -844,5 +1018,281 @@ export default class MeetingService {
 
             throw new exceptions.InternalServerError('Failed to clean up expired meeting', error);
         }
+    }
+
+    /**
+     * Create or retrieve an AWS Chime SDK meeting and create an attendee for the given user.
+     * Returns the Meeting and Attendee objects required by MeetingSessionConfiguration on the frontend.
+     *
+     * If the stored chime_meeting_id no longer exists on Chime (expired/deleted), a new meeting is
+     * created transparently and the stored ID is updated.
+     *
+     * Also starts a Media Capture Pipeline on first creation to archive mixed meeting audio to S3.
+     *
+     * @param {Meetings} meeting - Meeting model instance
+     * @param {number} userId - Authenticated user id
+     * @returns {Promise<{ meeting: object, attendee: object, meetingRecord: Meetings }>} Chime session + persisted meeting row
+     * @throws {InternalServerError} If Chime API calls fail
+     */
+    async createChimeSession(meeting, userId) {
+        try {
+            const { chimeMeeting } = await this._ensureChimeMeeting(meeting);
+
+            const attendeeResponse = await this.chime.send(
+                new CreateAttendeeCommand({
+                    MeetingId: chimeMeeting.MeetingId,
+                    ExternalUserId: `${process.env.APP_ENV}-${userId}`,
+                }),
+            );
+
+            return {
+                chime_meeting: chimeMeeting,
+                attendee: attendeeResponse.Attendee,
+                meeting: meeting,
+            };
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to create Chime session', error);
+        }
+    }
+
+    /**
+     * @param {Meetings} meeting
+     * @returns {Promise<{ chimeMeeting: object, wasCreated: boolean }>}
+     */
+    async _ensureChimeMeeting(meeting) {
+        let chimeMeeting = null;
+
+        if (meeting.chime_meeting_id) {
+            try {
+                const response = await this.chime.send(new GetMeetingCommand({ MeetingId: meeting.chime_meeting_id }));
+                chimeMeeting = response.Meeting;
+            } catch (error) {
+                if (!(error instanceof ChimeMeetingNotFoundException)) {
+                    throw error;
+                }
+                chimeMeeting = null;
+            }
+        }
+
+        if (!chimeMeeting) {
+            const response = await this.chime.send(
+                new CreateMeetingCommand({
+                    ClientRequestToken: uuid(),
+                    MediaRegion: process.env.CHIME_REGION ?? 'us-west-2',
+                    ExternalMeetingId: meeting.slug,
+                }),
+            );
+            chimeMeeting = response.Meeting;
+
+            meeting.chime_meeting_id = chimeMeeting.MeetingId;
+            await meeting.save();
+
+            return { chimeMeeting, wasCreated: true };
+        }
+
+        return { chimeMeeting, wasCreated: false };
+    }
+
+    async startMeetingRecording(meeting) {
+        if (meeting.chime_media_pipeline_id) {
+            throw new exceptions.BadRequest('Recording already started.');
+        }
+
+        const { chimeMeeting } = await this._ensureChimeMeeting(meeting);
+
+        await this._createMediaCapturePipelineAndPersist(meeting, chimeMeeting);
+
+        return meeting;
+    }
+
+    async stopMeetingRecording(meeting) {
+        if (!meeting.chime_media_pipeline_id) {
+            throw new exceptions.BadRequest('No active recording.');
+        }
+
+        const pipelineId = meeting.chime_media_pipeline_id;
+
+        try {
+            await this.chimePipelines.send(new DeleteMediaCapturePipelineCommand({ MediaPipelineId: pipelineId }));
+        } catch (error) {
+            if (error instanceof ChimeMediaPipelineNotFoundException) {
+                meeting.chime_media_pipeline_id = null;
+                meeting.chime_media_pipeline_stop_failed_at = null;
+                await meeting.save();
+
+                return meeting;
+            }
+
+            this.logger.error('Failed to delete media capture pipeline.', error);
+            meeting.chime_media_pipeline_stop_failed_at = new Date();
+            await meeting.save();
+
+            return meeting;
+        }
+
+        meeting.chime_media_pipeline_id = null;
+        meeting.chime_media_pipeline_stop_failed_at = null;
+        await meeting.save();
+
+        return meeting;
+    }
+
+    async reconcileOrphanChimeMediaPipelines() {
+        const meetings = await this.database.models.Meetings.findAll({
+            attributes: ['id', 'slug', 'chime_meeting_id', 'chime_media_pipeline_id', 'status_id', 'chime_media_pipeline_stop_failed_at'],
+            where: {
+                chime_meeting_id: {
+                    [Sequelize.Op.ne]: null,
+                },
+                chime_media_pipeline_id: {
+                    [Sequelize.Op.ne]: null,
+                },
+                chime_media_pipeline_stop_failed_at: null,
+                status_id: {
+                    [Sequelize.Op.notIn]: [COMPLETE_STATUS_ID, CANCELED_STATUS_ID],
+                },
+            },
+        });
+
+        for (const meeting of meetings) {
+            try {
+                await this._reconcileOrphanChimeMediaPipelineRow(meeting);
+            } catch (error) {
+                this.logger.error('reconcile orphan Chime media pipeline failed', {
+                    meetingId: meeting.id,
+                    err: error,
+                });
+            }
+        }
+    }
+
+    async _reconcileOrphanChimeMediaPipelineRow(meeting) {
+        const chimeMeetingId = meeting.chime_meeting_id;
+
+        try {
+            await this.chime.send(new GetMeetingCommand({ MeetingId: chimeMeetingId }));
+        } catch (error) {
+            if (error instanceof ChimeMeetingNotFoundException) {
+                await this.stopMeetingRecording(meeting);
+
+                return;
+            }
+
+            throw error;
+        }
+
+        let attendeeCount;
+
+        try {
+            attendeeCount = await this._countChimeMeetingAttendees(chimeMeetingId);
+        } catch (error) {
+            if (error instanceof ChimeMeetingNotFoundException) {
+                await this.stopMeetingRecording(meeting);
+
+                return;
+            }
+
+            throw error;
+        }
+
+        if (attendeeCount === 0) {
+            await this.stopMeetingRecording(meeting);
+        }
+    }
+
+    async _countChimeMeetingAttendees(meetingId) {
+        let total = 0;
+        let nextToken;
+
+        do {
+            const response = await this.chime.send(
+                new ListAttendeesCommand({
+                    MeetingId: meetingId,
+                    NextToken: nextToken,
+                }),
+            );
+
+            total += response.Attendees?.length ?? 0;
+            nextToken = response.NextToken;
+        } while (nextToken);
+
+        return total;
+    }
+
+    /**
+     * Start Amazon Transcribe live transcription on the given Chime meeting.
+     *
+     * @deprecated Post-session transcription via Lambda + FFmpeg replaces this real-time approach.
+     * The Lambda function is triggered after meeting completion via triggerAudioProcessing().
+     * Kept for reference; no longer called from createChimeSession().
+     *
+     * @param {object} chimeMeeting - Chime Meeting object from CreateMeeting response
+     */
+    async _startMeetingTranscription(chimeMeeting) {
+        try {
+            await this.chime.send(
+                new StartMeetingTranscriptionCommand({
+                    MeetingId: chimeMeeting.MeetingId,
+                    TranscriptionConfiguration: {
+                        EngineTranscribeSettings: {
+                            LanguageCode: process.env.AWS_TRANSCRIBE_LANGUAGE_CODE ?? 'en-US',
+                            ShowSpeakerLabel: true,
+                        },
+                    },
+                }),
+            );
+        } catch (error) {
+            this.logger.error('Failed to start meeting transcription (non-fatal).', error);
+        }
+    }
+
+    /**
+     * Start a Media Capture Pipeline for the given Chime meeting.
+     * Audio chunks are saved to S3 under meetings/{slug}/recording/.
+     * The pipeline stops automatically when the Chime meeting ends.
+     *
+     * @param {Meetings} meeting - Meeting model instance
+     * @param {object} chimeMeeting - Chime Meeting object from CreateMeeting response
+     */
+    async _createMediaCapturePipelineAndPersist(meeting, chimeMeeting) {
+        const bucketArn = `arn:aws:s3:::${process.env.S3_BUCKET_NAME}`;
+
+        const response = await this.chimePipelines.send(
+            new CreateMediaCapturePipelineCommand({
+                SourceType: 'ChimeSdkMeeting',
+                SourceArn: chimeMeeting.MeetingArn,
+                SinkType: 'S3Bucket',
+                SinkArn: `${bucketArn}/${MEETING_AUDIO_PATH}/${meeting.slug}/recording`,
+                ChimeSdkMeetingConfiguration: {
+                    ArtifactsConfiguration: {
+                        Audio: {
+                            MuxType: 'AudioOnly',
+                        },
+                        Video: {
+                            State: 'Disabled',
+                            MuxType: 'VideoOnly',
+                        },
+                        Content: {
+                            State: 'Disabled',
+                            MuxType: 'ContentOnly',
+                        },
+                    },
+                },
+            }),
+        );
+
+        const mediaPipelineId = response.MediaCapturePipeline?.MediaPipelineId;
+
+        if (!mediaPipelineId) {
+            this.logger.error('CreateMediaCapturePipeline returned no MediaPipelineId.', { response });
+
+            throw new exceptions.InternalServerError('Failed to persist media capture pipeline id');
+        }
+
+        meeting.chime_media_pipeline_id = mediaPipelineId;
+        meeting.chime_media_pipeline_stop_failed_at = null;
+        await meeting.save();
     }
 }
