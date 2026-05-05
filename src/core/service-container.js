@@ -18,6 +18,8 @@ import awsStorage from '../common/aws-storage/index.js';
 import openai from '../common/openai/index.js';
 import luma from '../common/luma/index.js';
 import sendgrid from '../common/sendgrid/index.js';
+import chime from '../common/aws-chime/index.js';
+import chimePipelines from '../common/aws-chime-pipelines/index.js';
 import { setSendgridMarketingListSyncDelegate } from '../utils/sendgrid-user-sync-bridge.js';
 import { USER_ACCOUNT_TYPE_ID } from '../constants/index.js';
 
@@ -77,6 +79,8 @@ export default async () => {
         twoFA: utils.TwoFA,
         luma: luma,
         sendgrid: sendgrid,
+        chime: chime,
+        chimePipelines: chimePipelines,
     };
 
     Object.assign(serviceContainer, {
@@ -233,6 +237,8 @@ export default async () => {
             helper: serviceContainer.helper,
             keyManager: serviceContainer.keyManager,
             twilio: serviceContainer.twilio,
+            chime: serviceContainer.chime,
+            chimePipelines: serviceContainer.chimePipelines,
             awsStorage: serviceContainer.awsStorage,
             openai: serviceContainer.openai,
             stripe: serviceContainer.stripe,

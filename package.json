@@ -24,6 +24,9 @@
     "license": "ISC",
     "dependencies": {
         "@apple/app-store-server-library": "^1.4.0",
+        "@aws-sdk/client-chime-sdk-media-pipelines": "^3.1041.0",
+        "@aws-sdk/client-chime-sdk-meetings": "^3.1041.0",
+        "@aws-sdk/client-lambda": "^3.1041.0",
         "@aws-sdk/client-s3": "^3.980.0",
         "@aws-sdk/client-sesv2": "^3.980.0",
         "@aws-sdk/s3-request-presigner": "^3.666.0",

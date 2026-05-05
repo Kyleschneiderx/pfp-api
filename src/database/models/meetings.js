@@ -25,6 +25,15 @@ export default (sequelize, DataTypes) => {
                 type: DataTypes.STRING,
                 unique: true,
             },
+            chime_meeting_id: {
+                type: DataTypes.STRING,
+            },
+            chime_media_pipeline_id: {
+                type: DataTypes.STRING,
+            },
+            chime_media_pipeline_stop_failed_at: {
+                type: DataTypes.DATE,
+            },
             duration: {
                 type: DataTypes.INTEGER,
             },

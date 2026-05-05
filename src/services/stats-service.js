@@ -326,6 +326,7 @@ export default class StatsService {
                     {
                         association: 'schedule',
                         required: true,
+                        attributes: [],
                         where: {
                             ...(filter && filter.provider_id ? { user_id: filter.provider_id } : {}),
                         },

@@ -7,6 +7,8 @@ import meetingReminder from './meeting-reminder.js';
 import cleanupApiLogs from './cleanup-api-logs.js';
 import cleanupExpiredMeeting from './cleanup-expired-meeting.js';
 import syncSendgridContactJobs from './sync-sendgrid-contact-jobs.js';
+import pollMeetingTranscription from './poll-meeting-transcription.js';
+import reconcileChimeMediaPipelines from './reconcile-chime-media-pipelines.js';
 
 export default (container) => [
     deactivateInactiveAccounts(container),
@@ -19,4 +21,6 @@ export default (container) => [
     cleanupApiLogs(container),
     cleanupExpiredMeeting(container),
     syncSendgridContactJobs(container),
+    pollMeetingTranscription(container),
+    reconcileChimeMediaPipelines(container),
 ];
