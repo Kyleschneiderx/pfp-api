@@ -99,9 +99,13 @@ export default class MeetingController {
     }
 
     async handleTranscribeMeetingRoute({ res, meeting }) {
-        await this.meetingService.generateTranscription(meeting);
+        const { invoked } = await this.meetingService.triggerChimeTranscription(meeting);
 
-        return res.json({ msg: 'Processing transcription. Please come back and check again after a few minutes.' });
+        return res.json({
+            msg: invoked
+                ? 'Transcription started. Please come back and check again after a few minutes.'
+                : 'Transcription already exists or is already processing.',
+        });
     }
 
     async handleGenerateNotesRoute({ res, meeting }) {

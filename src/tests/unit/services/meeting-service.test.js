@@ -160,3 +160,207 @@ describe('MeetingService — reconcile orphan Chime media pipelines', () => {
         );
     });
 });
+
+describe('MeetingService — transcription pending', () => {
+    let logger;
+    let database;
+    let service;
+    let awsLambda;
+    let awsStorage;
+    let keyManager;
+
+    const prevLambdaName = process.env.CHIME_CONCAT_TRANSCRIBE_LAMBDA_NAME;
+    const prevBucket = process.env.S3_BUCKET_NAME;
+    const prevAppEnv = process.env.APP_ENV;
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        process.env.CHIME_CONCAT_TRANSCRIBE_LAMBDA_NAME = 'fn-transcribe';
+        process.env.S3_BUCKET_NAME = 'bucket';
+        process.env.APP_ENV = 'testing';
+
+        logger = { error: jest.fn(), info: jest.fn() };
+        awsLambda = { send: jest.fn().mockResolvedValue({}) };
+        awsStorage = {
+            fileExists: jest.fn(),
+            directoryExists: jest.fn(),
+            readToString: jest.fn(),
+        };
+        keyManager = {
+            getActiveKey: jest.fn().mockReturnValue({ key: 'k', keyId: 'kid' }),
+            encrypt: jest.fn().mockReturnValue({
+                ciphertext: 'cipher',
+                iv: 'iv',
+                tag: 'tag',
+            }),
+        };
+        database = {
+            models: {
+                Meetings: {
+                    findAll: jest.fn().mockResolvedValue([]),
+                },
+            },
+        };
+        service = new MeetingService({
+            logger,
+            database,
+            helper: {},
+            keyManager,
+            twilio: {},
+            chime: {},
+            chimePipelines: {},
+            awsLambda,
+            awsStorage,
+            openai: {},
+            stripe: {},
+            openAiChat: {},
+            queryBuilder: {},
+        });
+    });
+
+    afterEach(() => {
+        process.env.CHIME_CONCAT_TRANSCRIBE_LAMBDA_NAME = prevLambdaName;
+        process.env.S3_BUCKET_NAME = prevBucket;
+        process.env.APP_ENV = prevAppEnv;
+    });
+
+    it('pollTranscriptionResults queries transcription_pending instead of complete status', async () => {
+        await service.pollTranscriptionResults();
+
+        expect(database.models.Meetings.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    transcription_pending: true,
+                    transcription: null,
+                },
+            }),
+        );
+    });
+
+    it('triggerChimeTranscription sets transcription_pending after invoke', async () => {
+        const meeting = {
+            slug: 'meet-1',
+            transcription: null,
+            transcription_pending: false,
+            encrypt_meta: {},
+            save: jest.fn().mockResolvedValue(undefined),
+        };
+        awsStorage.fileExists.mockResolvedValue(false);
+        awsStorage.directoryExists.mockResolvedValue(true);
+
+        const result = await service.triggerChimeTranscription(meeting);
+
+        expect(result.invoked).toBe(true);
+        expect(meeting.transcription_pending).toBe(true);
+        expect(meeting.save).toHaveBeenCalled();
+        expect(awsLambda.send).toHaveBeenCalled();
+    });
+
+    it('triggerChimeTranscription returns invoked false when already pending', async () => {
+        const meeting = {
+            slug: 'meet-1',
+            transcription: null,
+            transcription_pending: true,
+            save: jest.fn(),
+        };
+
+        const result = await service.triggerChimeTranscription(meeting);
+
+        expect(result.invoked).toBe(false);
+        expect(awsLambda.send).not.toHaveBeenCalled();
+        expect(meeting.save).not.toHaveBeenCalled();
+    });
+});
+
+describe('MeetingService — _parseTranscribeOutput', () => {
+    let service;
+
+    beforeEach(() => {
+        service = new MeetingService({
+            logger: { error: jest.fn(), info: jest.fn() },
+            database: { models: {} },
+            helper: {},
+            keyManager: {},
+            twilio: {},
+            chime: {},
+            chimePipelines: {},
+            awsLambda: {},
+            awsStorage: {},
+            openai: {},
+            stripe: {},
+            openAiChat: {},
+            queryBuilder: {},
+        });
+    });
+
+    it('prefers audio_segments for dialog-style turns', () => {
+        const job = {
+            results: {
+                audio_segments: [
+                    {
+                        id: 0,
+                        transcript: 'Hello there.',
+                        start_time: '1.0',
+                        end_time: '2.0',
+                        speaker_label: 'spk_0',
+                        items: [0, 1],
+                    },
+                    {
+                        id: 1,
+                        transcript: 'Hi, doctor.',
+                        start_time: '2.5',
+                        end_time: '3.5',
+                        speaker_label: 'spk_1',
+                        items: [2, 3],
+                    },
+                ],
+            },
+        };
+
+        const segments = service._parseTranscribeOutput(job);
+
+        expect(segments).toEqual([
+            { speaker: 'provider', start: 1, end: 2, text: 'Hello there.' },
+            { speaker: 'patient', start: 2.5, end: 3.5, text: 'Hi, doctor.' },
+        ]);
+    });
+
+    it('falls back to merging pronunciation items when audio_segments absent', () => {
+        const job = {
+            results: {
+                speaker_labels: {
+                    segments: [
+                        {
+                            start_time: '0.1',
+                            end_time: '0.5',
+                            speaker_label: 'spk_0',
+                            items: [{ start_time: '0.1', end_time: '0.2' }],
+                        },
+                    ],
+                },
+                items: [
+                    {
+                        type: 'pronunciation',
+                        alternatives: [{ content: 'One' }],
+                        start_time: '0.1',
+                        end_time: '0.2',
+                    },
+                    {
+                        type: 'pronunciation',
+                        alternatives: [{ content: 'two' }],
+                        start_time: '0.3',
+                        end_time: '0.5',
+                    },
+                ],
+            },
+        };
+
+        const segments = service._parseTranscribeOutput(job);
+
+        expect(segments).toHaveLength(1);
+        expect(segments[0]).toMatchObject({
+            speaker: 'provider',
+            text: 'One two',
+        });
+    });
+});

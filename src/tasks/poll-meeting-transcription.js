@@ -3,9 +3,8 @@ export default ({ logger, meetingService }) => {
 
     return {
         name: name,
-        schedule: '* * * * *',
+        schedule: '*/10 * * * * *',
         process: async () => {
-            return;
             logger.info(`Starting task [${name}]`);
             try {
                 await meetingService.pollTranscriptionResults();
