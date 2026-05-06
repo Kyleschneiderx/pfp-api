@@ -3,7 +3,7 @@ export default ({ logger, meetingService }) => {
 
     return {
         name: name,
-        schedule: '*/10 * * * * *',
+        schedule: '* * * * *',
         process: async () => {
             logger.info(`Starting task [${name}]`);
             try {
