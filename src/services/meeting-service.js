@@ -15,11 +15,26 @@ import {
     DeleteMediaCapturePipelineCommand,
     NotFoundException as ChimeMediaPipelineNotFoundException,
 } from '@aws-sdk/client-chime-sdk-media-pipelines';
+import { InvokeCommand } from '@aws-sdk/client-lambda';
 import * as exceptions from '../exceptions/index.js';
 import { CANCELED_STATUS_ID, COMPLETE_STATUS_ID, INCOMPLETE_STATUS_ID, MEETING_AUDIO_PATH, UPCOMING_STATUS_ID } from '../constants/index.js';
 
 export default class MeetingService {
-    constructor({ logger, database, helper, keyManager, twilio, chime, chimePipelines, awsStorage, openai, stripe, openAiChat, queryBuilder }) {
+    constructor({
+        logger,
+        database,
+        helper,
+        keyManager,
+        twilio,
+        chime,
+        chimePipelines,
+        awsLambda,
+        awsStorage,
+        openai,
+        stripe,
+        openAiChat,
+        queryBuilder,
+    }) {
         this.database = database;
         this.logger = logger;
         this.helper = helper;
@@ -27,6 +42,7 @@ export default class MeetingService {
         this.twilio = twilio;
         this.chime = chime;
         this.chimePipelines = chimePipelines;
+        this.awsLambda = awsLambda;
         this.awsStorage = awsStorage;
         this.openai = openai;
         this.stripe = stripe;
@@ -735,6 +751,7 @@ export default class MeetingService {
             };
 
             meeting.transcription = encryptedTranscription.ciphertext;
+            meeting.transcription_pending = false;
 
             await meeting.save();
         } catch (error) {
@@ -746,8 +763,8 @@ export default class MeetingService {
 
     /**
      * Poll S3 for completed Amazon Transcribe jobs and persist the results.
-     * Called by the cron task every minute. Processes all completed meetings that
-     * still have no transcription saved.
+     * Called by the scheduler task. Processes meetings with transcription_pending
+     * that still have no transcription saved in the database.
      *
      * Lambda names each Transcribe job "meeting-{slug}" and writes the output to
      * meetings/{slug}/transcription/meeting-{slug}.json. This method checks that
@@ -758,9 +775,11 @@ export default class MeetingService {
     async pollTranscriptionResults() {
         const meetings = await this.database.models.Meetings.findAll({
             where: {
-                status_id: COMPLETE_STATUS_ID,
+                transcription_pending: true,
                 transcription: null,
             },
+            limit: 50,
+            order: [['id', 'ASC']],
         });
 
         for (const meeting of meetings) {
@@ -784,15 +803,30 @@ export default class MeetingService {
 
     /**
      * Parse Amazon Transcribe JSON output into the speaker-attributed segment format
-     * expected by saveChimeTranscription(). Maps spk_0 → provider, spk_1 → patient.
-     * Consecutive pronunciation items from the same speaker are merged into one segment.
+     * expected by saveChimeTranscription(). Prefers results.audio_segments (dialog-style
+     * turns); otherwise merges pronunciation items from results.items. Maps spk_0 → provider,
+     * other speaker labels → patient.
      *
-     * @param {object} transcribeResult - Parsed Transcribe output JSON
+     * @param {object} transcribeResult - Parsed Transcribe job JSON (full job or results object)
      * @returns {Array<{ speaker: string, start: number, end: number, text: string }>}
      */
     _parseTranscribeOutput(transcribeResult) {
-        const items = transcribeResult.results?.items ?? [];
-        const speakerSegments = transcribeResult.results?.speaker_labels?.segments ?? [];
+        const results = transcribeResult.results ?? transcribeResult;
+        const audioSegments = results.audio_segments;
+
+        if (Array.isArray(audioSegments) && audioSegments.length > 0) {
+            return audioSegments
+                .map((seg) => ({
+                    speaker: seg.speaker_label === 'spk_0' ? 'provider' : 'patient',
+                    start: parseFloat(seg.start_time),
+                    end: parseFloat(seg.end_time),
+                    text: (seg.transcript ?? '').trim(),
+                }))
+                .filter((s) => Number.isFinite(s.start) && Number.isFinite(s.end) && s.text.length > 0);
+        }
+
+        const items = results.items ?? [];
+        const speakerSegments = results.speaker_labels?.segments ?? [];
 
         const timeToSpeaker = new Map();
         for (const seg of speakerSegments) {
@@ -807,7 +841,7 @@ export default class MeetingService {
         for (const item of items) {
             if (item.type !== 'pronunciation') continue;
 
-            const speakerLabel = timeToSpeaker.get(item.start_time) ?? 'spk_0';
+            const speakerLabel = item.speaker_label ?? timeToSpeaker.get(item.start_time) ?? 'spk_0';
             const role = speakerLabel === 'spk_0' ? 'provider' : 'patient';
             const word = item.alternatives?.[0]?.content ?? '';
             const start = parseFloat(item.start_time);
@@ -839,6 +873,60 @@ export default class MeetingService {
      */
     async generateTranscription(meeting) {
         this._transcribeAudio(meeting).catch((error) => this.logger.error(error.message, error));
+    }
+
+    /**
+     * Manually trigger post-session transcription via Lambda + Amazon Transcribe.
+     * This invokes an async Lambda that concatenates Chime capture fragments into
+     * a single MP3, then starts an Amazon Transcribe batch job whose output lands at:
+     * `{MEETING_AUDIO_PATH}/{slug}/transcription/meeting-{slug}.json`
+     *
+     * @param {Meetings} meeting - Meeting model instance
+     * @returns {Promise<{ invoked: boolean }>}
+     */
+    async triggerChimeTranscription(meeting) {
+        if (meeting.transcription) return { invoked: false };
+
+        if (meeting.transcription_pending) return { invoked: false };
+
+        const functionName = process.env.CHIME_CONCAT_TRANSCRIBE_LAMBDA_NAME;
+        if (!functionName) {
+            throw new exceptions.InternalServerError('Missing CHIME_CONCAT_TRANSCRIBE_LAMBDA_NAME');
+        }
+
+        if (!process.env.S3_BUCKET_NAME) {
+            throw new exceptions.InternalServerError('Missing S3_BUCKET_NAME');
+        }
+
+        const transcriptKey = `${MEETING_AUDIO_PATH}/${meeting.slug}/transcription/meeting-${meeting.slug}.json`;
+        const transcriptExists = await this.awsStorage.fileExists(transcriptKey);
+        if (transcriptExists) return { invoked: false };
+
+        const recordingPrefix = `${MEETING_AUDIO_PATH}/${meeting.slug}/recording/`;
+        const hasRecording = await this.awsStorage.directoryExists(recordingPrefix);
+        if (!hasRecording) {
+            throw new exceptions.UnprocessableEntity('No meeting recording artifacts found.');
+        }
+
+        const payload = {
+            slug: meeting.slug,
+            app_env: process.env.APP_ENV,
+            bucket: process.env.S3_BUCKET_NAME,
+            meeting_audio_path: MEETING_AUDIO_PATH,
+        };
+
+        await this.awsLambda.send(
+            new InvokeCommand({
+                FunctionName: functionName,
+                InvocationType: 'Event',
+                Payload: Buffer.from(JSON.stringify(payload)),
+            }),
+        );
+
+        meeting.transcription_pending = true;
+        await meeting.save();
+
+        return { invoked: true };
     }
 
     /**

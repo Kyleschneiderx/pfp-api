@@ -28,6 +28,7 @@ describe('MeetingResource', () => {
                 has_patient_entered: true,
                 transaction_id: 'tx_1',
                 transcription: null,
+                transcription_pending: false,
                 soap_notes: null,
                 cancel_note: null,
                 status_id: 1,
@@ -51,6 +52,7 @@ describe('MeetingResource', () => {
             expect(result.stripe_price_id).toBe('price_1');
             expect(result.has_patient_entered).toBe(true);
             expect(result.transaction_id).toBe('tx_1');
+            expect(result.transcription_pending).toBe(false);
             expect(result.status_id).toBe(1);
             expect(result.starts_at).toBe('2024-01-15T10:00:00Z');
             expect(result.ends_at).toBe('2024-01-15T10:30:00Z');
