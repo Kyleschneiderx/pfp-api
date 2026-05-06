@@ -75,6 +75,10 @@ export default (sequelize, DataTypes) => {
             transcription: {
                 type: DataTypes.TEXT('long'),
             },
+            transcription_pending: {
+                type: DataTypes.BOOLEAN,
+                defaultValue: false,
+            },
             soap_notes: {
                 type: DataTypes.STRING,
             },

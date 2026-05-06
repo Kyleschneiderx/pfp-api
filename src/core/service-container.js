@@ -20,6 +20,7 @@ import luma from '../common/luma/index.js';
 import sendgrid from '../common/sendgrid/index.js';
 import chime from '../common/aws-chime/index.js';
 import chimePipelines from '../common/aws-chime-pipelines/index.js';
+import awsLambda from '../common/aws-lambda/index.js';
 import { setSendgridMarketingListSyncDelegate } from '../utils/sendgrid-user-sync-bridge.js';
 import { USER_ACCOUNT_TYPE_ID } from '../constants/index.js';
 
@@ -81,6 +82,7 @@ export default async () => {
         sendgrid: sendgrid,
         chime: chime,
         chimePipelines: chimePipelines,
+        awsLambda: awsLambda,
     };
 
     Object.assign(serviceContainer, {
@@ -239,6 +241,7 @@ export default async () => {
             twilio: serviceContainer.twilio,
             chime: serviceContainer.chime,
             chimePipelines: serviceContainer.chimePipelines,
+            awsLambda: serviceContainer.awsLambda,
             awsStorage: serviceContainer.awsStorage,
             openai: serviceContainer.openai,
             stripe: serviceContainer.stripe,
