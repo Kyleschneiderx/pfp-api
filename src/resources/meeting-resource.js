@@ -22,6 +22,7 @@ export default class MeetingResource extends BaseResource {
             chime_media_pipeline_id: this.resource.chime_media_pipeline_id,
             chime_media_pipeline_stop_failed_at: this.resource.chime_media_pipeline_stop_failed_at,
             transcription: this.resource.transcription,
+            transcription_pending: this.resource.transcription_pending,
             soap_notes: this.resource.soap_notes,
             cancel_note: this.resource.cancel_note,
             status_id: this.resource.status_id,
