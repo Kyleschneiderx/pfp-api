@@ -67,7 +67,7 @@ export default class MeetingController {
     async handleGetMeetingSessionRoute({ req, res, meeting }) {
         const session = await this.meetingService.createChimeSession(meeting, req.auth.user_id);
 
-        await session.meetingRecord.reload({
+        await session.meeting.reload({
             include: [
                 {
                     association: 'schedule',
@@ -78,12 +78,12 @@ export default class MeetingController {
             ],
         });
 
-        session.meetingRecord.decryptData();
+        session.meeting.decryptData();
 
         return res.json({
             meeting: session.meeting,
             attendee: session.attendee,
-            meetingModel: new MeetingResource(session.meetingRecord),
+            meetingModel: new MeetingResource(session.meeting),
         });
     }
 }
