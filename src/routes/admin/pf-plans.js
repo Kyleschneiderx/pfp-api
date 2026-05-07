@@ -8,6 +8,36 @@ export default ({ pfPlanControllerAdmin, routeResolver, ...container }) => {
 
     router.get('/', resolver.validate(validations.getPfPlansValidation()).resolve('handleGetPfPlansRoute'));
 
+    router.get('/:pfPlan/dailies', resolver.validate(validations.getPfPlanDailiesValidation()).resolve('handleGetPfPlanDailiesRoute'));
+
+    router.post('/:pfPlan/dailies', resolver.validate(validations.createPfPlanDailyValidation(container)).resolve('handleCreatePfPlanDailyRoute'));
+
+    router.get(
+        '/:pfPlan/dailies/:pfPlanDaily',
+        resolver.validate(validations.getPfPlanDailyValidation(container)).resolve('handleGetPfPlanDailyRoute'),
+    );
+
+    router.put(
+        '/:pfPlan/dailies/:pfPlanDaily',
+        resolver
+            .validate(validations.getPfPlanDailyValidation(container))
+            .validate(validations.updatePfPlanDailyValidation(container))
+            .resolve('handleUpdatePfPlanDailyRoute'),
+    );
+
+    router.put(
+        '/:pfPlan/dailies/:pfPlanDaily/order',
+        resolver
+            .validate(validations.getPfPlanDailyValidation(container))
+            .validate(validations.reorderPfPlanDailyValidation())
+            .resolve('handleReorderPfPlanDailyRoute'),
+    );
+
+    router.delete(
+        '/:pfPlan/dailies/:pfPlanDaily',
+        resolver.validate(validations.getPfPlanDailyValidation(container)).resolve('handleRemovePfPlanDailyRoute'),
+    );
+
     router.get('/:pfPlan', resolver.resolve('handleGetPfPlanRoute'));
 
     router.post('/', resolver.validate(validations.createPfPlanValidation(container)).resolve('handleCreatePfPlanRoute'));

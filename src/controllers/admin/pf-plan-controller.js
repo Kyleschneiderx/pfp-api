@@ -1,4 +1,5 @@
 import { SYSTEM_AUDITS } from '../../constants/index.js';
+import PfPlanDailyResource from '../../resources/pf-plan-daily-resource.js';
 import PfPlanResource from '../../resources/pf-plan-resource.js';
 
 export default class PfPlanController {
@@ -9,8 +10,11 @@ export default class PfPlanController {
     }
 
     async handleCreatePfPlanRoute({ req, res }) {
+        const body = { ...req.body };
+        delete body.dailies;
+
         const pfPlan = await this.pfPlanService.create({
-            ...req.body,
+            ...body,
             ...req.files,
         });
 
@@ -28,7 +32,7 @@ export default class PfPlanController {
 
         try {
             withArchive = JSON.parse(req.query.with_archive);
-        } catch (e) {
+        } catch {
             /** empty */
         }
 
@@ -45,23 +49,64 @@ export default class PfPlanController {
         return res.json({ data: PfPlanResource.collection(data), ...metadata });
     }
 
+    async handleGetPfPlanDailiesRoute({ req, res, pfPlan }) {
+        const list = await this.pfPlanService.listPfPlanDailies(pfPlan.id, { ...req.query });
+        const { data, ...metadata } = list;
+
+        return res.json({ data: PfPlanDailyResource.collection(data), ...metadata });
+    }
+
+    async handleGetPfPlanDailyRoute({ req, res, pfPlan }) {
+        const daily = await this.pfPlanService.getPfPlanDailyDetails(pfPlan.id, Number(req.params.pfPlanDaily));
+
+        return res.json(new PfPlanDailyResource(daily));
+    }
+
+    async handleCreatePfPlanDailyRoute({ req, res, pfPlan }) {
+        const daily = await this.pfPlanService.createPfPlanDaily(pfPlan.id, req.body);
+
+        return res.status(201).json(new PfPlanDailyResource(daily));
+    }
+
+    async handleUpdatePfPlanDailyRoute({ req, res, pfPlan }) {
+        const daily = await this.pfPlanService.updatePfPlanDaily(pfPlan.id, Number(req.params.pfPlanDaily), req.body);
+
+        return res.json(new PfPlanDailyResource(daily));
+    }
+
+    async handleRemovePfPlanDailyRoute({ req, res, pfPlan }) {
+        const dailyId = Number(req.params.pfPlanDaily);
+
+        const daily = await this.pfPlanService.removePfPlanDaily(pfPlan.id, dailyId);
+
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_PF_PLAN_DAILY, {
+            resource_id: daily.id,
+            resource_type: daily.constructor.getTableName(),
+            pf_plan_id: pfPlan.id,
+            name: daily.name,
+        });
+
+        return res.json({ msg: 'Successfully removed PF plan daily.' });
+    }
+
+    async handleReorderPfPlanDailyRoute({ req, res, pfPlan }) {
+        const dailyId = Number(req.params.pfPlanDaily);
+
+        const daily = await this.pfPlanService.reorderPfPlanDaily(pfPlan.id, dailyId, Number(req.body.day));
+
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REORDER_PF_PLAN_DAILIES, {
+            resource_id: daily.id,
+            resource_type: daily.constructor.getTableName(),
+            pf_plan_id: pfPlan.id,
+            day: daily.day,
+        });
+
+        return res.json(new PfPlanDailyResource(daily));
+    }
+
     async handleGetPfPlanRoute({ res, pfPlan }) {
         await pfPlan.reload({
-            include: [
-                { association: 'status' },
-                { association: 'categories', through: { association: 'content_categories' } },
-                {
-                    association: 'pf_plan_dailies',
-                    include: [
-                        { association: 'pf_plan_daily_contents', include: [{ association: 'exercise' }, { association: 'education' }] },
-                        { association: 'custom_forms' },
-                    ],
-                },
-            ],
-            order: [
-                ['pf_plan_dailies', 'day', 'ASC'],
-                ['pf_plan_dailies', 'pf_plan_daily_contents', 'arrangement', 'ASC'],
-            ],
+            include: [{ association: 'status' }, { association: 'categories', through: { association: 'content_categories' } }],
             paranoid: false,
         });
 
@@ -81,8 +126,11 @@ export default class PfPlanController {
     }
 
     async handleUpdatePfPlanRoute({ req, res, pfPlan }) {
+        const body = { ...req.body };
+        delete body.dailies;
+
         pfPlan = await this.pfPlanService.update(pfPlan, {
-            ...req.body,
+            ...body,
             ...req.files,
         });
 
