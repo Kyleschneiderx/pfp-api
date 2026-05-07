@@ -81,9 +81,9 @@ export default class MeetingController {
         session.meeting.decryptData();
 
         return res.json({
-            meeting: session.meeting,
+            chime_meeting: session.chime_meeting,
             attendee: session.attendee,
-            meetingModel: new MeetingResource(session.meeting),
+            meeting: new MeetingResource(session.meeting),
         });
     }
 }
