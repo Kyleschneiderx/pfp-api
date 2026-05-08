@@ -233,8 +233,12 @@ export default class PfPlanService {
      * Plan-level fields only. To attach dailies after creation, use the per-daily
      * endpoints (POST /admin/pf-plans/:pfPlan/dailies).
      *
+     * When `user_id` is provided together with `reference_pf_plan_id`, the dailies
+     * of the reference plan are cloned into the new plan automatically.
+     *
      * @param {object} data
      * @param {number=} data.user_id User id where PF plan to be attached
+     * @param {number=} data.reference_pf_plan_id Source plan whose dailies are cloned (requires user_id)
      * @param {string} data.name PF plan name
      * @param {string} data.description PF plan description
      * @param {number[]} data.category_id Survey question group id
@@ -252,15 +256,17 @@ export default class PfPlanService {
             data.photo = getDefaultPfPlanPhotoFile();
         }
 
+        const { reference_pf_plan_id, ...planData } = data;
+
         const t = await this.database.transaction();
         try {
             const pfPlan = await this.database.models.PfPlans.create(
                 {
-                    ...data,
+                    ...planData,
                     is_premium: true,
-                    photo: JSON.stringify(data.photo),
-                    media_upload: JSON.stringify(data.media_upload),
-                    content_categories: data?.category_id?.map((id) => ({
+                    photo: JSON.stringify(planData.photo),
+                    media_upload: JSON.stringify(planData.media_upload),
+                    content_categories: planData?.category_id?.map((id) => ({
                         category_id: id,
                         content_type: CONTENT_CATEGORIES_TYPE.PF_PLAN,
                     })),
@@ -292,6 +298,14 @@ export default class PfPlanService {
                     },
                     { transaction: t },
                 );
+
+                if (reference_pf_plan_id) {
+                    await this._clonePfPlanDailiesFromDb({
+                        sourcePfPlanId: reference_pf_plan_id,
+                        destinationPfPlanId: pfPlan.id,
+                        transaction: t,
+                    });
+                }
             }
 
             await t.commit();

@@ -217,17 +217,18 @@ export default class UserController {
     }
 
     async handleCreatePersonalizedPfPlan({ req, res, user }) {
-        const pfPlan = await this.pfPlanService.createPfPlan({
-            userId: user.id,
+        const pfPlan = await this.pfPlanService.create({
+            user_id: user.id,
             name: req.body.name,
             description: req.body.description,
-            categoryId: req.body.category_id,
-            isCustom: req.body.is_custom,
+            category_id: req.body.category_id,
+            is_custom: req.body.is_custom,
             content: req.body.content,
-            statusId: req.body.status_id,
+            status_id: req.body.status_id,
             photo: req?.files?.photo,
             media_url: req.body.media_url,
             media_upload: req?.files?.media_upload,
+            reference_pf_plan_id: req.body.reference_pf_plan_id,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PF_PLAN, {
