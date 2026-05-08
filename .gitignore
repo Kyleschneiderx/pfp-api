@@ -21,3 +21,4 @@ sonar-scanner
 sonar-project.properties
 temporary-files/
 context/
+docker-compose.yml
