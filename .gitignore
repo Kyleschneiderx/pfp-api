@@ -8,6 +8,7 @@ node_modules
 .agent
 .vscode
 .planning
+.project
 AGENTS.md
 CLAUDE.md
 coverage
@@ -20,3 +21,4 @@ sonar-scanner
 sonar-project.properties
 temporary-files/
 context/
+docker-compose.yml

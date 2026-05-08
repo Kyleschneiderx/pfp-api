@@ -230,6 +230,9 @@ export default class PfPlanService {
     /**
      * Create PF plan
      *
+     * Plan-level fields only. To attach dailies after creation, use the per-daily
+     * endpoints (POST /admin/pf-plans/:pfPlan/dailies).
+     *
      * @param {object} data
      * @param {number=} data.user_id User id where PF plan to be attached
      * @param {string} data.name PF plan name
@@ -241,16 +244,6 @@ export default class PfPlanService {
      * @param {object} data.photo PF plan photo
      * @param {string=} data.media_url PF plan media URL
      * @param {object=} data.media_upload PF plan media upload file
-     * @param {object[]=} data.dailies PF plan daily content
-     * @param {number} data.dailies[].day PF plan daily day indicator
-     * @param {number} data.dailies[].name PF plan daily name
-     * @param {object[]} data.dailies[].content
-     * @param {number=} data.dailies[].content[].exercise_id PF plan daily content exercise id
-     * @param {number=} data.dailies[].content[].sets PF plan daily content exercise sets
-     * @param {number=} data.dailies[].content[].reps PF plan daily content exercise reps
-     * @param {number=} data.dailies[].content[].hold PF plan daily content exercise hold
-     * @param {number=} data.dailies[].content[].rest PF plan daily content exercise rest
-     * @param {number=} data.dailies[].content[].education_id PF plan daily content education id
      * @returns {Promise<PfPlans>} PfPlans instance
      * @throws {InternalServerError} If failed to create PF plan
      */
@@ -277,51 +270,6 @@ export default class PfPlanService {
                     include: [{ association: 'content_categories' }],
                 },
             );
-
-            if (data.dailies) {
-                let arrangement = 0;
-                await this.database.models.PfPlanDailies.bulkCreate(
-                    data.dailies.map((daily) => {
-                        return {
-                            pf_plan_id: pfPlan.id,
-                            name: daily.name,
-                            day: daily.day,
-                            requires_pfdi_update: daily.requires_pfdi_update || false,
-                            pf_plan_daily_contents: daily.contents.map((content) => {
-                                arrangement += 1;
-
-                                return {
-                                    pf_plan_id: pfPlan.id,
-                                    arrangement: arrangement,
-                                    exercise_id: content.exercise_id,
-                                    sets: content.sets,
-                                    reps: content.reps,
-                                    hold: content.hold,
-                                    rest: content.rest,
-                                    education_id: content.education_id,
-                                };
-                            }),
-                            pf_plan_daily_forms:
-                                daily.custom_form_ids && daily.custom_form_ids.length > 0
-                                    ? daily.custom_form_ids.map((formId) => ({
-                                          custom_form_id: formId,
-                                      }))
-                                    : [],
-                        };
-                    }),
-                    {
-                        include: [
-                            {
-                                association: 'pf_plan_daily_contents',
-                            },
-                            {
-                                association: 'pf_plan_daily_forms',
-                            },
-                        ],
-                        transaction: t,
-                    },
-                );
-            }
 
             if (pfPlan.user_id) {
                 const dateToday = new dateFnsUtc.UTCDate();
@@ -531,103 +479,68 @@ export default class PfPlanService {
         }
     }
 
-    _updatePfPlanDailies = async ({ pfPlan, dailies, isNew, transaction }) => {
-        if (!dailies) return;
-
-        let arrangement = 0;
-
-        let toRemoveDailiesIds = [];
-
-        let toRemoveDailyContentsIds = [];
-
-        const upcomingContentsIds = [];
-
-        const upcomingDailiesIds = [];
-
-        dailies.forEach((incomingDaily) => {
-            upcomingDailiesIds.push(Number(incomingDaily.daily_id));
-
-            incomingDaily.contents.forEach((incomingContent) => upcomingContentsIds.push(Number(incomingContent.content_id)));
+    /**
+     * Clone all dailies, contents, and forms from a source plan id into a destination plan id.
+     *
+     * Used by the version-fork branch in `update()`. The source rows are NOT touched here —
+     * the caller is responsible for destroying them after the clone (preserves the legacy
+     * version-archive behavior).
+     *
+     * @param {{ sourcePfPlanId: number, destinationPfPlanId: number, transaction }} args
+     * @returns {Promise<void>}
+     */
+    _clonePfPlanDailiesFromDb = async ({ sourcePfPlanId, destinationPfPlanId, transaction }) => {
+        const sourceDailies = await this.database.models.PfPlanDailies.findAll({
+            where: { pf_plan_id: sourcePfPlanId },
+            include: [
+                {
+                    association: 'pf_plan_daily_contents',
+                    separate: true,
+                    order: [['arrangement', 'ASC']],
+                },
+                { association: 'pf_plan_daily_forms' },
+            ],
+            transaction,
         });
 
-        const [pfPlanDailies, pfPlanDailyContents] = await Promise.all([
-            this.database.models.PfPlanDailies.findAll({ where: { pf_plan_id: pfPlan.id } }),
-            this.database.models.PfPlanDailyContents.findAll({ where: { pf_plan_id: pfPlan.id } }),
-        ]);
+        for (const sourceDaily of sourceDailies) {
+            const newDaily = await this.database.models.PfPlanDailies.create(
+                {
+                    pf_plan_id: destinationPfPlanId,
+                    day: sourceDaily.day,
+                    name: sourceDaily.name,
+                    requires_pfdi_update: sourceDaily.requires_pfdi_update,
+                },
+                { transaction },
+            );
 
-        if (!isNew) {
-            toRemoveDailyContentsIds = pfPlanDailyContents
-                .filter((content) => !upcomingContentsIds.includes(content.id))
-                .map((content) => content.id);
-
-            toRemoveDailiesIds = pfPlanDailies.filter((daily) => !upcomingDailiesIds.includes(daily.id)).map((daily) => daily.id);
-        }
-
-        if (toRemoveDailyContentsIds.length) {
-            await this.database.models.PfPlanDailyContents.destroy({ where: { id: toRemoveDailyContentsIds } }, { transaction: transaction });
-        }
-
-        if (toRemoveDailiesIds.length) {
-            await this.database.models.PfPlanDailies.destroy({ where: { id: toRemoveDailiesIds } }, { transaction: transaction });
-        }
-
-        const updatePayload = dailies.map((daily) => ({
-            daily: {
-                id: isNew ? null : daily.daily_id,
-                pf_plan_id: pfPlan.id,
-                day: daily.day,
-                name: daily.name,
-                requires_pfdi_update: daily.requires_pfdi_update || false,
-            },
-            custom_form_ids: daily.custom_form_ids,
-            contents: daily.contents.map((content) => {
-                arrangement += 1;
-
-                return {
-                    id: isNew ? null : content.content_id,
-                    pf_plan_id: pfPlan.id,
-                    arrangement: arrangement,
-                    exercise_id: content.exercise_id,
-                    sets: content.sets,
-                    reps: content.reps,
-                    hold: content.hold,
-                    rest: content.rest,
-                    education_id: content.education_id,
-                };
-            }),
-        }));
-
-        await Promise.all(
-            updatePayload.map(async (payload) => {
-                const [updatedPfPlanDailies] = await this.database.models.PfPlanDailies.upsert(payload.daily, {
-                    transaction: transaction,
-                });
-
-                await Promise.all(
-                    payload.contents.map((content) =>
-                        this.database.models.PfPlanDailyContents.upsert(
-                            {
-                                ...content,
-                                pf_plan_daily_id: updatedPfPlanDailies.id,
-                            },
-                            { transaction: transaction },
-                        ),
-                    ),
+            for (const sourceContent of sourceDaily.pf_plan_daily_contents ?? []) {
+                await this.database.models.PfPlanDailyContents.create(
+                    {
+                        pf_plan_id: destinationPfPlanId,
+                        pf_plan_daily_id: newDaily.id,
+                        arrangement: sourceContent.arrangement,
+                        exercise_id: sourceContent.exercise_id,
+                        sets: sourceContent.sets,
+                        reps: sourceContent.reps,
+                        hold: sourceContent.hold,
+                        rest: sourceContent.rest,
+                        education_id: sourceContent.education_id,
+                    },
+                    { transaction },
                 );
+            }
 
-                // Handle custom forms for this daily
-                if (payload.custom_form_ids && Array.isArray(payload.custom_form_ids)) {
-                    await this.database.models.PfPlanDailyForms.destroy({ where: { pf_plan_daily_id: updatedPfPlanDailies.id }, transaction });
-                    const createPromises = payload.custom_form_ids.map((fid) =>
-                        this.database.models.PfPlanDailyForms.create(
-                            { pf_plan_daily_id: updatedPfPlanDailies.id, custom_form_id: fid },
-                            { transaction },
-                        ),
-                    );
-                    await Promise.all(createPromises);
-                }
-            }),
-        );
+            for (const sourceForm of sourceDaily.pf_plan_daily_forms ?? []) {
+                await this.database.models.PfPlanDailyForms.create(
+                    {
+                        pf_plan_daily_id: newDaily.id,
+                        custom_form_id: sourceForm.custom_form_id,
+                    },
+                    { transaction },
+                );
+            }
+        }
     };
 
     /**
@@ -646,25 +559,18 @@ export default class PfPlanService {
      * @param {object=} data.photo PF plan photo
      * @param {string=} data.media_url PF plan media URL
      * @param {object=} data.media_upload PF plan media upload file
-     * @param {object[]=} data.exercises PF plan exercises
-     * @param {number=} data.dailies[].daily_id PF plan daily id
-     * @param {number} data.dailies[].day PF plan daily day indicator
-     * @param {number} data.dailies[].name PF plan daily name
-     * @param {number} data.dailies[].content[].content_id PF plan daily content id
-     * @param {number=} data.dailies[].content[].exercise_id PF plan daily content workout id
-     * @param {number=} data.dailies[].content[].sets PF plan daily content exercise sets
-     * @param {number=} data.dailies[].content[].reps PF plan daily content exercise reps
-     * @param {number=} data.dailies[].content[].hold PF plan daily content exercise hold
-     * @param {number=} data.dailies[].content[].rest PF plan daily content exercise rest
-     * @param {number=} data.dailies[].content[].education_id PF plan daily content education id
      * @returns {Promise<PfPlans>} PF plans model instance
      * @throws {InternalServerError} If failed to update pf plan
+     *
+     * Plan-level fields only. Daily lifecycle (create/update/reorder/remove) lives on the
+     * per-daily endpoints. When a user-owned plan is published, the version-fork branch
+     * clones the source plan's dailies/contents/forms from the DB into the new version.
      */
-
     async update(pfPlan, data) {
         const t = await this.database.transaction();
 
         try {
+            const sourcePfPlanId = pfPlan.id;
             let versionControlledPfPlanId = null;
 
             const oldStatus = pfPlan.status_id;
@@ -696,14 +602,42 @@ export default class PfPlanService {
                 );
             }
 
-            await this._updatePfPlanDailies({ pfPlan, isNew: !!versionControlledPfPlanId, dailies: data.dailies, transaction: t });
-
             if (versionControlledPfPlanId) {
-                await Promise.all([
-                    this.database.models.PfPlans.destroy({ where: { id: versionControlledPfPlanId }, transaction: t }),
-                    this.database.models.PfPlanDailies.destroy({ where: { pf_plan_id: versionControlledPfPlanId }, transaction: t }),
-                    this.database.models.PfPlanDailyContents.destroy({ where: { pf_plan_id: versionControlledPfPlanId }, transaction: t }),
-                ]);
+                await this._clonePfPlanDailiesFromDb({
+                    sourcePfPlanId,
+                    destinationPfPlanId: pfPlan.id,
+                    transaction: t,
+                });
+
+                const archivedDailyIds = (
+                    await this.database.models.PfPlanDailies.findAll({
+                        where: { pf_plan_id: versionControlledPfPlanId },
+                        attributes: ['id'],
+                        transaction: t,
+                    })
+                ).map((row) => row.id);
+
+                await this.database.models.PfPlanDailyContents.destroy({
+                    where: { pf_plan_id: versionControlledPfPlanId },
+                    transaction: t,
+                });
+
+                if (archivedDailyIds.length) {
+                    await this.database.models.PfPlanDailyForms.destroy({
+                        where: { pf_plan_daily_id: archivedDailyIds },
+                        transaction: t,
+                    });
+                }
+
+                await this.database.models.PfPlanDailies.destroy({
+                    where: { pf_plan_id: versionControlledPfPlanId },
+                    transaction: t,
+                });
+
+                await this.database.models.PfPlans.destroy({
+                    where: { id: versionControlledPfPlanId },
+                    transaction: t,
+                });
             }
 
             await t.commit();
@@ -1397,6 +1331,59 @@ export default class PfPlanService {
     }
 
     /**
+     * List PF plan dailies for admin (paginated)
+     *
+     * @param {number} pfPlanId PF plan id
+     * @param {object} filter Query filters and pagination
+     * @returns {Promise<{ data: PfPlanDailies[], page: number, page_items: number, max_page: number }>}
+     * @throws {NotFound} If no records found
+     * @throws {InternalServerError} If query fails
+     */
+    async listPfPlanDailies(pfPlanId, filter) {
+        const builder = this.queryBuilder.init(filter);
+
+        const sortClause = filter.sort?.length > 0 ? builder.allowedSort(['id', 'day']) : { order: [['day', 'ASC']] };
+
+        try {
+            const list = builder.paginateResult(
+                await this.database.models.PfPlanDailies.findAndCountAll({
+                    nest: true,
+                    subQuery: false,
+                    distinct: true,
+                    where: {
+                        pf_plan_id: pfPlanId,
+                        ...builder.allowedFilter('id'),
+                        ...builder.allowedFilter({ field: 'name', op: 'substring' }),
+                        ...builder.allowedFilter('day'),
+                    },
+                    paranoid: !filter.with_archive ?? true,
+                    include: [
+                        {
+                            association: 'pf_plan_daily_contents',
+                            include: [{ association: 'exercise' }, { association: 'education' }],
+                            separate: true,
+                            order: [['arrangement', 'ASC']],
+                        },
+                        { association: 'custom_forms' },
+                    ],
+                    ...sortClause,
+                    ...builder.allowedPaginate(),
+                }),
+            );
+
+            if (!list.data.length) throw new exceptions.NotFound('No records found.');
+
+            return list;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            if (error instanceof exceptions.NotFound) throw error;
+
+            throw new exceptions.InternalServerError('Failed to get PF plan dailies', error);
+        }
+    }
+
+    /**
      * Get PF plan daily content
      *
      * @param {number} pfPlanId PF plan id
@@ -1429,6 +1416,318 @@ export default class PfPlanService {
             this.logger.error(error.message, error);
 
             throw new exceptions.InternalServerError('Failed to get PF plan daily', error);
+        }
+    }
+
+    /**
+     * Get PF plan daily with contents and forms (admin)
+     *
+     * @param {number} pfPlanId PF plan id
+     * @param {number} dailyId PF plan daily id
+     * @returns {Promise<PfPlanDailies>}
+     * @throws {NotFound} If daily does not exist
+     * @throws {InternalServerError} If query fails
+     */
+    async getPfPlanDailyDetails(pfPlanId, dailyId) {
+        try {
+            const daily = await this.database.models.PfPlanDailies.findOne({
+                where: { id: dailyId, pf_plan_id: pfPlanId },
+                include: [
+                    {
+                        association: 'pf_plan_daily_contents',
+                        include: [{ association: 'exercise' }, { association: 'education' }],
+                        separate: true,
+                        order: [['arrangement', 'ASC']],
+                    },
+                    { association: 'custom_forms' },
+                ],
+            });
+
+            if (!daily) throw new exceptions.NotFound('No record found');
+
+            return daily;
+        } catch (error) {
+            this.logger.error(error.message, error);
+
+            if (error instanceof exceptions.NotFound) throw error;
+
+            throw new exceptions.InternalServerError('Failed to get PF plan daily', error);
+        }
+    }
+
+    /**
+     * Create a PF plan daily (admin)
+     *
+     * Payload matches pf plan create/update format (single daily entry).
+     *
+     * @param {number} pfPlanId PF plan id
+     * @param {object} daily
+     * @param {number} daily.day
+     * @param {string} daily.name
+     * @param {boolean=} daily.requires_pfdi_update
+     * @param {number[]=} daily.custom_form_ids
+     * @param {Array} daily.contents
+     * @returns {Promise<PfPlanDailies>}
+     */
+    async createPfPlanDaily(pfPlanId, daily) {
+        const t = await this.database.transaction();
+
+        try {
+            const createdDaily = await this.database.models.PfPlanDailies.create(
+                {
+                    pf_plan_id: pfPlanId,
+                    day: daily.day,
+                    name: daily.name,
+                    requires_pfdi_update: daily.requires_pfdi_update || false,
+                },
+                { transaction: t },
+            );
+
+            let arrangement = 0;
+            await Promise.all(
+                (daily.contents ?? []).map((content) => {
+                    arrangement += 1;
+                    return this.database.models.PfPlanDailyContents.create(
+                        {
+                            pf_plan_id: pfPlanId,
+                            pf_plan_daily_id: createdDaily.id,
+                            arrangement,
+                            exercise_id: content.exercise_id,
+                            sets: content.sets,
+                            reps: content.reps,
+                            hold: content.hold,
+                            rest: content.rest,
+                            education_id: content.education_id,
+                        },
+                        { transaction: t },
+                    );
+                }),
+            );
+
+            if (daily.custom_form_ids && Array.isArray(daily.custom_form_ids)) {
+                await Promise.all(
+                    daily.custom_form_ids.map((fid) =>
+                        this.database.models.PfPlanDailyForms.create({ pf_plan_daily_id: createdDaily.id, custom_form_id: fid }, { transaction: t }),
+                    ),
+                );
+            }
+
+            await t.commit();
+
+            return await this.getPfPlanDailyDetails(pfPlanId, createdDaily.id);
+        } catch (error) {
+            await t.rollback();
+            this.logger.error(error.message, error);
+            throw new exceptions.InternalServerError('Failed to create PF plan daily', error);
+        }
+    }
+
+    /**
+     * Update a PF plan daily (admin)
+     *
+     * Payload matches pf plan create/update format (single daily entry).
+     *
+     * @param {number} pfPlanId PF plan id
+     * @param {number} dailyId PF plan daily id
+     * @param {object} daily
+     * @returns {Promise<PfPlanDailies>}
+     */
+    async updatePfPlanDaily(pfPlanId, dailyId, daily) {
+        const t = await this.database.transaction();
+
+        try {
+            const existing = await this.database.models.PfPlanDailies.findOne({
+                where: { id: dailyId, pf_plan_id: pfPlanId },
+                transaction: t,
+            });
+            if (!existing) throw new exceptions.NotFound('No record found');
+
+            await existing.update(
+                {
+                    day: daily.day,
+                    name: daily.name,
+                    requires_pfdi_update: daily.requires_pfdi_update || false,
+                },
+                { transaction: t },
+            );
+
+            const existingContents = await this.database.models.PfPlanDailyContents.findAll({
+                where: { pf_plan_id: pfPlanId, pf_plan_daily_id: dailyId },
+                transaction: t,
+            });
+
+            const incomingIds = (daily.contents ?? []).map((c) => Number(c.content_id)).filter((id) => Number.isFinite(id) && id > 0);
+
+            const toRemove = existingContents.filter((c) => !incomingIds.includes(c.id)).map((c) => c.id);
+            if (toRemove.length) {
+                await this.database.models.PfPlanDailyContents.destroy({ where: { id: toRemove } }, { transaction: t });
+            }
+
+            let arrangement = 0;
+            for (const content of daily.contents ?? []) {
+                arrangement += 1;
+                const payload = {
+                    pf_plan_id: pfPlanId,
+                    pf_plan_daily_id: dailyId,
+                    arrangement,
+                    exercise_id: content.exercise_id,
+                    sets: content.sets,
+                    reps: content.reps,
+                    hold: content.hold,
+                    rest: content.rest,
+                    education_id: content.education_id,
+                };
+
+                if (content.content_id) {
+                    await this.database.models.PfPlanDailyContents.upsert({ id: content.content_id, ...payload }, { transaction: t });
+                } else {
+                    await this.database.models.PfPlanDailyContents.create(payload, { transaction: t });
+                }
+            }
+
+            if (daily.custom_form_ids && Array.isArray(daily.custom_form_ids)) {
+                await this.database.models.PfPlanDailyForms.destroy({ where: { pf_plan_daily_id: dailyId }, transaction: t });
+                await Promise.all(
+                    daily.custom_form_ids.map((fid) =>
+                        this.database.models.PfPlanDailyForms.create({ pf_plan_daily_id: dailyId, custom_form_id: fid }, { transaction: t }),
+                    ),
+                );
+            }
+
+            await t.commit();
+
+            return await this.getPfPlanDailyDetails(pfPlanId, dailyId);
+        } catch (error) {
+            await t.rollback();
+            this.logger.error(error.message, error);
+
+            if (error instanceof exceptions.NotFound) throw error;
+
+            throw new exceptions.InternalServerError('Failed to update PF plan daily', error);
+        }
+    }
+
+    /**
+     * Remove a PF plan daily (admin)
+     *
+     * Soft-deletes the daily and cascades destroy to its contents and forms.
+     *
+     * @param {number} pfPlanId PF plan id
+     * @param {number} dailyId PF plan daily id
+     * @returns {Promise<PfPlanDailies>} Removed daily instance
+     * @throws {NotFound} If daily does not exist
+     * @throws {InternalServerError} If failed to remove PF plan daily
+     */
+    async removePfPlanDaily(pfPlanId, dailyId) {
+        const t = await this.database.transaction();
+
+        try {
+            const daily = await this.database.models.PfPlanDailies.findOne({
+                where: { id: dailyId, pf_plan_id: pfPlanId },
+                transaction: t,
+            });
+
+            if (!daily) throw new exceptions.NotFound('No record found');
+
+            await daily.destroy({ transaction: t });
+            await this.database.models.PfPlanDailyContents.destroy({
+                where: { pf_plan_daily_id: dailyId, pf_plan_id: pfPlanId },
+                transaction: t,
+            });
+            await this.database.models.PfPlanDailyForms.destroy({
+                where: { pf_plan_daily_id: dailyId },
+                transaction: t,
+            });
+
+            await t.commit();
+
+            return daily;
+        } catch (error) {
+            await t.rollback();
+            this.logger.error(error.message, error);
+
+            if (error instanceof exceptions.NotFound) throw error;
+
+            throw new exceptions.InternalServerError('Failed to remove PF plan daily', error);
+        }
+    }
+
+    /**
+     * Change the order (day) of a PF plan daily (admin)
+     *
+     * Moves the target daily to `newDay` and shifts the dailies between
+     * the old and new positions so that days remain a contiguous sequence.
+     *
+     * @param {number} pfPlanId PF plan id
+     * @param {number} dailyId PF plan daily id
+     * @param {number} newDay Target day position
+     * @returns {Promise<PfPlanDailies>} Updated daily with details
+     * @throws {NotFound} If daily does not exist
+     * @throws {InternalServerError} If failed to reorder PF plan daily
+     */
+    async reorderPfPlanDaily(pfPlanId, dailyId, newDay) {
+        const t = await this.database.transaction();
+
+        try {
+            const daily = await this.database.models.PfPlanDailies.findOne({
+                where: { id: dailyId, pf_plan_id: pfPlanId },
+                transaction: t,
+                lock: t.LOCK.UPDATE,
+            });
+
+            if (!daily) throw new exceptions.NotFound('No record found');
+
+            const dailyCount = await this.database.models.PfPlanDailies.count({
+                where: { pf_plan_id: pfPlanId },
+                transaction: t,
+            });
+
+            if (newDay > dailyCount) {
+                throw new exceptions.BadRequest(`Day must be between 1 and ${dailyCount}.`);
+            }
+
+            const oldDay = daily.day;
+
+            if (oldDay !== newDay) {
+                if (newDay > oldDay) {
+                    await this.database.models.PfPlanDailies.update(
+                        { day: Sequelize.literal('day - 1') },
+                        {
+                            where: {
+                                pf_plan_id: pfPlanId,
+                                id: { [Sequelize.Op.ne]: dailyId },
+                                day: { [Sequelize.Op.gt]: oldDay, [Sequelize.Op.lte]: newDay },
+                            },
+                            transaction: t,
+                        },
+                    );
+                } else {
+                    await this.database.models.PfPlanDailies.update(
+                        { day: Sequelize.literal('day + 1') },
+                        {
+                            where: {
+                                pf_plan_id: pfPlanId,
+                                id: { [Sequelize.Op.ne]: dailyId },
+                                day: { [Sequelize.Op.gte]: newDay, [Sequelize.Op.lt]: oldDay },
+                            },
+                            transaction: t,
+                        },
+                    );
+                }
+
+                await daily.update({ day: newDay }, { transaction: t });
+            }
+
+            await t.commit();
+
+            return await this.getPfPlanDailyDetails(pfPlanId, dailyId);
+        } catch (error) {
+            await t.rollback();
+            this.logger.error(error.message, error);
+
+            if (error instanceof exceptions.NotFound || error instanceof exceptions.BadRequest) throw error;
+
+            throw new exceptions.InternalServerError('Failed to reorder PF plan daily', error);
         }
     }
 

@@ -228,7 +228,6 @@ export default class UserController {
             photo: req?.files?.photo,
             media_url: req.body.media_url,
             media_upload: req?.files?.media_upload,
-            dailies: req.body.dailies,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PF_PLAN, {
@@ -251,7 +250,6 @@ export default class UserController {
             photo: req?.files?.photo,
             media_url: req.body.media_url,
             media_upload: req?.files?.media_upload,
-            dailies: req.body.dailies,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PF_PLAN, {
