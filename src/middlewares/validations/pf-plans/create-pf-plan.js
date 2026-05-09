@@ -54,6 +54,17 @@ export default ({ selectionService, file, pfPlanService }) => [
         .withMessage('Trimester should be 1 - 4.'),
     body('content').trim().exists({ value: 'falsy' }).isString().withMessage('Content should be string.'),
     commonValidation.statusIdValidation({ selectionService, allowedStatuses: [DRAFT_PF_PLAN_STATUS_ID, PUBLISHED_PF_PLAN_STATUS_ID] }),
+    body('reference_pf_plan_id')
+        .optional()
+        .isInt({ min: 1 })
+        .withMessage('Reference PF plan id should be a valid integer.')
+        .custom(async (value) => {
+            if (!(await pfPlanService.isPfPlanExistById(Number(value)))) {
+                throw new Error('Reference PF plan does not exist.');
+            }
+
+            return true;
+        }),
     ...commonValidation.photoValidation({ field: 'photo', file: file, isRequired: false }),
     commonValidation.mediaUrlValidation({ file }),
     commonValidation.mediaUploadValidation({ file }),
