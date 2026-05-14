@@ -181,7 +181,7 @@ export const handler = async (event) => {
             );
         }
 
-        const jobName = `meeting-${slug}`;
+        const jobName = `meeting-${slug}-${Date.now()}`;
         const languageCode = process.env.AWS_TRANSCRIBE_LANGUAGE_CODE || 'en-US';
 
         console.log('starting transcribe');
