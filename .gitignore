@@ -15,6 +15,7 @@ coverage
 logs/
 src/database/migrations/generate.sh
 src/database/seeders/generate.sh
+lambda/*/*.sh
 codereview.bat
 diagrams
 sonar-scanner
