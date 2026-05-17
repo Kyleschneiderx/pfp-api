@@ -75,6 +75,7 @@ export default async () => {
         awsStorage: awsStorage,
         openai: openai,
         queryBuilder: utils.QueryBuilder,
+        customFilter: utils.CustomFilter,
         resourceResolver: resourceResolver,
         routeResolver: utils.RouteResolver.init({ resourceResolver: resourceResolver }),
         twoFA: utils.TwoFA,
@@ -180,6 +181,7 @@ export default async () => {
             helper: serviceContainer.helper,
             file: serviceContainer.file,
             queryBuilder: serviceContainer.queryBuilder,
+            customFilter: serviceContainer.customFilter,
         }),
         workoutService: new services.WorkoutService({
             logger: serviceContainer.logger,
@@ -189,6 +191,7 @@ export default async () => {
             notificationService: serviceContainer.notificationService,
             file: serviceContainer.file,
             queryBuilder: serviceContainer.queryBuilder,
+            customFilter: serviceContainer.customFilter,
         }),
         pfPlanService: new services.PfPlanService({
             logger: serviceContainer.logger,
@@ -199,6 +202,7 @@ export default async () => {
             file: serviceContainer.file,
             queryBuilder: serviceContainer.queryBuilder,
             awsStorage: serviceContainer.awsStorage,
+            customFilter: serviceContainer.customFilter,
         }),
         educationService: new services.EducationService({
             logger: serviceContainer.logger,
@@ -208,6 +212,7 @@ export default async () => {
             notificationService: serviceContainer.notificationService,
             file: serviceContainer.file,
             queryBuilder: serviceContainer.queryBuilder,
+            customFilter: serviceContainer.customFilter,
         }),
         miscellaneousService: new services.MiscellaneousService({
             logger: serviceContainer.logger,

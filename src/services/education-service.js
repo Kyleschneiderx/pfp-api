@@ -17,7 +17,7 @@ import {
 import * as exceptions from '../exceptions/index.js';
 
 export default class EducationService {
-    constructor({ logger, database, helper, storage, notificationService, file, queryBuilder }) {
+    constructor({ logger, database, helper, storage, notificationService, file, queryBuilder, customFilter }) {
         this.database = database;
         this.logger = logger;
         this.helper = helper;
@@ -25,6 +25,7 @@ export default class EducationService {
         this.notificationService = notificationService;
         this.file = file;
         this.queryBuilder = queryBuilder;
+        this.customFilter = customFilter;
     }
 
     /**
@@ -266,6 +267,8 @@ export default class EducationService {
                         ...builder.allowedFilter('id'),
                         ...builder.allowedFilter({ field: 'title', op: 'substring' }),
                         ...builder.allowedFilter('status_id'),
+                        ...this.customFilter.providerScope(filter.auth),
+                        ...(filter.where ?? {}),
                     },
                     ...builder.allowedSort(['id', 'title']),
                     ...builder.allowedPaginate(),

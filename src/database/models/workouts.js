@@ -66,6 +66,14 @@ export default (sequelize, DataTypes) => {
             is_premium: {
                 type: DataTypes.BOOLEAN,
             },
+            provider_id: {
+                type: DataTypes.INTEGER,
+                comment: 'see users table — provider who owns this content; null for public content',
+                references: {
+                    model: 'users',
+                    key: 'id',
+                },
+            },
             status_id: {
                 type: DataTypes.INTEGER,
                 comment: 'see statuses table',
@@ -167,6 +175,8 @@ export default (sequelize, DataTypes) => {
         Workouts.hasOne(WorkoutExercises, { as: 'workout_exercise', foreignKey: 'workout_id' });
 
         Workouts.belongsTo(Statuses, { as: 'status', foreignKey: 'status_id' });
+
+        Workouts.belongsTo(sequelize.models.Users, { as: 'provider', foreignKey: 'provider_id' });
 
         Workouts.hasMany(UserFavoriteWorkouts, { as: 'user_favorite_workouts', foreignKey: 'workout_id' });
 

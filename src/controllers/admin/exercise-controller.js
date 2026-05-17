@@ -1,4 +1,4 @@
-import { SYSTEM_AUDITS } from '../../constants/index.js';
+import { ROLES, SYSTEM_AUDITS } from '../../constants/index.js';
 import ExerciseResource from '../../resources/exercise-resource.js';
 
 export default class ExerciseController {
@@ -10,9 +10,12 @@ export default class ExerciseController {
     }
 
     async handleCreateExerciseRoute({ req, res }) {
+        const providerId = req.auth.roles.includes(ROLES.PROVIDER) ? req.auth.user_id : null;
+
         const exercise = await this.exerciseService.createExercise({
             ...req.body,
             ...req.files,
+            provider_id: providerId,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_EXERCISE, {
@@ -26,6 +29,7 @@ export default class ExerciseController {
 
     async handleGetExercisesRoute({ req, res }) {
         const list = await this.exerciseService.getExercises({
+            auth: req.auth,
             ...req.query,
             include: ['exercise_category'],
         });

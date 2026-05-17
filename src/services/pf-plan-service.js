@@ -78,7 +78,7 @@ function shouldUseDefaultPfPlanPhoto(photo) {
 }
 
 export default class PfPlanService {
-    constructor({ logger, database, helper, storage, notificationService, file, queryBuilder, awsStorage }) {
+    constructor({ logger, database, helper, storage, notificationService, file, queryBuilder, awsStorage, customFilter }) {
         this.database = database;
         this.logger = logger;
         this.helper = helper;
@@ -87,6 +87,7 @@ export default class PfPlanService {
         this.file = file;
         this.queryBuilder = queryBuilder;
         this.awsStorage = awsStorage;
+        this.customFilter = customFilter;
     }
 
     /**
@@ -761,6 +762,8 @@ export default class PfPlanService {
                         ...builder.allowedFilter({ field: 'name', op: 'substring' }),
                         ...builder.allowedFilter('is_custom'),
                         ...builder.allowedFilter({ field: 'user_id', op: 'or', callback: (value) => [...(Array.isArray(value) ? value : [value])] }),
+                        ...this.customFilter.providerScope(filter.auth),
+                        ...(filter.where ?? {}),
                     },
                     paranoid: !filter.with_archive ?? true,
                     ...builder.allowedSort(['id', 'trimester']),

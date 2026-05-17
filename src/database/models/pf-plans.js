@@ -99,6 +99,14 @@ export default (sequelize, DataTypes) => {
                     key: 'id',
                 },
             },
+            provider_id: {
+                type: DataTypes.INTEGER,
+                comment: 'see users table — provider who owns this content; null for public content',
+                references: {
+                    model: 'users',
+                    key: 'id',
+                },
+            },
             is_premium: {
                 type: DataTypes.BOOLEAN,
             },
@@ -247,6 +255,8 @@ export default (sequelize, DataTypes) => {
         PfPlans.hasMany(PfPlanDailies, { as: 'pf_plan_dailies', foreignKey: 'pf_plan_id' });
 
         PfPlans.belongsTo(Statuses, { as: 'status', foreignKey: 'status_id' });
+
+        PfPlans.belongsTo(sequelize.models.Users, { as: 'provider', foreignKey: 'provider_id' });
 
         PfPlans.hasMany(UserFavoritePfPlans, { as: 'user_favorite_pf_plans', foreignKey: 'pf_plan_id' });
 

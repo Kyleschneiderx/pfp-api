@@ -105,6 +105,14 @@ export default (sequelize, DataTypes) => {
             video: {
                 type: DataTypes.STRING(250),
             },
+            provider_id: {
+                type: DataTypes.INTEGER,
+                comment: 'see users table — provider who owns this content; null for public content',
+                references: {
+                    model: 'users',
+                    key: 'id',
+                },
+            },
             created_at: {
                 type: DataTypes.DATE,
             },
@@ -139,9 +147,10 @@ export default (sequelize, DataTypes) => {
         },
     );
     model.associate = () => {
-        const { Exercises, ExerciseCategories } = sequelize.models;
+        const { Exercises, ExerciseCategories, Users } = sequelize.models;
 
         Exercises.belongsTo(ExerciseCategories, { as: 'exercise_category', foreignKey: 'category_id' });
+        Exercises.belongsTo(Users, { as: 'provider', foreignKey: 'provider_id' });
     };
     return model;
 };
