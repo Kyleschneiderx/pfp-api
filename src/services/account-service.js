@@ -38,8 +38,6 @@ export default class AccountService {
                     account_type_id: ADMIN_ACCOUNT_TYPE_ID,
                     user_profile: {
                         name: data.name,
-                        contact_number: data.contact_number,
-                        birthdate: data.birthdate,
                         description: data.description,
                         npi: data.npi,
                         license: data.license,

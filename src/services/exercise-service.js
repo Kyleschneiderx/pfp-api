@@ -3,13 +3,14 @@ import { EXERCISE_VIDEO_PATH, EXERCISE_PHOTO_PATH, ASSET_URL, S3_OBJECT_URL, CON
 import * as exceptions from '../exceptions/index.js';
 
 export default class ExerciseService {
-    constructor({ logger, database, storage, helper, file, queryBuilder }) {
+    constructor({ logger, database, storage, helper, file, queryBuilder, customFilter }) {
         this.database = database;
         this.logger = logger;
         this.storage = storage;
         this.helper = helper;
         this.file = file;
         this.queryBuilder = queryBuilder;
+        this.customFilter = customFilter;
     }
 
     /**
@@ -151,6 +152,7 @@ export default class ExerciseService {
                 ...builder.allowedFilter({ field: 'name', op: 'substring' }),
                 ...builder.allowedSearch(['name', 'description']),
                 ...builder.allowedFilter('category_id'),
+                ...this.customFilter.providerScope(filter.auth),
                 ...builder.allowedFilter({
                     field: 'sets_from',
                     column: 'sets',

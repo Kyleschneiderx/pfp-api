@@ -446,7 +446,7 @@ export default class UserService {
                     user_profile: {
                         name: data.name,
                         contact_number: data.contact_number ?? null,
-                        birthdate: data.birthdate,
+                        birthdate: data.birthdate || undefined,
                         description: data.description,
                         is_pregnant: data.is_pregnant,
                         trimester: data.trimester,

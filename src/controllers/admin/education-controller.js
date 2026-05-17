@@ -1,4 +1,4 @@
-import { SYSTEM_AUDITS } from '../../constants/index.js';
+import { SYSTEM_AUDITS, ROLES } from '../../constants/index.js';
 import EducationResource from '../../resources/education-resource.js';
 import * as exceptions from '../../exceptions/index.js';
 
@@ -11,9 +11,12 @@ export default class EducationController {
     }
 
     async handleCreateEducationRoute({ req, res }) {
+        const providerId = req.auth.roles.includes(ROLES.PROVIDER) ? req.auth.user_id : null;
+
         const education = await this.educationService.create({
             ...req.body,
             ...req.files,
+            provider_id: providerId,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_EDUCATION, {
@@ -27,6 +30,7 @@ export default class EducationController {
 
     async handleGetEducationsRoute({ req, res }) {
         const list = await this.educationService.list({
+            auth: req.auth,
             include: ['status', 'categories'],
             ...req.query,
         });
