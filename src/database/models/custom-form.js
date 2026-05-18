@@ -25,6 +25,14 @@ export default (sequelize, DataTypes) => {
                 type: DataTypes.JSON,
                 allowNull: false,
             },
+            provider_id: {
+                type: DataTypes.INTEGER,
+                comment: 'see users table — provider who owns this content; null for public content',
+                references: {
+                    model: 'users',
+                    key: 'id',
+                },
+            },
             created_at: {
                 type: DataTypes.DATE,
             },
@@ -46,6 +54,7 @@ export default (sequelize, DataTypes) => {
 
     model.associate = () => {
         const { CustomForms, PfPlanDailyForms, UserFormAnswers } = sequelize.models;
+        CustomForms.belongsTo(sequelize.models.Users, { as: 'provider', foreignKey: 'provider_id' });
         CustomForms.hasMany(PfPlanDailyForms, { as: 'pf_plan_daily_forms', foreignKey: 'custom_form_id' });
 
         CustomForms.hasMany(UserFormAnswers, { as: 'user_form_answers', foreignKey: 'custom_form_id' });

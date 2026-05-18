@@ -9,10 +9,10 @@ import { ROLES } from '../constants/index.js';
  */
 export default class CustomFilter {
     /**
-     * Scope content visibility by the authenticated user's role.
+     * Scope content visibility by the authenticated user's role (auth only — not from request query).
      *
      * - ADMIN: no filter (sees everything)
-     * - PROVIDER: only own content (`provider_id = auth.user_id`)
+     * - PROVIDER: public + own content (`provider_id` null OR `provider_id = auth.user_id`)
      * - Other roles (USER): public + their assigned provider's content
      *   (`provider_id IN (NULL, auth.provider_id)`)
      * - Missing auth: no filter (internal callers / jobs)
@@ -28,7 +28,9 @@ export default class CustomFilter {
         if (roles.includes(ROLES.ADMIN)) return {};
 
         if (roles.includes(ROLES.PROVIDER)) {
-            return { provider_id: auth.user_id };
+            return {
+                [Op.or]: [{ provider_id: null }, { provider_id: auth.user_id }],
+            };
         }
 
         return {

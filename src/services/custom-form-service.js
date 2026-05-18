@@ -26,11 +26,12 @@ function ensureQuestionIds(schema) {
 }
 
 export default class CustomFormService {
-    constructor({ logger, database, queryBuilder, helper }) {
+    constructor({ logger, database, queryBuilder, helper, customFilter }) {
         this.database = database;
         this.logger = logger;
         this.queryBuilder = queryBuilder;
         this.helper = helper;
+        this.customFilter = customFilter;
     }
 
     async create(data) {
@@ -44,6 +45,7 @@ export default class CustomFormService {
                     name: data.name ?? null,
                     schema,
                     version: 1,
+                    provider_id: data.provider_id ?? null,
                 },
                 { transaction: t },
             );
@@ -103,6 +105,7 @@ export default class CustomFormService {
                         ...builder.allowedFilter('id'),
                         ...builder.allowedFilter({ field: 'identifier', op: 'substring' }),
                         ...builder.allowedSearch(['identifier', 'name']),
+                        ...this.customFilter.providerScope(filter.auth),
                     },
                     ...builder.allowedSort(['id', 'identifier', 'name', 'version', 'created_at']),
                 }),

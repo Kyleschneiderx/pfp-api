@@ -298,6 +298,7 @@ export default async () => {
             database: serviceContainer.database,
             queryBuilder: serviceContainer.queryBuilder,
             helper: serviceContainer.helper,
+            customFilter: serviceContainer.customFilter,
         }),
     });
 

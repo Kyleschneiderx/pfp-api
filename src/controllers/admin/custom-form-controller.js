@@ -1,4 +1,4 @@
-import { SYSTEM_AUDITS } from '../../constants/index.js';
+import { ROLES, SYSTEM_AUDITS } from '../../constants/index.js';
 import CustomFormResource from '../../resources/custom-form-resource.js';
 
 export default class CustomFormControllerAdmin {
@@ -16,7 +16,12 @@ export default class CustomFormControllerAdmin {
                 payload.schema = req.body.schema;
             }
         }
-        const customForm = await this.customFormService.create(payload);
+        const providerId = req.auth.roles.includes(ROLES.PROVIDER) ? req.auth.user_id : null;
+
+        const customForm = await this.customFormService.create({
+            ...payload,
+            provider_id: providerId,
+        });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_CUSTOM_FORM, {
             resource_id: customForm.id,
@@ -28,7 +33,10 @@ export default class CustomFormControllerAdmin {
     }
 
     async handleGetCustomFormsRoute({ req, res }) {
-        const list = await this.customFormService.list({ ...req.query });
+        const list = await this.customFormService.list({
+            auth: req.auth,
+            ...req.query,
+        });
         const { data, ...metadata } = list;
         return res.json({ data: CustomFormResource.collection(data), ...metadata });
     }
