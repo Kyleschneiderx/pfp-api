@@ -5,7 +5,7 @@ import mockFirebase from '../../../jest/mocks/firebase.js';
 import mockS3Client, { mockS3, mockS3PreSigner } from '../../../jest/mocks/aws-s3.js';
 /* eslint-disable-next-line import/no-named-as-default */
 import mockAwsStorage from '../../../jest/mocks/aws-storage.js';
-import { adminUserFactory, pfPlanFactory } from '../../../database/factories/index.js';
+import { adminUserFactory, pfPlanFactory, userFactory } from '../../../database/factories/index.js';
 import { ROLES } from '../../../constants/index.js';
 
 jest.unstable_mockModule('../common/firebase/index.js', () => ({ __esModule: true, default: mockFirebase }));
@@ -108,6 +108,15 @@ describe('Admin PF Plan Feature', () => {
     });
 
     describe('DELETE /api/admin/pf-plans/:pfPlan', () => {
+        async function loginAs(roleId) {
+            const user = await adminUserFactory.create(1, { role_id: roleId });
+            const loginRes = await app.post('/api/admin/auths/login').send({
+                email: user.email,
+                password: user.password,
+            });
+            return { user, token: loginRes.body.token.access };
+        }
+
         it('should remove pf plan', async () => {
             const pfPlan = await pfPlanFactory.create();
 
@@ -116,9 +125,38 @@ describe('Admin PF Plan Feature', () => {
             expect(res.statusCode).toBe(200);
             expect(res.body).toHaveProperty('msg', 'Successfully removed PF plan.');
         });
+
+        it('forbids provider from deleting template pf plan without user_id', async () => {
+            const { user, token } = await loginAs(ROLES.PROVIDER);
+            const pfPlan = await pfPlanFactory.create(1);
+            await pfPlan.update({ provider_id: user.id });
+
+            const res = await app.delete(`/api/admin/pf-plans/${pfPlan.id}`).set('Authorization', `Bearer ${token}`);
+
+            expect(res.statusCode).toBe(400);
+        });
+
+        it('allows provider to delete pf plan when user_id is set', async () => {
+            const { token } = await loginAs(ROLES.PROVIDER);
+            const patient = await userFactory.create();
+            const pfPlan = await pfPlanFactory.create(1, { user_id: patient.id });
+
+            const res = await app.delete(`/api/admin/pf-plans/${pfPlan.id}`).set('Authorization', `Bearer ${token}`);
+
+            expect(res.statusCode).toBe(200);
+        });
     });
 
     describe('POST /api/admin/pf-plans/:pfPlan/duplicate', () => {
+        async function loginAs(roleId) {
+            const user = await adminUserFactory.create(1, { role_id: roleId });
+            const loginRes = await app.post('/api/admin/auths/login').send({
+                email: user.email,
+                password: user.password,
+            });
+            return { user, token: loginRes.body.token.access };
+        }
+
         it('should duplicate pf plan', async () => {
             const pfPlan = await pfPlanFactory.create();
 
@@ -127,6 +165,37 @@ describe('Admin PF Plan Feature', () => {
             expect(res.statusCode).toBe(201);
             expect(res.body).toHaveProperty('id');
             expect(res.body.id).not.toBe(pfPlan.id);
+        });
+
+        it('allows provider to duplicate own pf plan', async () => {
+            const { user, token } = await loginAs(ROLES.PROVIDER);
+            const pfPlan = await pfPlanFactory.create(1);
+            await pfPlan.update({ provider_id: user.id });
+
+            const res = await app.post(`/api/admin/pf-plans/${pfPlan.id}/duplicate`).set('Authorization', `Bearer ${token}`);
+
+            expect(res.statusCode).toBe(201);
+            expect(res.body.id).not.toBe(pfPlan.id);
+        });
+
+        it('forbids provider from duplicating public pf plan', async () => {
+            const { token } = await loginAs(ROLES.PROVIDER);
+            const pfPlan = await pfPlanFactory.create(1, { provider_id: null });
+
+            const res = await app.post(`/api/admin/pf-plans/${pfPlan.id}/duplicate`).set('Authorization', `Bearer ${token}`);
+
+            expect(res.statusCode).toBe(400);
+        });
+
+        it('forbids provider from duplicating another provider pf plan', async () => {
+            const { user: providerB, token: tokenB } = await loginAs(ROLES.PROVIDER);
+            const { token: tokenA } = await loginAs(ROLES.PROVIDER);
+            const pfPlan = await pfPlanFactory.create(1);
+            await pfPlan.update({ provider_id: providerB.id });
+
+            const res = await app.post(`/api/admin/pf-plans/${pfPlan.id}/duplicate`).set('Authorization', `Bearer ${tokenA}`);
+
+            expect(res.statusCode).toBe(400);
         });
     });
 });

@@ -1,8 +1,10 @@
 import { jest } from '@jest/globals';
+import { ROLES } from '../../../../constants/index.js';
 import removeEducationValidation from '../../../../middlewares/validations/educations/remove-education.js';
 
 describe('removeEducationValidation', () => {
     let educationService;
+    let database;
     let mockReq;
 
     beforeEach(() => {
@@ -11,15 +13,23 @@ describe('removeEducationValidation', () => {
             isEducationExistById: jest.fn(),
             isEducationAssociatedWithPfPlan: jest.fn(),
         };
+        database = {
+            models: {
+                Educations: {
+                    findByPk: jest.fn().mockResolvedValue({ id: 1, provider_id: null }),
+                },
+            },
+        };
         mockReq = {
-            params: { id: '1' },
+            params: { education: '1' },
+            auth: { roles: [ROLES.ADMIN], user_id: 1 },
             body: {},
             query: {},
         };
     });
 
     it('returns an array of validators', () => {
-        const validators = removeEducationValidation({ educationService });
+        const validators = removeEducationValidation({ educationService, database });
         expect(Array.isArray(validators)).toBe(true);
         expect(validators.length).toBeGreaterThan(0);
     });
@@ -28,8 +38,8 @@ describe('removeEducationValidation', () => {
         educationService.isEducationExistById.mockResolvedValue(true);
         educationService.isEducationAssociatedWithPfPlan.mockResolvedValue(false);
 
-        const validators = removeEducationValidation({ educationService });
-        
+        const validators = removeEducationValidation({ educationService, database });
+
         // Run each validator
         for (const validator of validators) {
             await validator.run(mockReq);
@@ -43,14 +53,14 @@ describe('removeEducationValidation', () => {
         educationService.isEducationExistById.mockResolvedValue(true);
         educationService.isEducationAssociatedWithPfPlan.mockResolvedValue(true);
 
-        const validators = removeEducationValidation({ educationService });
+        const validators = removeEducationValidation({ educationService, database });
 
         // Run validators and check for errors
         let hasError = false;
         for (const validator of validators) {
             const result = await validator.run(mockReq);
             if (result.errors && result.errors.length > 0) {
-                hasError = result.errors.some(e => e.msg.includes('associated with a PF plan'));
+                hasError = result.errors.some((e) => e.msg.includes('associated with a PF plan'));
             }
         }
 
@@ -60,7 +70,7 @@ describe('removeEducationValidation', () => {
     it('fails validation when education does not exist', async () => {
         educationService.isEducationExistById.mockResolvedValue(false);
 
-        const validators = removeEducationValidation({ educationService });
+        const validators = removeEducationValidation({ educationService, database });
 
         for (const validator of validators) {
             await validator.run(mockReq);
