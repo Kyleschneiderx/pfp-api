@@ -14,7 +14,7 @@ export default ({ workoutControllerAdmin, routeResolver, ...container }) => {
 
     router.put('/:workout', resolver.validate(validations.updateWorkoutValidation(container)).resolve('handleUpdateWorkoutRoute'));
 
-    router.delete('/:workout', resolver.resolve('handleRemoveWorkoutRoute'));
+    router.delete('/:workout', resolver.validate(validations.removeWorkoutValidation(container)).resolve('handleRemoveWorkoutRoute'));
 
     return router;
 };

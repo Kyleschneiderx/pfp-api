@@ -1,8 +1,17 @@
 import { body } from 'express-validator';
 import * as commonValidation from '../common/index.js';
 import { DRAFT_PF_PLAN_STATUS_ID, PUBLISHED_PF_PLAN_STATUS_ID } from '../../../constants/index.js';
+import * as exceptions from '../../../exceptions/index.js';
 
-export default ({ pfPlanService, selectionService, file }) => [
+export default ({ pfPlanService, selectionService, file, database }) => [
+    commonValidation.providerOwnershipValidation({
+        param: 'pfPlan',
+        load: async (id) => {
+            const pfPlan = await database.models.PfPlans.findByPk(id, { paranoid: false });
+            if (!pfPlan) throw new exceptions.NotFound('No record found');
+            return pfPlan;
+        },
+    }),
     body('name')
         .trim()
         .optional()

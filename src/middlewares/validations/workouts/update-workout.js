@@ -1,8 +1,17 @@
 import { body } from 'express-validator';
 import * as commonValidation from '../common/index.js';
 import { DRAFT_WORKOUT_STATUS_ID, PUBLISHED_WORKOUT_STATUS_ID } from '../../../constants/index.js';
+import * as exceptions from '../../../exceptions/index.js';
 
-export default ({ workoutService, exerciseService, selectionService, file }) => [
+export default ({ workoutService, exerciseService, selectionService, file, database }) => [
+    commonValidation.providerOwnershipValidation({
+        param: 'workout',
+        load: async (id) => {
+            const workout = await database.models.Workouts.findByPk(id);
+            if (!workout) throw new exceptions.NotFound('No record found');
+            return workout;
+        },
+    }),
     body('name')
         .trim()
         .optional()

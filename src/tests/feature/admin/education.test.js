@@ -77,19 +77,87 @@ describe('Admin Education Feature', () => {
     });
 
     describe('PUT /api/admin/educations/:education', () => {
+        const updatePayload = {
+            title: 'Updated Education',
+            description: 'Short.',
+            content: 'Content',
+            status_id: 5,
+        };
+
+        async function loginAs(roleId) {
+            const user = await adminUserFactory.create(1, { role_id: roleId });
+            const loginRes = await app.post('/api/admin/auths/login').send({
+                email: user.email,
+                password: user.password,
+            });
+            return { user, token: loginRes.body.token.access };
+        }
+
         it('should update education', async () => {
             const education = await educationFactory.create();
 
-            const res = await app.put(`/api/admin/educations/${education.id}`).set('Authorization', `Bearer ${adminToken}`).send({
-                title: 'Updated Education',
-                description: 'Short.',
-                content: 'Content',
-                status_id: 5,
-            });
+            const res = await app.put(`/api/admin/educations/${education.id}`).set('Authorization', `Bearer ${adminToken}`).send(updatePayload);
 
             expect(res.statusCode).toBe(200);
             expect(res.body).toHaveProperty('id', education.id);
             expect(res.body).toHaveProperty('title', 'Updated Education');
+        });
+
+        it('allows provider to update own education', async () => {
+            const { user, token } = await loginAs(ROLES.PROVIDER);
+            const education = await educationFactory.create(1, { title: 'Provider Education' });
+            await education.update({ provider_id: user.id });
+
+            const res = await app
+                .put(`/api/admin/educations/${education.id}`)
+                .set('Authorization', `Bearer ${token}`)
+                .send({ ...updatePayload, title: 'Provider Updated' });
+
+            expect(res.statusCode).toBe(200);
+            expect(res.body).toHaveProperty('title', 'Provider Updated');
+        });
+
+        it('forbids provider from updating another provider education', async () => {
+            const { user: providerA, token: tokenA } = await loginAs(ROLES.PROVIDER);
+            const { user: providerB } = await loginAs(ROLES.PROVIDER);
+            const education = await educationFactory.create(1, { title: 'Provider B Education' });
+            await education.update({ provider_id: providerB.id });
+
+            const res = await app
+                .put(`/api/admin/educations/${education.id}`)
+                .set('Authorization', `Bearer ${tokenA}`)
+                .send({ ...updatePayload, title: 'Hijacked' });
+
+            expect(res.statusCode).toBe(400);
+            expect(providerA.id).not.toBe(providerB.id);
+        });
+
+        it('forbids provider from updating public education', async () => {
+            const { token } = await loginAs(ROLES.PROVIDER);
+            const education = await educationFactory.create(1, { title: 'Public Education' });
+            await education.update({ provider_id: null });
+
+            const res = await app
+                .put(`/api/admin/educations/${education.id}`)
+                .set('Authorization', `Bearer ${token}`)
+                .send({ ...updatePayload, title: 'Hijacked Public' });
+
+            expect(res.statusCode).toBe(400);
+        });
+
+        it('allows admin to update any education', async () => {
+            const { user, token } = await loginAs(ROLES.PROVIDER);
+            const education = await educationFactory.create(1, { title: 'Provider Education' });
+            await education.update({ provider_id: user.id });
+
+            const res = await app
+                .put(`/api/admin/educations/${education.id}`)
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ ...updatePayload, title: 'Admin Updated' });
+
+            expect(res.statusCode).toBe(200);
+            expect(res.body).toHaveProperty('title', 'Admin Updated');
+            expect(token).toBeDefined();
         });
     });
 

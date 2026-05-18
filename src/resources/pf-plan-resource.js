@@ -13,6 +13,7 @@ export default class PfPlanResource extends BaseResource {
 
         return {
             id: this.resource.id,
+            provider_id: this.resource.provider_id ?? null,
             name: this.resource.name,
             description: this.resource.description,
             content: this.resource.content,

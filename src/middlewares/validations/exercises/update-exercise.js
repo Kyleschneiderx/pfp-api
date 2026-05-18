@@ -1,7 +1,16 @@
 import { body } from 'express-validator';
 import * as commonValidation from '../common/index.js';
+import * as exceptions from '../../../exceptions/index.js';
 
-export default ({ selectionService, file, exerciseService }) => [
+export default ({ selectionService, file, exerciseService, database }) => [
+    commonValidation.providerOwnershipValidation({
+        param: 'exercise',
+        load: async (id) => {
+            const exercise = await database.models.Exercises.findByPk(id);
+            if (!exercise) throw new exceptions.NotFound('No record found');
+            return exercise;
+        },
+    }),
     body('name')
         .trim()
         .optional()

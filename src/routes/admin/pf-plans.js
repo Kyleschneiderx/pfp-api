@@ -42,11 +42,11 @@ export default ({ pfPlanControllerAdmin, routeResolver, ...container }) => {
 
     router.post('/', resolver.validate(validations.createPfPlanValidation(container)).resolve('handleCreatePfPlanRoute'));
 
-    router.post('/:pfPlan/duplicate', resolver.resolve('handleDuplicatePfPlanRoute'));
+    router.post('/:pfPlan/duplicate', resolver.validate(validations.duplicatePfPlanValidation(container)).resolve('handleDuplicatePfPlanRoute'));
 
     router.put('/:pfPlan', resolver.validate(validations.updatePfPlanValidation(container)).resolve('handleUpdatePfPlanRoute'));
 
-    router.delete('/:pfPlan', resolver.resolve('handleRemovePfPlanRoute'));
+    router.delete('/:pfPlan', resolver.validate(validations.removePfPlanValidation(container)).resolve('handleRemovePfPlanRoute'));
 
     return router;
 };

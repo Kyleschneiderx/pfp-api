@@ -15,7 +15,7 @@ export default ({ educationControllerAdmin, routeResolver, ...container }) => {
 
     router.put('/:education', resolver.validate(validations.updateEducationValidation(container)).resolve('handleUpdateEducationRoute'));
 
-    router.delete('/:education', resolver.resolve('handleRemoveEducationRoute'));
+    router.delete('/:education', resolver.validate(validations.removeEducationValidation(container)).resolve('handleRemoveEducationRoute'));
 
     return router;
 };

@@ -14,7 +14,7 @@ export default ({ exerciseControllerAdmin, routeResolver, ...container }) => {
 
     router.get('/:exercise/videos/download', resolver.resolve('handleDownloadExerciseVideoRoute'));
 
-    router.delete('/:exercise', resolver.resolve('handleRemoveExerciseRoute'));
+    router.delete('/:exercise', resolver.validate(validations.removeExerciseValidation(container)).resolve('handleRemoveExerciseRoute'));
 
     router.put('/:exercise', resolver.validate(validations.updateExerciseValidation(container)).resolve('handleUpdateExerciseRoute'));
 

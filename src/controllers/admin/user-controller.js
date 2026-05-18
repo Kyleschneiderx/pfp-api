@@ -217,6 +217,8 @@ export default class UserController {
     }
 
     async handleCreatePersonalizedPfPlan({ req, res, user }) {
+        const providerId = req.auth.roles.includes(ROLES.ADMIN) ? null : req.auth.user_id;
+
         const pfPlan = await this.pfPlanService.create({
             user_id: user.id,
             name: req.body.name,
@@ -229,6 +231,7 @@ export default class UserController {
             media_url: req.body.media_url,
             media_upload: req?.files?.media_upload,
             reference_pf_plan_id: req.body.reference_pf_plan_id,
+            provider_id: providerId,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PF_PLAN, {
