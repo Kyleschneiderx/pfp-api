@@ -1,5 +1,6 @@
 import express from 'express';
 import * as validations from '../../middlewares/validations/exercises/index.js';
+import * as commonValidations from '../../middlewares/validations/common/index.js';
 
 export default ({ exerciseControllerAdmin, routeResolver, ...container }) => {
     const router = express.Router();
@@ -8,7 +9,10 @@ export default ({ exerciseControllerAdmin, routeResolver, ...container }) => {
 
     router.post('/', resolver.validate(validations.createExerciseValidation(container)).resolve('handleCreateExerciseRoute'));
 
-    router.get('/', resolver.validate(validations.getExercisesValidation()).resolve('handleGetExercisesRoute'));
+    router.get(
+        '/',
+        resolver.validate([...validations.getExercisesValidation(), ...commonValidations.isOwnFilterValidation()]).resolve('handleGetExercisesRoute'),
+    );
 
     router.get('/:exercise', resolver.resolve('handleGetExerciseRoute'));
 

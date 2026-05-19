@@ -1,4 +1,4 @@
-import { Sequelize } from 'sequelize';
+import { Op, Sequelize } from 'sequelize';
 import {
     ADMIN_ACCOUNT_TYPE_ID,
     ASSET_URL,
@@ -268,6 +268,7 @@ export default class EducationService {
                         ...builder.allowedFilter({ field: 'title', op: 'substring' }),
                         ...builder.allowedFilter('status_id'),
                         ...this.customFilter.providerScope(filter.auth),
+                        ...(filter.is_own !== undefined ? { provider_id: filter.is_own ? { [Op.ne]: null } : null } : {}),
                         ...(filter.where ?? {}),
                     },
                     ...builder.allowedSort(['id', 'title']),

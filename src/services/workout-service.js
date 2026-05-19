@@ -1,4 +1,4 @@
-import { Sequelize } from 'sequelize';
+import { Op, Sequelize } from 'sequelize';
 import {
     ADMIN_ACCOUNT_TYPE_ID,
     WORKOUT_PHOTO_PATH,
@@ -237,6 +237,7 @@ export default class WorkoutService {
                         ...builder.allowedFilter('status_id'),
                         ...builder.allowedFilter({ field: 'name', op: 'substring' }),
                         ...this.customFilter.providerScope(filter.auth),
+                        ...(filter.is_own !== undefined ? { provider_id: filter.is_own ? { [Op.ne]: null } : null } : {}),
                         ...(filter.where ?? {}),
                     },
                     ...builder.allowedSort(['id', 'name', 'is_premium']),

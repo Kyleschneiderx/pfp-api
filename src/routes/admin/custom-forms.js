@@ -7,7 +7,12 @@ export default ({ customFormControllerAdmin, routeResolver, ...container }) => {
 
     const resolver = routeResolver.create(customFormControllerAdmin);
 
-    router.get('/', resolver.validate(commonValidations.paginationValidation()).resolve('handleGetCustomFormsRoute'));
+    router.get(
+        '/',
+        resolver
+            .validate([...commonValidations.paginationValidation(), ...commonValidations.isOwnFilterValidation()])
+            .resolve('handleGetCustomFormsRoute'),
+    );
 
     router.get('/:customForm', resolver.resolve('handleGetCustomFormRoute'));
 
