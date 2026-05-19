@@ -33,7 +33,7 @@ export default ({ pfPlanControllerAdmin, routeResolver, ...container }) => {
         '/:pfPlan/dailies/:pfPlanDaily/order',
         resolver
             .validate(validations.getPfPlanDailyValidation(container))
-            .validate(validations.reorderPfPlanDailyValidation())
+            .validate(validations.reorderPfPlanDailyValidation(container))
             .resolve('handleReorderPfPlanDailyRoute'),
     );
 
