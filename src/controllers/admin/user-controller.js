@@ -194,11 +194,11 @@ export default class UserController {
 
         await user.reload({ include: ['user_profile'] });
 
-        const token = this.authService.generateSession(user);
-
+        const deepLinkValue = `${APP_SETUP_ACCOUNT_URL}${user.email}`;
         await this.emailService.sendInviteEmail({
             link: this.helper.generateDeepLinkUrl({
-                af_dp: `${APP_SETUP_ACCOUNT_URL}${token.access}`,
+                af_dp: deepLinkValue,
+                deep_link_value: deepLinkValue,
                 ...DEEPLINK_URL_OPTIONS.setup_account,
             }),
             receiver: {
