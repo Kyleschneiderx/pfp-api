@@ -1,4 +1,4 @@
-import { Sequelize } from 'sequelize';
+import { Op, Sequelize } from 'sequelize';
 import { EXERCISE_VIDEO_PATH, EXERCISE_PHOTO_PATH, ASSET_URL, S3_OBJECT_URL, CONTENT_PHOTO_WIDTH, CONTENT_PHOTO_HEIGHT } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 
@@ -153,6 +153,7 @@ export default class ExerciseService {
                 ...builder.allowedSearch(['name', 'description']),
                 ...builder.allowedFilter('category_id'),
                 ...this.customFilter.providerScope(filter.auth),
+                ...(filter.is_own !== undefined ? { provider_id: filter.is_own ? { [Op.ne]: null } : null } : {}),
                 ...builder.allowedFilter({
                     field: 'sets_from',
                     column: 'sets',

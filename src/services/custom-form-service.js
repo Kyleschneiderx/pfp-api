@@ -1,3 +1,4 @@
+import { Op } from 'sequelize';
 import { v7 as uuidv7 } from 'uuid';
 import * as exceptions from '../exceptions/index.js';
 
@@ -106,6 +107,7 @@ export default class CustomFormService {
                         ...builder.allowedFilter({ field: 'identifier', op: 'substring' }),
                         ...builder.allowedSearch(['identifier', 'name']),
                         ...this.customFilter.providerScope(filter.auth),
+                        ...(filter.is_own !== undefined ? { provider_id: filter.is_own ? { [Op.ne]: null } : null } : {}),
                     },
                     ...builder.allowedSort(['id', 'identifier', 'name', 'version', 'created_at']),
                 }),

@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { Sequelize } from 'sequelize';
+import { Op, Sequelize } from 'sequelize';
 import * as dateFns from 'date-fns';
 import * as dateFnsUtc from '@date-fns/utc';
 import { v4 as uuid } from 'uuid';
@@ -763,6 +763,7 @@ export default class PfPlanService {
                         ...builder.allowedFilter('is_custom'),
                         ...builder.allowedFilter({ field: 'user_id', op: 'or', callback: (value) => [...(Array.isArray(value) ? value : [value])] }),
                         ...this.customFilter.providerScope(filter.auth),
+                        ...(filter.is_own !== undefined ? { provider_id: filter.is_own ? { [Op.ne]: null } : null } : {}),
                         ...(filter.where ?? {}),
                     },
                     paranoid: !filter.with_archive ?? true,
