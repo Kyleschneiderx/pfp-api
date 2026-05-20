@@ -8,6 +8,7 @@ export { default as removePfPlanValidation } from './remove-pf-plan.js';
 export { default as duplicatePfPlanValidation } from './duplicate-pf-plan.js';
 export { default as updatePfPlanDailyValidation } from './update-pf-plan-daily.js';
 export { default as reorderPfPlanDailyValidation } from './reorder-pf-plan-daily.js';
+export { default as removePfPlanDailyValidation } from './remove-pf-plan-daily.js';
 export { default as getFavoritePfPlansValidation } from './get-favorite-pf-plans.js';
 export { default as updatePfPlanProgressValidation } from './update-pf-plan-progress.js';
 export { default as updateFavoritePfPlanValidation } from './update-favorite-pf-plan.js';

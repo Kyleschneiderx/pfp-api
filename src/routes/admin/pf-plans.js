@@ -39,7 +39,10 @@ export default ({ pfPlanControllerAdmin, routeResolver, ...container }) => {
 
     router.delete(
         '/:pfPlan/dailies/:pfPlanDaily',
-        resolver.validate(validations.getPfPlanDailyValidation(container)).resolve('handleRemovePfPlanDailyRoute'),
+        resolver
+            .validate(validations.getPfPlanDailyValidation(container))
+            .validate(validations.removePfPlanDailyValidation(container))
+            .resolve('handleRemovePfPlanDailyRoute'),
     );
 
     router.get('/:pfPlan', resolver.resolve('handleGetPfPlanRoute'));
