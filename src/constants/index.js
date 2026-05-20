@@ -76,7 +76,7 @@ export const APP_OPEN_URL = `${process.env.MOBILE_URL}/open`;
 
 export const APP_RESET_PASSWORD_URL = `${process.env.MOBILE_URL}/forgot-password/reset`;
 
-export const APP_SETUP_ACCOUNT_URL = `${process.env.MOBILE_URL}/account?token=`;
+export const APP_SETUP_ACCOUNT_URL = `${process.env.MOBILE_URL}/account?email=`;
 
 export const APP_SET_MEETING_URL = `${process.env.MOBILE_URL}/meeting`;
 

@@ -4,6 +4,8 @@ export { default as getPfPlansValidation } from './get-pf-plans.js';
 export { default as getPfPlanDailiesValidation } from './get-pf-plan-dailies.js';
 export { default as getPfPlanDailyValidation } from './get-pf-plan-daily.js';
 export { default as updatePfPlanValidation } from './update-pf-plan.js';
+export { default as removePfPlanValidation } from './remove-pf-plan.js';
+export { default as duplicatePfPlanValidation } from './duplicate-pf-plan.js';
 export { default as updatePfPlanDailyValidation } from './update-pf-plan-daily.js';
 export { default as reorderPfPlanDailyValidation } from './reorder-pf-plan-daily.js';
 export { default as getFavoritePfPlansValidation } from './get-favorite-pf-plans.js';

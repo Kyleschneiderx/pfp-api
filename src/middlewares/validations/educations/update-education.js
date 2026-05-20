@@ -1,8 +1,17 @@
 import { body } from 'express-validator';
 import * as commonValidation from '../common/index.js';
 import { DRAFT_EDUCATION_STATUS_ID, PUBLISHED_EDUCATION_STATUS_ID } from '../../../constants/index.js';
+import * as exceptions from '../../../exceptions/index.js';
 
-export default ({ educationService, selectionService, file, pfPlanService }) => [
+export default ({ educationService, selectionService, file, pfPlanService, database }) => [
+    commonValidation.providerOwnershipValidation({
+        param: 'education',
+        load: async (id) => {
+            const education = await database.models.Educations.findByPk(id);
+            if (!education) throw new exceptions.NotFound('No record found');
+            return education;
+        },
+    }),
     body('title')
         .trim()
         .optional()

@@ -8,6 +8,7 @@ export default ({ CustomForms }) => ({
             name: options.name ?? (count === 1 ? 'Test Custom Form' : `Test Custom Form ${i + 1}`),
             schema: options.schema ?? { fields: [] },
             version: options.version ?? 1,
+            provider_id: options.provider_id ?? null,
             created_at: now,
             updated_at: now,
         }));

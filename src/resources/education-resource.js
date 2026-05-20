@@ -10,6 +10,7 @@ export default class EducationResource extends BaseResource {
 
         return {
             id: this.resource.id,
+            provider_id: this.resource.provider_id ?? null,
             title: this.resource.title,
             description: this.resource.description,
             content: this.resource.content,

@@ -8,6 +8,7 @@ export default class WorkoutResource extends BaseResource {
 
         return {
             id: this.resource.id,
+            provider_id: this.resource.provider_id ?? null,
             name: this.resource.name,
             description: this.resource.description,
             is_premium: this.resource.is_premium,

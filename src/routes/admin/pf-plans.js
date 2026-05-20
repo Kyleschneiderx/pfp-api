@@ -1,12 +1,16 @@
 import express from 'express';
 import * as validations from '../../middlewares/validations/pf-plans/index.js';
+import * as commonValidations from '../../middlewares/validations/common/index.js';
 
 export default ({ pfPlanControllerAdmin, routeResolver, ...container }) => {
     const router = express.Router();
 
     const resolver = routeResolver.create(pfPlanControllerAdmin);
 
-    router.get('/', resolver.validate(validations.getPfPlansValidation()).resolve('handleGetPfPlansRoute'));
+    router.get(
+        '/',
+        resolver.validate([...validations.getPfPlansValidation(), ...commonValidations.isOwnFilterValidation()]).resolve('handleGetPfPlansRoute'),
+    );
 
     router.get('/:pfPlan/dailies', resolver.validate(validations.getPfPlanDailiesValidation()).resolve('handleGetPfPlanDailiesRoute'));
 
@@ -29,7 +33,7 @@ export default ({ pfPlanControllerAdmin, routeResolver, ...container }) => {
         '/:pfPlan/dailies/:pfPlanDaily/order',
         resolver
             .validate(validations.getPfPlanDailyValidation(container))
-            .validate(validations.reorderPfPlanDailyValidation())
+            .validate(validations.reorderPfPlanDailyValidation(container))
             .resolve('handleReorderPfPlanDailyRoute'),
     );
 
@@ -42,11 +46,11 @@ export default ({ pfPlanControllerAdmin, routeResolver, ...container }) => {
 
     router.post('/', resolver.validate(validations.createPfPlanValidation(container)).resolve('handleCreatePfPlanRoute'));
 
-    router.post('/:pfPlan/duplicate', resolver.resolve('handleDuplicatePfPlanRoute'));
+    router.post('/:pfPlan/duplicate', resolver.validate(validations.duplicatePfPlanValidation(container)).resolve('handleDuplicatePfPlanRoute'));
 
     router.put('/:pfPlan', resolver.validate(validations.updatePfPlanValidation(container)).resolve('handleUpdatePfPlanRoute'));
 
-    router.delete('/:pfPlan', resolver.resolve('handleRemovePfPlanRoute'));
+    router.delete('/:pfPlan', resolver.validate(validations.removePfPlanValidation(container)).resolve('handleRemovePfPlanRoute'));
 
     return router;
 };

@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { Sequelize } from 'sequelize';
+import { Op, Sequelize } from 'sequelize';
 import * as dateFns from 'date-fns';
 import * as dateFnsUtc from '@date-fns/utc';
 import { v4 as uuid } from 'uuid';
@@ -78,7 +78,7 @@ function shouldUseDefaultPfPlanPhoto(photo) {
 }
 
 export default class PfPlanService {
-    constructor({ logger, database, helper, storage, notificationService, file, queryBuilder, awsStorage }) {
+    constructor({ logger, database, helper, storage, notificationService, file, queryBuilder, awsStorage, customFilter }) {
         this.database = database;
         this.logger = logger;
         this.helper = helper;
@@ -87,6 +87,7 @@ export default class PfPlanService {
         this.file = file;
         this.queryBuilder = queryBuilder;
         this.awsStorage = awsStorage;
+        this.customFilter = customFilter;
     }
 
     /**
@@ -761,6 +762,9 @@ export default class PfPlanService {
                         ...builder.allowedFilter({ field: 'name', op: 'substring' }),
                         ...builder.allowedFilter('is_custom'),
                         ...builder.allowedFilter({ field: 'user_id', op: 'or', callback: (value) => [...(Array.isArray(value) ? value : [value])] }),
+                        ...this.customFilter.providerScope(filter.auth),
+                        ...(filter.is_own !== undefined ? { provider_id: filter.is_own ? { [Op.ne]: null } : null } : {}),
+                        ...(filter.where ?? {}),
                     },
                     paranoid: !filter.with_archive ?? true,
                     ...builder.allowedSort(['id', 'trimester']),

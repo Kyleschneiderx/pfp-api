@@ -1,4 +1,4 @@
-import { SYSTEM_AUDITS } from '../../constants/index.js';
+import { SYSTEM_AUDITS, ROLES } from '../../constants/index.js';
 import PfPlanDailyResource from '../../resources/pf-plan-daily-resource.js';
 import PfPlanResource from '../../resources/pf-plan-resource.js';
 
@@ -13,9 +13,12 @@ export default class PfPlanController {
         const body = { ...req.body };
         delete body.dailies;
 
+        const providerId = req.auth.roles.includes(ROLES.PROVIDER) ? req.auth.user_id : null;
+
         const pfPlan = await this.pfPlanService.create({
             ...body,
             ...req.files,
+            provider_id: providerId,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_PF_PLAN, {

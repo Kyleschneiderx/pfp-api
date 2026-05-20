@@ -1,4 +1,4 @@
-import { Sequelize } from 'sequelize';
+import { Op, Sequelize } from 'sequelize';
 import {
     ADMIN_ACCOUNT_TYPE_ID,
     ASSET_URL,
@@ -17,7 +17,7 @@ import {
 import * as exceptions from '../exceptions/index.js';
 
 export default class EducationService {
-    constructor({ logger, database, helper, storage, notificationService, file, queryBuilder }) {
+    constructor({ logger, database, helper, storage, notificationService, file, queryBuilder, customFilter }) {
         this.database = database;
         this.logger = logger;
         this.helper = helper;
@@ -25,6 +25,7 @@ export default class EducationService {
         this.notificationService = notificationService;
         this.file = file;
         this.queryBuilder = queryBuilder;
+        this.customFilter = customFilter;
     }
 
     /**
@@ -266,6 +267,9 @@ export default class EducationService {
                         ...builder.allowedFilter('id'),
                         ...builder.allowedFilter({ field: 'title', op: 'substring' }),
                         ...builder.allowedFilter('status_id'),
+                        ...this.customFilter.providerScope(filter.auth),
+                        ...(filter.is_own !== undefined ? { provider_id: filter.is_own ? { [Op.ne]: null } : null } : {}),
+                        ...(filter.where ?? {}),
                     },
                     ...builder.allowedSort(['id', 'title']),
                     ...builder.allowedPaginate(),

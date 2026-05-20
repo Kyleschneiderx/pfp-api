@@ -1,4 +1,4 @@
-import { SYSTEM_AUDITS } from '../../constants/index.js';
+import { SYSTEM_AUDITS, ROLES } from '../../constants/index.js';
 import WorkoutResource from '../../resources/workout-resource.js';
 
 export default class WorkoutController {
@@ -9,9 +9,12 @@ export default class WorkoutController {
     }
 
     async handleCreateWorkoutRoute({ req, res }) {
+        const providerId = req.auth.roles.includes(ROLES.PROVIDER) ? req.auth.user_id : null;
+
         const workout = await this.workoutService.create({
             ...req.body,
             ...req.files,
+            provider_id: providerId,
         });
 
         this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_WORKOUT, {

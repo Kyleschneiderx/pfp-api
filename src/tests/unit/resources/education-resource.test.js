@@ -17,6 +17,7 @@ describe('EducationResource', () => {
         it('returns education data with all fields', () => {
             const educationData = {
                 id: 1,
+                provider_id: 42,
                 title: 'Introduction to Pelvic Health',
                 description: 'Learn the basics',
                 content: '<p>Content here</p>',
@@ -40,6 +41,7 @@ describe('EducationResource', () => {
             const result = resource.toJSON();
 
             expect(result.id).toBe(1);
+            expect(result.provider_id).toBe(42);
             expect(result.title).toBe('Introduction to Pelvic Health');
             expect(result.description).toBe('Learn the basics');
             expect(result.content).toBe('<p>Content here</p>');

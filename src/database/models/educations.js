@@ -102,6 +102,14 @@ export default (sequelize, DataTypes) => {
                     key: 'id',
                 },
             },
+            provider_id: {
+                type: DataTypes.INTEGER,
+                comment: 'see users table — provider who owns this content; null for public content',
+                references: {
+                    model: 'users',
+                    key: 'id',
+                },
+            },
             status_id: {
                 type: DataTypes.INTEGER,
                 comment: 'see statuses table',
@@ -188,6 +196,8 @@ export default (sequelize, DataTypes) => {
         const { Educations, Statuses, UserFavoriteEducations, ContentCategories, SurveyQuestionGroups, PfPlans } = sequelize.models;
 
         Educations.belongsTo(Statuses, { as: 'status', foreignKey: 'status_id' });
+
+        Educations.belongsTo(sequelize.models.Users, { as: 'provider', foreignKey: 'provider_id' });
 
         Educations.hasMany(UserFavoriteEducations, { as: 'user_favorite_educations', foreignKey: 'education_id' });
 

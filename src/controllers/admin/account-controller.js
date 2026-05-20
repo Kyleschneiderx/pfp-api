@@ -14,6 +14,11 @@ export default class AccountController {
             ...req.files,
         });
 
+        if (req.body.role_id === ROLES.PROVIDER) {
+            account.provider_id = account.id;
+            await account.save();
+        }
+
         if (req.body.role_id === ROLES.ADMIN) {
             this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.CREATE_ADMIN, {
                 resource_id: account.id,
@@ -82,11 +87,17 @@ export default class AccountController {
         await user.reload({ include: [{ association: 'user_profile' }, { association: 'roles' }] });
 
         const { roles } = user;
+        const hadProviderRole = roles?.[0]?.role_id === ROLES.PROVIDER;
 
         user = await this.accountService.update(user, {
             ...req.body,
             ...req.files,
         });
+
+        if (req.body.role_id === ROLES.PROVIDER && !hadProviderRole) {
+            user.provider_id = user.id;
+            await user.save();
+        }
 
         if (roles?.includes(ROLES.ADMIN)) {
             this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_ADMIN, {

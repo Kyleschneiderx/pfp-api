@@ -10,6 +10,7 @@ export default class ExerciseResource extends BaseResource {
 
         return {
             id: this.resource.id,
+            provider_id: this.resource.provider_id ?? null,
             name: this.resource.name,
             sets: this.resource.sets,
             reps: this.resource.reps,

@@ -7,7 +7,12 @@ export default ({ educationControllerAdmin, routeResolver, ...container }) => {
 
     const resolver = routeResolver.create(educationControllerAdmin);
 
-    router.get('/', resolver.validate(commonValidations.paginationValidation()).resolve('handleGetEducationsRoute'));
+    router.get(
+        '/',
+        resolver
+            .validate([...commonValidations.paginationValidation(), ...commonValidations.isOwnFilterValidation()])
+            .resolve('handleGetEducationsRoute'),
+    );
 
     router.get('/:education', resolver.resolve('handleGetEducationRoute'));
 
@@ -15,7 +20,7 @@ export default ({ educationControllerAdmin, routeResolver, ...container }) => {
 
     router.put('/:education', resolver.validate(validations.updateEducationValidation(container)).resolve('handleUpdateEducationRoute'));
 
-    router.delete('/:education', resolver.resolve('handleRemoveEducationRoute'));
+    router.delete('/:education', resolver.validate(validations.removeEducationValidation(container)).resolve('handleRemoveEducationRoute'));
 
     return router;
 };

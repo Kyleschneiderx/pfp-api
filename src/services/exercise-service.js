@@ -1,15 +1,16 @@
-import { Sequelize } from 'sequelize';
+import { Op, Sequelize } from 'sequelize';
 import { EXERCISE_VIDEO_PATH, EXERCISE_PHOTO_PATH, ASSET_URL, S3_OBJECT_URL, CONTENT_PHOTO_WIDTH, CONTENT_PHOTO_HEIGHT } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
 
 export default class ExerciseService {
-    constructor({ logger, database, storage, helper, file, queryBuilder }) {
+    constructor({ logger, database, storage, helper, file, queryBuilder, customFilter }) {
         this.database = database;
         this.logger = logger;
         this.storage = storage;
         this.helper = helper;
         this.file = file;
         this.queryBuilder = queryBuilder;
+        this.customFilter = customFilter;
     }
 
     /**
@@ -151,6 +152,8 @@ export default class ExerciseService {
                 ...builder.allowedFilter({ field: 'name', op: 'substring' }),
                 ...builder.allowedSearch(['name', 'description']),
                 ...builder.allowedFilter('category_id'),
+                ...this.customFilter.providerScope(filter.auth),
+                ...(filter.is_own !== undefined ? { provider_id: filter.is_own ? { [Op.ne]: null } : null } : {}),
                 ...builder.allowedFilter({
                     field: 'sets_from',
                     column: 'sets',

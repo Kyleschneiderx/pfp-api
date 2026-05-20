@@ -6,7 +6,10 @@ export default class CustomFormController {
     }
 
     async handleGetCustomFormsRoute({ req, res }) {
-        const list = await this.customFormService.list({ ...req.query });
+        const list = await this.customFormService.list({
+            auth: req.auth,
+            ...req.query,
+        });
         const { data, ...metadata } = list;
         return res.json({ data: CustomFormResource.collection(data), ...metadata });
     }

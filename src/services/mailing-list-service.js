@@ -288,7 +288,7 @@ export default class MailingListService {
                         user.sendgrid_id = contactId;
                         user.sendgrid_job_id = null;
                         await user.save();
-                        await this.syncEndUserMarketingListsByType(user.id).catch((error) => {
+                        this.syncEndUserMarketingListsByType(user.id).catch((error) => {
                             this.logger.error('SendGrid post-import segmentation sync failed.', error);
                         });
                     } else {
