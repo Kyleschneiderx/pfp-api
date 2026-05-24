@@ -12,6 +12,8 @@ export default ({ userControllerAdmin, routeResolver, ...container }) => {
 
     router.get('/:user/survey', resolver.resolve('handleGetUserSurveyRoute'));
 
+    router.get('/:user/custom-forms', resolver.resolve('handleGetUserCustomFormsRoute'));
+
     router.get('/:user/schedule', resolver.resolve('handleGetUserScheduleRoute'));
 
     router.put(

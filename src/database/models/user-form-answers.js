@@ -19,16 +19,17 @@ export default (sequelize, DataTypes) => {
             tableName: 'user_form_answers',
             paranoid: true,
             deletedAt: 'deleted_at',
-            indexes: [
-                { fields: ['user_id'] },
-                { fields: ['user_pf_plan_id'] },
-                { fields: ['pf_plan_daily_id'] },
-                { fields: ['custom_form_id'] },
-            ],
-        }
+            indexes: [{ fields: ['user_id'] }, { fields: ['user_pf_plan_id'] }, { fields: ['pf_plan_daily_id'] }, { fields: ['custom_form_id'] }],
+        },
     );
 
-    model.associate = () => {};
+    model.associate = () => {
+        const { UserFormAnswers, CustomForms, PfPlanDailies, UserPfPlans } = sequelize.models;
+
+        UserFormAnswers.belongsTo(CustomForms, { as: 'custom_form', foreignKey: 'custom_form_id' });
+        UserFormAnswers.belongsTo(PfPlanDailies, { as: 'pf_plan_daily', foreignKey: 'pf_plan_daily_id' });
+        UserFormAnswers.belongsTo(UserPfPlans, { as: 'user_pf_plan', foreignKey: 'user_pf_plan_id' });
+    };
 
     return model;
 };

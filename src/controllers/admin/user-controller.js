@@ -11,6 +11,7 @@ import UserResource from '../../resources/user-resource.js';
 import * as exceptions from '../../exceptions/index.js';
 import ScheduleResource from '../../resources/schedule-resource.js';
 import PfPlanResource from '../../resources/pf-plan-resource.js';
+import UserFormAnswerResource from '../../resources/user-form-answer-resource.js';
 
 export default class UserController {
     constructor({
@@ -28,6 +29,7 @@ export default class UserController {
         inviteService,
         logger,
         helper,
+        userFormAnswersService,
     }) {
         this.userService = userService;
         this.verificationService = verificationService;
@@ -43,6 +45,7 @@ export default class UserController {
         this.inviteService = inviteService;
         this.logger = logger;
         this.helper = helper;
+        this.userFormAnswersService = userFormAnswersService;
     }
 
     async handleCreateUserRoute({ req, res }) {
@@ -185,6 +188,19 @@ export default class UserController {
             ...surveyAnswers,
             data,
         });
+    }
+
+    async handleGetUserCustomFormsRoute({ req, res, user }) {
+        const list = await this.userFormAnswersService.list({
+            user_id: user.id,
+            ...req.query,
+            page: req.query.page ? Number(req.query.page) : REPORT_DEFAULT_PAGE,
+            page_items: req.query.page_items ? Number(req.query.page_items) : REPORT_DEFAULT_ITEMS,
+        });
+
+        const { data: rows, ...metadata } = list;
+
+        return res.json({ data: UserFormAnswerResource.collection(rows), ...metadata });
     }
 
     async handleSendUserInviteRoute({ req, res, user }) {

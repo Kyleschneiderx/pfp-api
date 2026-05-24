@@ -8,5 +8,5 @@ export default ({ exerciseService, selectionService, file, educationService, pfP
             throw new Error('PF plan does not exist.');
         }
     }),
-    ...updatePfPlanValidation({ exerciseService, selectionService, file, educationService, pfPlanService }),
+    ...updatePfPlanValidation({ exerciseService, selectionService, file, educationService, pfPlanService, database }),
 ];
