@@ -299,8 +299,10 @@ export default async () => {
             database: serviceContainer.database,
         }),
         userFormAnswersService: new services.UserFormAnswersService({
+            logger: serviceContainer.logger,
             database: serviceContainer.database,
             keyManager: serviceContainer.keyManager,
+            queryBuilder: serviceContainer.queryBuilder,
         }),
         customFormService: new services.CustomFormService({
             logger: serviceContainer.logger,
@@ -408,6 +410,7 @@ export default async () => {
             chatService: serviceContainer.chatService,
             scheduleService: serviceContainer.scheduleService,
             inviteService: serviceContainer.inviteService,
+            userFormAnswersService: serviceContainer.userFormAnswersService,
         }),
         meetingControllerAdmin: new controllers.admin.MeetingController({
             logger: serviceContainer.logger,

@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 /* eslint-disable-next-line import/no-named-as-default */
 import mockFirebase from '../../../jest/mocks/firebase.js';
-import { adminUserFactory, userFactory } from '../../../database/factories/index.js';
+import { adminUserFactory, customFormFactory, pfPlanFactory, userFactory } from '../../../database/factories/index.js';
 import { ROLES, INACTIVE_STATUS_ID } from '../../../constants/index.js';
 
 jest.unstable_mockModule('../common/firebase/index.js', () => ({ __esModule: true, default: mockFirebase }));
@@ -154,6 +154,101 @@ describe('Admin User Feature', () => {
             expect(res.statusCode).toBe(200);
             expect(res.body).toHaveProperty('data');
             expect(Array.isArray(res.body.data)).toBe(true);
+        });
+    });
+
+    describe('GET /api/admin/users/:user/custom-forms', () => {
+        const createUserFormAnswer = async (user, { name = 'Intake Form', answers = { q1: 'Yes' } } = {}) => {
+            const pfPlan = await pfPlanFactory.create(1, { name: 'Test Plan' });
+            const userPfPlan = await database.models.UserPfPlans.create({
+                user_id: user.id,
+                pf_plan_id: pfPlan.id,
+                start_at: new Date(),
+            });
+            const pfPlanDaily = await database.models.PfPlanDailies.create({
+                pf_plan_id: pfPlan.id,
+                name: 'Day 1',
+                day: 1,
+            });
+            const customForm = await customFormFactory.create(1, {
+                name,
+                schema: { fields: [{ id: 'q1', label: 'Question 1' }] },
+            });
+
+            const keyManager = database.models.EncryptKeys.keyManager;
+            const activeKey = keyManager.getActiveKey();
+            const encrypted = keyManager.encrypt(activeKey.key, Buffer.from(JSON.stringify(answers), 'utf8'));
+
+            await database.models.UserFormAnswers.create({
+                user_id: user.id,
+                user_pf_plan_id: userPfPlan.id,
+                pf_plan_daily_id: pfPlanDaily.id,
+                custom_form_id: customForm.id,
+                questions: customForm.schema,
+                answers: encrypted.ciphertext,
+                encrypt_meta: {
+                    answers: {
+                        kid: activeKey.keyId,
+                        iv: encrypted.iv,
+                        tag: encrypted.tag,
+                    },
+                },
+            });
+
+            return { pfPlan, customForm, answers };
+        };
+
+        it('returns 200 with empty paginated payload when user has no answers', async () => {
+            const user = await userFactory.create();
+
+            const res = await app.get(`/api/admin/users/${user.id}/custom-forms`).set('Authorization', `Bearer ${adminToken}`);
+
+            expect(res.statusCode).toBe(200);
+            expect(res.body).toEqual({
+                data: [],
+                page: 1,
+                page_items: 50,
+                max_page: 0,
+            });
+        });
+
+        it('returns paginated data when user has form answers', async () => {
+            const user = await userFactory.create();
+            await createUserFormAnswer(user, { name: 'Form A' });
+            await createUserFormAnswer(user, { name: 'Form B', answers: { q1: 'No' } });
+
+            const res = await app.get(`/api/admin/users/${user.id}/custom-forms?page=1&page_items=1`).set('Authorization', `Bearer ${adminToken}`);
+
+            expect(res.statusCode).toBe(200);
+            expect(res.body.data).toHaveLength(1);
+            expect(res.body.page).toBe(1);
+            expect(res.body.page_items).toBe(1);
+            expect(res.body.max_page).toBe(2);
+        });
+
+        it('returns decrypted answers and custom form metadata', async () => {
+            const user = await userFactory.create();
+            const { customForm, answers } = await createUserFormAnswer(user, {
+                name: 'Intake Form',
+                answers: { q1: 'My answer' },
+            });
+
+            const res = await app.get(`/api/admin/users/${user.id}/custom-forms`).set('Authorization', `Bearer ${adminToken}`);
+
+            expect(res.statusCode).toBe(200);
+            expect(res.body.data).toHaveLength(1);
+
+            const item = res.body.data[0];
+            expect(item.answers).toEqual(answers);
+            expect(item.custom_form).toMatchObject({
+                id: customForm.id,
+                name: 'Intake Form',
+                identifier: customForm.identifier,
+                version: customForm.version,
+                schema: customForm.schema,
+            });
+            expect(item.pf_plan).toMatchObject({ name: 'Test Plan' });
+            expect(item.pf_plan_daily).toMatchObject({ name: 'Day 1', day: 1 });
         });
     });
 
