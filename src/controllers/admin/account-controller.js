@@ -1,11 +1,41 @@
 import { ADMIN_ACCOUNT_TYPE_ID, ROLES, SYSTEM_AUDITS } from '../../constants/index.js';
+import UserAddressResource from '../../resources/user-address-resource.js';
 import UserResource from '../../resources/user-resource.js';
 
 export default class AccountController {
-    constructor({ accountService, loggerService, scheduleService }) {
+    constructor({ accountService, loggerService, scheduleService, helper }) {
         this.accountService = accountService;
         this.scheduleService = scheduleService;
         this.loggerService = loggerService;
+        this.helper = helper;
+    }
+
+    logUpdateAudit(actorUserId, user) {
+        if (this.helper.hasRole(user, ROLES.ADMIN)) {
+            this.loggerService.logSystemAudit(actorUserId, SYSTEM_AUDITS.UPDATE_ADMIN, {
+                resource_id: user.id,
+                resource_type: user.constructor.getTableName(),
+            });
+        } else if (this.helper.hasRole(user, ROLES.PROVIDER)) {
+            this.loggerService.logSystemAudit(actorUserId, SYSTEM_AUDITS.UPDATE_PROVIDER, {
+                resource_id: user.id,
+                resource_type: user.constructor.getTableName(),
+            });
+        }
+    }
+
+    logRemoveAudit(actorUserId, user) {
+        if (this.helper.hasRole(user, ROLES.ADMIN)) {
+            this.loggerService.logSystemAudit(actorUserId, SYSTEM_AUDITS.REMOVE_ADMIN, {
+                resource_id: user.id,
+                resource_type: user.constructor.getTableName(),
+            });
+        } else if (this.helper.hasRole(user, ROLES.PROVIDER)) {
+            this.loggerService.logSystemAudit(actorUserId, SYSTEM_AUDITS.REMOVE_PROVIDER, {
+                resource_id: user.id,
+                resource_type: user.constructor.getTableName(),
+            });
+        }
     }
 
     async handleCreateAccountRoute({ req, res }) {
@@ -37,7 +67,7 @@ export default class AccountController {
     async handleGetAccountsRoute({ req, res }) {
         const list = await this.accountService.list({
             ...req.query,
-            include: ['user_profile', 'roles'],
+            include: ['user_profile', 'roles', 'addresses'],
             account_type_id: ADMIN_ACCOUNT_TYPE_ID,
         });
 
@@ -50,29 +80,47 @@ export default class AccountController {
     }
 
     async handleGetAccountRoute({ res, user }) {
-        await user.reload({ include: { association: 'user_profile' } });
+        await user.reload({ include: [{ association: 'user_profile' }, { association: 'roles' }, { association: 'addresses' }] });
 
         return res.json(new UserResource(user));
+    }
+
+    async handleGetAccountAddressesRoute({ res, user }) {
+        const addresses = await this.accountService.getAddresses(user);
+
+        return res.json({ data: UserAddressResource.collection(addresses) });
+    }
+
+    async handleUpdateAccountAddressesRoute({ req, res, user }) {
+        const addresses = await this.accountService.updateAddresses(user, req.body.addresses);
+
+        await user.reload({ include: [{ association: 'roles' }] });
+        this.logUpdateAudit(req.auth.user_id, user);
+
+        return res.json({ data: UserAddressResource.collection(addresses) });
+    }
+
+    async handleGetAccountSettingsRoute({ res, user }) {
+        const settings = await this.accountService.getSettings(user);
+
+        return res.json({ data: settings });
+    }
+
+    async handleUpdateAccountSettingsRoute({ req, res, user }) {
+        const settings = await this.accountService.updateSettings(user, req.body.settings);
+
+        await user.reload({ include: [{ association: 'roles' }] });
+        this.logUpdateAudit(req.auth.user_id, user);
+
+        return res.json({ data: settings });
     }
 
     async handleRemoveAccountRoute({ req, res, user }) {
         await user.reload({ include: [{ association: 'roles' }] });
 
-        const { roles } = user.roles;
-
         await user.destroy();
 
-        if (roles?.includes(ROLES.ADMIN)) {
-            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_ADMIN, {
-                resource_id: user.id,
-                resource_type: user.constructor.getTableName(),
-            });
-        } else if (roles?.includes(ROLES.PROVIDER)) {
-            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REMOVE_PROVIDER, {
-                resource_id: user.id,
-                resource_type: user.constructor.getTableName(),
-            });
-        }
+        this.logRemoveAudit(req.auth.user_id, user);
 
         return res.json({ msg: 'Successfully removed account.' });
     }
@@ -80,7 +128,7 @@ export default class AccountController {
     async handleUpdateAccountRoute({ req, res, user }) {
         try {
             req.body.license = JSON.parse(req.body.license);
-        } catch (e) {
+        } catch {
             /** empty */
         }
 
@@ -99,17 +147,7 @@ export default class AccountController {
             await user.save();
         }
 
-        if (roles?.includes(ROLES.ADMIN)) {
-            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_ADMIN, {
-                resource_id: user.id,
-                resource_type: user.constructor.getTableName(),
-            });
-        } else if (roles?.includes(ROLES.PROVIDER)) {
-            this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.UPDATE_PROVIDER, {
-                resource_id: user.id,
-                resource_type: user.constructor.getTableName(),
-            });
-        }
+        this.logUpdateAudit(req.auth.user_id, user);
 
         return res.json(new UserResource(user));
     }

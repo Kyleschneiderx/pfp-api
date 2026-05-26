@@ -333,6 +333,7 @@ export default async () => {
             accountService: serviceContainer.accountService,
             loggerService: serviceContainer.loggerService,
             scheduleService: serviceContainer.scheduleService,
+            helper: serviceContainer.helper,
         }),
         practiceControllerAdmin: new controllers.admin.PracticeController({
             logger: serviceContainer.logger,

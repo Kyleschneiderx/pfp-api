@@ -16,7 +16,7 @@ export default class AuthController {
 
         const { user } = req;
 
-        await user.reload({ include: [{ association: 'user_profile' }, { association: 'roles' }] });
+        await user.reload({ include: [{ association: 'user_profile' }, { association: 'roles' }, { association: 'addresses' }] });
 
         if (process.env.APP_ENV === 'production' || process.env.APP_ENV === 'testing') {
             if (!req.body.twofa_secret && !req.body.twofa_code) {
@@ -69,7 +69,7 @@ export default class AuthController {
     }
 
     async handleGetProfileRoute({ req, res }) {
-        const user = await this.accountService.get({ id: req.auth.user_id, include: ['user_profile', 'roles'] });
+        const user = await this.accountService.get({ id: req.auth.user_id, include: ['user_profile', 'roles', 'addresses'] });
 
         const permissions = await this.accountService.getPermissions(user);
 

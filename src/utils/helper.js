@@ -3,6 +3,78 @@ import * as dateFns from 'date-fns';
 import { ASSET_URL, ASSETS_ENDPOINT_EXPIRATION_IN_MINUTES, DEEPLINK_URL } from '../constants/index.js';
 
 export default class Helper {
+    static isPlainObject(value) {
+        return value !== null && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    static parseJsonValue(value) {
+        if (typeof value !== 'string') {
+            return value;
+        }
+
+        try {
+            return JSON.parse(value);
+        } catch (error) {
+            return null;
+        }
+    }
+
+    static normalizeBoolean(value) {
+        if (typeof value === 'boolean') {
+            return value;
+        }
+
+        if (typeof value === 'number') {
+            return value !== 0;
+        }
+
+        if (typeof value === 'string') {
+            const normalized = value.trim().toLowerCase();
+
+            if (normalized === 'true' || normalized === '1') {
+                return true;
+            }
+
+            if (normalized === 'false' || normalized === '0') {
+                return false;
+            }
+        }
+
+        return undefined;
+    }
+
+    static normalizeString(value) {
+        return typeof value === 'string' ? value.trim() : '';
+    }
+
+    static normalizeOptionalString(value) {
+        const normalized = this.normalizeString(value);
+        return normalized || null;
+    }
+
+    static validateOptionalString(value, { label, maxLength }) {
+        if (value === undefined || value === null || value === '') {
+            return;
+        }
+
+        if (typeof value !== 'string') {
+            throw new Error(`${label} should be string.`);
+        }
+
+        if (value.trim().length > maxLength) {
+            throw new Error(`${label} should not exceed ${maxLength} characters.`);
+        }
+    }
+
+    static parseCoordinateValue(value) {
+        if (value === undefined || value === null || value === '') {
+            return null;
+        }
+
+        const parsed = Number(value);
+
+        return Number.isFinite(parsed) ? parsed : Number.NaN;
+    }
     /**
      * Parse sort parameter for report query
      *
@@ -184,5 +256,9 @@ export default class Helper {
     static generateDeepLinkUrl(options = {}) {
         const queryString = new URLSearchParams(options).toString();
         return `${DEEPLINK_URL}?${queryString}`;
+    }
+
+    static hasRole(user, roleId) {
+        return user.roles?.some((role) => role.role_id === roleId);
     }
 }

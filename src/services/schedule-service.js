@@ -1,7 +1,37 @@
 import { Sequelize, Op } from 'sequelize';
 import * as dateFns from 'date-fns';
-import { ADMIN_ACCOUNT_TYPE_ID, ROLES } from '../constants/index.js';
+import { ADMIN_ACCOUNT_TYPE_ID, NEARBY_PROVIDER_SEARCH_RADIUS_KM, ROLES, PROVIDER_SETTINGS_METADATA_KEY } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
+
+function assertValidScheduleDateRange(dateRange) {
+    const hasDateStart = dateRange.date_start !== undefined && dateRange.date_start !== null;
+    const hasDateEnd = dateRange.date_end !== undefined && dateRange.date_end !== null;
+
+    if (hasDateStart !== hasDateEnd) {
+        throw new Error('Schedule date_start and date_end are required together.');
+    }
+
+    if (!hasDateStart) {
+        return;
+    }
+
+    const parseScheduleDate = (value) => {
+        if (value instanceof Date) {
+            return value;
+        }
+        if (typeof value === 'string') {
+            return dateFns.parseISO(value);
+        }
+        return new Date('invalid');
+    };
+
+    const dateStart = parseScheduleDate(dateRange.date_start);
+    const dateEnd = parseScheduleDate(dateRange.date_end);
+
+    if (!dateFns.isValid(dateStart) || !dateFns.isValid(dateEnd)) {
+        throw new Error('Invalid schedule date range.');
+    }
+}
 
 export default class ScheduleService {
     constructor({ logger, database, helper }) {
@@ -94,6 +124,8 @@ export default class ScheduleService {
 
         const t = await this.database.transaction();
         try {
+            assertValidScheduleDateRange({ date_start: data.date_start, date_end: data.date_end });
+
             await this.database.models.Schedules.findAll({
                 where: { user_id: data.userId },
                 transaction: t,
@@ -154,11 +186,10 @@ export default class ScheduleService {
      * Non-admin list uses UTC calendar month and day against recurring windows from date_start/date_end (month/day only).
      */
     async getScheduleList(filter) {
+        const nearbyProviderSearch = filter.latitude !== undefined && filter.longitude !== undefined;
         const options = {
             nest: true,
             subQuery: false,
-            limit: filter.pageItems,
-            offset: filter.page * filter.pageItems - filter.pageItems,
             attributes: {
                 exclude: ['deleted_at'],
             },
@@ -166,7 +197,28 @@ export default class ScheduleService {
                 {
                     association: 'user',
                     required: true,
-                    include: [{ association: 'roles', required: true, where: { role_id: [ROLES.PROVIDER] }, attributes: [] }],
+                    where: nearbyProviderSearch
+                        ? Sequelize.where(
+                              Sequelize.fn(
+                                  'JSON_CONTAINS',
+                                  Sequelize.col('user.metadata'),
+                                  JSON.stringify({ [PROVIDER_SETTINGS_METADATA_KEY]: { in_person_visit: true } }),
+                              ),
+                              1,
+                          )
+                        : undefined,
+                    include: [
+                        { association: 'roles', required: true, where: { role_id: [ROLES.PROVIDER] }, attributes: [] },
+                        ...(nearbyProviderSearch
+                            ? [
+                                  {
+                                      association: 'addresses',
+                                      where: { latitude: { [Op.ne]: null }, longitude: { [Op.ne]: null } },
+                                      required: false,
+                                  },
+                              ]
+                            : []),
+                    ],
                 },
                 {
                     association: 'user_profile',
@@ -183,10 +235,14 @@ export default class ScheduleService {
                     required: true,
                 },
             ],
-            order: [['id', 'DESC']],
+            order: nearbyProviderSearch
+                ? [[Sequelize.literal('distance_km'), 'ASC']]
+                : filter.sort !== undefined
+                  ? this.helper.parseSortList(filter.sort, { id: undefined, updated_at: undefined }, this.database)
+                  : [['id', 'DESC']],
             where: {
                 [Op.and]: [
-                    ...(filter.auth?.type_id !== ADMIN_ACCOUNT_TYPE_ID
+                    ...(filter.auth?.account_type_id !== ADMIN_ACCOUNT_TYPE_ID || nearbyProviderSearch
                         ? [
                               { is_active: true },
                               {
@@ -210,37 +266,50 @@ export default class ScheduleService {
                         : [{ user_id: filter.auth?.user_id }]),
                 ],
             },
+            ...(nearbyProviderSearch
+                ? {
+                      attributes: {
+                          include: [
+                              [
+                                  Sequelize.literal('MIN(ST_Distance_Sphere(`user->addresses`.`location_index`, POINT($lon, $lat)) / 1000)'),
+                                  'distance_km',
+                              ],
+                          ],
+                      },
+                      group: ['Schedules.id', 'user.id', 'user.roles.id', 'user.addresses.id', 'user_profile.id'],
+                      having: Sequelize.where(
+                          Sequelize.literal('MIN(ST_Distance_Sphere(`user->addresses`.`location_index`, POINT($lon, $lat)) / 1000)'),
+                          {
+                              [Op.lte]: NEARBY_PROVIDER_SEARCH_RADIUS_KM,
+                          },
+                      ),
+                      bind: { lon: Number(filter.longitude), lat: Number(filter.latitude) },
+                  }
+                : {}),
+            limit: filter.pageItems,
+            offset: filter.page * filter.pageItems - filter.pageItems,
         };
 
-        if (filter.sort !== undefined) {
-            options.order = this.helper.parseSortList(
-                filter.sort,
-                {
-                    id: undefined,
-                    updated_at: undefined,
-                },
-                this.database,
-            );
-        }
-
-        let count;
-        let rows;
         try {
-            ({ count, rows } = await this.database.models.Schedules.findAndCountAll(options));
+            const { count, rows } = await this.database.models.Schedules.findAndCountAll(options);
+
+            if (!rows.length) throw new exceptions.NotFound('No records found.');
+
+            return {
+                data: rows,
+                page: filter.page,
+                page_items: filter.pageItems,
+                max_page: Math.ceil(count / filter.pageItems),
+            };
         } catch (error) {
+            if (error instanceof exceptions.NotFound) {
+                throw error;
+            }
+
             this.logger.error(error.message, error);
 
             throw new exceptions.InternalServerError('Failed to get schedules', error);
         }
-
-        if (!rows.length) throw new exceptions.NotFound('No records found.');
-
-        return {
-            data: rows,
-            page: filter.page,
-            page_items: filter.pageItems,
-            max_page: Math.ceil(count / filter.pageItems),
-        };
     }
 
     /**
@@ -374,6 +443,8 @@ export default class ScheduleService {
             if (data.date_end !== undefined) {
                 schedule.date_end = data.date_end;
             }
+
+            assertValidScheduleDateRange({ date_start: schedule.date_start, date_end: schedule.date_end });
 
             if (schedule.is_active) {
                 await this.assertNoActiveOverlap(

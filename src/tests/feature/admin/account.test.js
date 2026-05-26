@@ -1,5 +1,5 @@
 import app, { database } from '../../../core/app-test.js';
-import { adminUserFactory, userFactory } from '../../../database/factories/index.js';
+import { adminUserFactory } from '../../../database/factories/index.js';
 import { ROLES } from '../../../constants/index.js';
 
 describe('Admin Account Feature', () => {
@@ -7,6 +7,7 @@ describe('Admin Account Feature', () => {
 
     beforeEach(async () => {
         await database.query('SET FOREIGN_KEY_CHECKS = 0');
+        await database.models.UserAddresses.destroy({ truncate: true, cascade: true });
         await database.models.Users.destroy({ truncate: true, cascade: true });
         await database.models.UserProfiles.destroy({ truncate: true, cascade: true });
         await database.models.UserRoles.destroy({ truncate: true, cascade: true });
@@ -85,6 +86,178 @@ describe('Admin Account Feature', () => {
             expect(res.body).toHaveProperty('id', account.id);
             expect(res.body).toHaveProperty('email', account.email);
         });
+
+        it('returns addresses and metadata-backed settings', async () => {
+            const account = await adminUserFactory.create(1, { role_id: ROLES.PROVIDER });
+
+            await account.update({
+                metadata: {
+                    category_id: [9],
+                    provider_settings: {
+                        in_person_visit: true,
+                    },
+                },
+            });
+
+            await database.models.UserAddresses.create({
+                user_id: account.id,
+                line1: '456 Oak Ave',
+                line2: 'Suite 300',
+                city: 'Austin',
+                state: 'TX',
+                postal_code: '73301',
+                country: 'USA',
+                latitude: 30.2672,
+                longitude: -97.7431,
+            });
+
+            const res = await app.get(`/api/admin/accounts/${account.id}`).set('Authorization', `Bearer ${adminToken}`);
+
+            expect(res.statusCode).toBe(200);
+            expect(res.body.user_profile.settings).toEqual({ in_person_visit: true });
+            expect(res.body.user_profile.addresses).toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({
+                        line1: '456 Oak Ave',
+                        line2: 'Suite 300',
+                        city: 'Austin',
+                        state: 'TX',
+                        postal_code: '73301',
+                        country: 'USA',
+                        latitude: 30.2672,
+                        longitude: -97.7431,
+                    }),
+                ]),
+            );
+        });
+    });
+
+    describe('GET /api/admin/accounts/:user/addresses', () => {
+        it('returns provider addresses', async () => {
+            const account = await adminUserFactory.create(1, { role_id: ROLES.PROVIDER });
+
+            await database.models.UserAddresses.create({
+                user_id: account.id,
+                line1: '123 Main St',
+                city: 'Dallas',
+                state: 'TX',
+                postal_code: '75001',
+                country: 'USA',
+                latitude: 32.7767,
+                longitude: -96.797,
+            });
+
+            const res = await app.get(`/api/admin/accounts/${account.id}/addresses`).set('Authorization', `Bearer ${adminToken}`);
+
+            expect(res.statusCode).toBe(200);
+            expect(res.body.data).toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({
+                        line1: '123 Main St',
+                        city: 'Dallas',
+                        state: 'TX',
+                        postal_code: '75001',
+                        country: 'USA',
+                        latitude: 32.7767,
+                        longitude: -96.797,
+                    }),
+                ]),
+            );
+        });
+    });
+
+    describe('PUT /api/admin/accounts/:user/addresses', () => {
+        it('updates provider addresses', async () => {
+            const account = await adminUserFactory.create(1, { role_id: ROLES.PROVIDER });
+
+            const payload = {
+                addresses: [
+                    {
+                        line1: '789 Pine Rd',
+                        line2: '',
+                        city: 'Houston',
+                        state: 'TX',
+                        postal_code: '77001',
+                        country: 'USA',
+                        latitude: 29.7604,
+                        longitude: -95.3698,
+                    },
+                ],
+            };
+
+            const res = await app.put(`/api/admin/accounts/${account.id}/addresses`).set('Authorization', `Bearer ${adminToken}`).send(payload);
+
+            await account.reload({ include: [{ association: 'addresses' }] });
+
+            expect(res.statusCode).toBe(200);
+            expect(res.body.data).toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({
+                        line1: '789 Pine Rd',
+                        city: 'Houston',
+                        state: 'TX',
+                        postal_code: '77001',
+                        country: 'USA',
+                        latitude: 29.7604,
+                        longitude: -95.3698,
+                    }),
+                ]),
+            );
+            expect(account.addresses).toHaveLength(1);
+            expect(account.addresses[0].line1).toBe('789 Pine Rd');
+        });
+    });
+
+    describe('GET /api/admin/accounts/:user/settings', () => {
+        it('returns provider settings from metadata', async () => {
+            const account = await adminUserFactory.create(1, { role_id: ROLES.PROVIDER });
+
+            await account.update({
+                metadata: {
+                    category_id: [7],
+                    provider_settings: {
+                        in_person_visit: true,
+                    },
+                },
+            });
+
+            const res = await app.get(`/api/admin/accounts/${account.id}/settings`).set('Authorization', `Bearer ${adminToken}`);
+
+            expect(res.statusCode).toBe(200);
+            expect(res.body.data).toEqual({ in_person_visit: true });
+        });
+    });
+
+    describe('PUT /api/admin/accounts/:user/settings', () => {
+        it('updates provider settings while preserving metadata', async () => {
+            const account = await adminUserFactory.create(1, { role_id: ROLES.PROVIDER });
+
+            await account.update({
+                metadata: {
+                    category_id: [5],
+                },
+            });
+
+            const res = await app
+                .put(`/api/admin/accounts/${account.id}/settings`)
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({
+                    settings: {
+                        in_person_visit: true,
+                    },
+                });
+
+            await account.reload();
+
+            expect(res.statusCode).toBe(200);
+            expect(res.body.data).toEqual({ in_person_visit: true });
+            expect(account.metadata).toEqual({
+                category_id: [5],
+                provider_settings: {
+                    in_person_visit: true,
+                },
+            });
+        });
     });
 
     describe('PUT /api/admin/accounts/:user', () => {
@@ -101,6 +274,65 @@ describe('Admin Account Feature', () => {
 
             expect(res.statusCode).toBe(200);
             expect(res.body).toHaveProperty('id', account.id);
+        });
+
+        it('preserves metadata while saving settings and addresses', async () => {
+            const account = await adminUserFactory.create(1, { role_id: ROLES.PROVIDER });
+
+            await account.update({
+                metadata: {
+                    category_id: [5],
+                },
+            });
+
+            const payload = {
+                name: 'Updated Provider',
+                email: account.email,
+                role_id: ROLES.PROVIDER,
+                settings: {
+                    in_person_visit: true,
+                },
+                addresses: [
+                    {
+                        line1: '789 Pine Rd',
+                        line2: '',
+                        city: 'Houston',
+                        state: 'TX',
+                        postal_code: '77001',
+                        country: 'USA',
+                        latitude: 29.7604,
+                        longitude: -95.3698,
+                    },
+                ],
+            };
+
+            const res = await app.put(`/api/admin/accounts/${account.id}`).set('Authorization', `Bearer ${adminToken}`).send(payload);
+
+            await account.reload({ include: [{ association: 'addresses' }] });
+
+            expect(res.statusCode).toBe(200);
+            expect(res.body.user_profile.settings).toEqual({ in_person_visit: true });
+            expect(res.body.user_profile.addresses).toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({
+                        line1: '789 Pine Rd',
+                        city: 'Houston',
+                        state: 'TX',
+                        postal_code: '77001',
+                        country: 'USA',
+                        latitude: 29.7604,
+                        longitude: -95.3698,
+                    }),
+                ]),
+            );
+            expect(account.metadata).toEqual({
+                category_id: [5],
+                provider_settings: {
+                    in_person_visit: true,
+                },
+            });
+            expect(account.addresses).toHaveLength(1);
+            expect(account.addresses[0].line1).toBe('789 Pine Rd');
         });
     });
 

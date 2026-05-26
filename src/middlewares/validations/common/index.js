@@ -31,3 +31,5 @@ export { default as scheduleIdValidation } from './schedule-id.js';
 export { default as meetingIdValidation } from './meeting-id.js';
 export { default as providerOwnershipValidation } from './provider-ownership.js';
 export { default as isOwnFilterValidation } from './is-own-filter.js';
+export { default as providerAddressesPayloadValidation } from './provider-addresses-payload.js';
+export { default as providerSettingsPayloadValidation } from './provider-settings-payload.js';

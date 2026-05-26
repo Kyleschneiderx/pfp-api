@@ -4,6 +4,28 @@ import * as commonValidation from '../common/index.js';
 
 export default ({ scheduleService, paymentService, database }) => [
     commonValidation.scheduleIdValidation({ scheduleService, field: 'schedule_id', isBody: true, isRequired: true }),
+    body('in_person_visit').optional().isBoolean().withMessage('in_person_visit should be boolean').toBoolean(),
+    body('address_id')
+        .if(body('in_person_visit').equals('true'))
+        .exists({ values: 'falsy' })
+        .withMessage('address_id is required when in_person_visit is true')
+        .isInt()
+        .withMessage('address_id should be integer')
+        .custom(async (value) => {
+            const address = await database.models.UserAddresses.findOne({
+                where: {
+                    id: value,
+                },
+            });
+
+            if (!address) {
+                throw new Error('Address not found or does not belong to user');
+            }
+
+            return true;
+        })
+        .if(body('in_person_visit').not().equals('true'))
+        .customSanitizer(() => undefined),
     body('stripe_price_id')
         .exists({ values: 'falsy' })
         .withMessage('Duration is required')
