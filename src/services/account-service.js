@@ -1,5 +1,7 @@
-import { ADMIN_ACCOUNT_TYPE_ID, FREE_USER_TYPE_ID } from '../constants/index.js';
+import { ADMIN_ACCOUNT_TYPE_ID, PROVIDER_SETTINGS_DEFAULTS, FREE_USER_TYPE_ID, ROLES, PROVIDER_SETTINGS_METADATA_KEY } from '../constants/index.js';
 import * as exceptions from '../exceptions/index.js';
+
+const ACCOUNT_RELATIONS = [{ association: 'user_profile' }, { association: 'roles' }, { association: 'addresses' }];
 
 export default class AccountService {
     constructor({ logger, database, password, helper, queryBuilder }) {
@@ -36,6 +38,7 @@ export default class AccountService {
                     password: this.password.generate(data.password),
                     type_id: FREE_USER_TYPE_ID,
                     account_type_id: ADMIN_ACCOUNT_TYPE_ID,
+                    metadata: { [PROVIDER_SETTINGS_METADATA_KEY]: data.settings ?? PROVIDER_SETTINGS_DEFAULTS },
                     user_profile: {
                         name: data.name,
                         description: data.description,
@@ -44,14 +47,17 @@ export default class AccountService {
                         photo: JSON.stringify(data.photo),
                     },
                     roles: [{ role_id: data.role_id }],
+                    ...(data.addresses?.length > 0 ? { addresses: data.addresses } : {}),
                 },
                 {
-                    include: [{ association: 'user_profile' }, { association: 'roles' }],
+                    include: [{ association: 'user_profile' }, { association: 'roles' }, { association: 'addresses' }],
                     transaction: t,
                 },
             );
 
             await t.commit();
+
+            await user.reload({ include: ACCOUNT_RELATIONS });
 
             return user;
         } catch (error) {
@@ -66,32 +72,60 @@ export default class AccountService {
     async update(user, data) {
         const t = await this.database.transaction();
         try {
-            await Promise.all([
-                user.update(
-                    {
-                        email: data.email,
+            await user.update(
+                {
+                    email: data.email,
+                    ...(data.settings !== undefined
+                        ? {
+                              metadata: {
+                                  ...(user.metadata ?? {}),
+                                  [PROVIDER_SETTINGS_METADATA_KEY]: { ...user.metadata?.[PROVIDER_SETTINGS_METADATA_KEY], ...data.settings },
+                              },
+                          }
+                        : {}),
+                },
+                {
+                    transaction: t,
+                },
+            );
+
+            await user.user_profile.update(
+                {
+                    name: data.name,
+                    contact_number: data.contact_number,
+                    birthdate: data.birthdate,
+                    description: data.description,
+                    npi: data.npi,
+                    license: data.license,
+                    photo: JSON.stringify(data.photo),
+                },
+                {
+                    transaction: t,
+                },
+            );
+
+            if (data.addresses !== null) {
+                await this.database.models.UserAddresses.destroy({
+                    where: {
+                        user_id: user.id,
                     },
-                    {
-                        transaction: t,
-                    },
-                ),
-                user.user_profile.update(
-                    {
-                        name: data.name,
-                        contact_number: data.contact_number,
-                        birthdate: data.birthdate,
-                        description: data.description,
-                        npi: data.npi,
-                        license: data.license,
-                        photo: JSON.stringify(data.photo),
-                    },
-                    {
-                        transaction: t,
-                    },
-                ),
-            ]);
+                    force: true,
+                    transaction: t,
+                });
+
+                if (data.addresses.length > 0) {
+                    await this.database.models.UserAddresses.bulkCreate(
+                        data.addresses.map((address) => ({ user_id: user.id, ...address })),
+                        {
+                            transaction: t,
+                        },
+                    );
+                }
+            }
 
             await t.commit();
+
+            await user.reload({ include: ACCOUNT_RELATIONS });
 
             return user;
         } catch (error) {
@@ -103,12 +137,118 @@ export default class AccountService {
         }
     }
 
+    async getAddresses(user) {
+        await user.reload({ include: ACCOUNT_RELATIONS });
+
+        if (!this.helper.hasRole(user, ROLES.PROVIDER)) {
+            throw new exceptions.BadRequest('Provider account required.');
+        }
+
+        return user.addresses ?? [];
+    }
+
+    async updateAddresses(user, addresses) {
+        const t = await this.database.transaction();
+        try {
+            await user.reload({ include: ACCOUNT_RELATIONS, transaction: t });
+
+            if (!this.helper.hasRole(user, ROLES.PROVIDER)) {
+                throw new exceptions.BadRequest('Provider account required.');
+            }
+
+            await this.database.models.UserAddresses.destroy({
+                where: {
+                    user_id: user.id,
+                },
+                force: true,
+                transaction: t,
+            });
+
+            if (addresses.length > 0) {
+                await this.database.models.UserAddresses.bulkCreate(
+                    addresses.map((address) => ({ user_id: user.id, ...address })),
+                    {
+                        transaction: t,
+                    },
+                );
+            }
+
+            await t.commit();
+
+            await user.reload({ include: ACCOUNT_RELATIONS });
+
+            return user.addresses ?? [];
+        } catch (error) {
+            await t.rollback();
+
+            if (error.isCustom) {
+                throw error;
+            }
+
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to update account addresses', error);
+        }
+    }
+
+    async getSettings(user) {
+        await user.reload({ include: ACCOUNT_RELATIONS });
+
+        if (!this.helper.hasRole(user, ROLES.PROVIDER)) {
+            throw new exceptions.BadRequest('Provider account required.');
+        }
+
+        return user.metadata[PROVIDER_SETTINGS_METADATA_KEY] ?? PROVIDER_SETTINGS_DEFAULTS;
+    }
+
+    async updateSettings(user, settings) {
+        const t = await this.database.transaction();
+        try {
+            await user.reload({ include: ACCOUNT_RELATIONS, transaction: t });
+
+            if (!this.helper.hasRole(user, ROLES.PROVIDER)) {
+                throw new exceptions.BadRequest('Provider account required.');
+            }
+
+            await user.update(
+                {
+                    metadata: {
+                        ...user.metadata,
+                        [PROVIDER_SETTINGS_METADATA_KEY]: {
+                            ...(user.metadata[PROVIDER_SETTINGS_METADATA_KEY] ?? PROVIDER_SETTINGS_DEFAULTS),
+                            ...settings,
+                        },
+                    },
+                },
+                {
+                    transaction: t,
+                },
+            );
+
+            await t.commit();
+
+            await user.reload({ include: ACCOUNT_RELATIONS });
+
+            return user.metadata[PROVIDER_SETTINGS_METADATA_KEY] ?? PROVIDER_SETTINGS_DEFAULTS;
+        } catch (error) {
+            await t.rollback();
+
+            if (error.isCustom) {
+                throw error;
+            }
+
+            this.logger.error(error.message, error);
+
+            throw new exceptions.InternalServerError('Failed to update account settings', error);
+        }
+    }
+
     async get(filter) {
         const builder = this.queryBuilder.init(filter);
 
         try {
             const rows = await this.database.models.Users.findOne({
-                ...builder.allowedInclude(['user_profile', 'roles']),
+                ...builder.allowedInclude(['user_profile', 'roles', 'addresses']),
                 where: {
                     ...builder.allowedFilter('id'),
                     ...builder.allowedFilter('email'),
@@ -129,7 +269,7 @@ export default class AccountService {
 
         try {
             const rows = await this.database.models.Users.findAll({
-                ...builder.allowedInclude(['user_profile']),
+                ...builder.allowedInclude(['user_profile', 'addresses']),
                 where: {
                     ...builder.allowedFilter('id'),
                     ...builder.allowedFilter({ field: 'name', op: 'substring' }),
@@ -157,6 +297,7 @@ export default class AccountService {
                     ...builder.allowedPaginate(),
                     ...builder.allowedInclude([
                         'user_profile',
+                        'addresses',
                         [
                             'roles',
                             () => ({

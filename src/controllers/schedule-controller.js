@@ -28,7 +28,10 @@ export default class ScheduleController {
 
     async handleGetSchedulesRoute({ req, res }) {
         const list = await this.scheduleService.getScheduleList({
+            auth: req.auth,
             state: req.query.state,
+            latitude: req.query.latitude,
+            longitude: req.query.longitude,
             page: Number(req.query.page ?? REPORT_DEFAULT_PAGE),
             pageItems: Number(req.query.page_items ?? REPORT_DEFAULT_ITEMS),
         });

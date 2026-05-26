@@ -18,6 +18,7 @@ describe('UserResource', () => {
                 has_answered_survey: true,
                 provider_id: 100,
                 can_invite: true,
+                distance_km: '12.34',
                 verified_at: '2024-01-01T00:00:00Z',
                 created_at: '2024-01-01T00:00:00Z',
                 updated_at: '2024-01-02T00:00:00Z',
@@ -43,6 +44,7 @@ describe('UserResource', () => {
             expect(result.has_answered_survey).toBe(true);
             expect(result.provider_id).toBe(100);
             expect(result.can_invite).toBe(true);
+            expect(result.distance_km).toBe(12.34);
             expect(result.verified_at).toBe('2024-01-01T00:00:00Z');
             expect(result.created_at).toBe('2024-01-01T00:00:00Z');
             expect(result.updated_at).toBe('2024-01-02T00:00:00Z');
@@ -140,6 +142,25 @@ describe('UserResource', () => {
         it('includes user_profile when present', () => {
             const userData = {
                 id: 1,
+                roles: [{ role_id: 3 }],
+                metadata: {
+                    provider_settings: {
+                        in_person_visit: true,
+                    },
+                },
+                addresses: [
+                    {
+                        id: 30,
+                        user_id: 1,
+                        line1: '123 Main St',
+                        city: 'Dallas',
+                        state: 'TX',
+                        postal_code: '75001',
+                        country: 'USA',
+                        latitude: '32.7767',
+                        longitude: '-96.7970',
+                    },
+                ],
                 user_profile: {
                     id: 10,
                     user_id: 1,
@@ -165,6 +186,20 @@ describe('UserResource', () => {
 
             expect(result.user_profile).toBeDefined();
             expect(result.user_profile.toJSON().name).toBe('John Doe');
+            expect(result.user_profile.toJSON().settings).toEqual({ in_person_visit: true });
+            expect(result.user_profile.toJSON().addresses).toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({
+                        line1: '123 Main St',
+                        city: 'Dallas',
+                        state: 'TX',
+                        postal_code: '75001',
+                        country: 'USA',
+                        latitude: 32.7767,
+                        longitude: -96.797,
+                    }),
+                ]),
+            );
         });
 
         it('returns undefined for user_profile when not present', () => {
@@ -177,6 +212,28 @@ describe('UserResource', () => {
             const result = resource.toJSON();
 
             expect(result.user_profile).toBeUndefined();
+        });
+
+        it('does not expose provider settings for non-provider roles', () => {
+            const userData = {
+                id: 1,
+                roles: [{ role_id: 1 }],
+                metadata: {
+                    provider_settings: {
+                        in_person_visit: true,
+                    },
+                },
+                user_profile: {
+                    id: 10,
+                    user_id: 1,
+                    name: 'Admin User',
+                },
+            };
+
+            const resource = new UserResource(userData);
+            const result = resource.toJSON();
+
+            expect(result.user_profile.toJSON().settings).toBeUndefined();
         });
     });
 

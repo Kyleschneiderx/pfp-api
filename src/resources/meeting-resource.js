@@ -1,6 +1,7 @@
 import BaseResource from './base-resource.js';
-import UserProfileResource from './user-profile-resource.js';
 import ScheduleResource from './schedule-resource.js';
+import UserAddressResource from './user-address-resource.js';
+import UserProfileResource from './user-profile-resource.js';
 
 export default class MeetingResource extends BaseResource {
     toJSON() {
@@ -27,6 +28,9 @@ export default class MeetingResource extends BaseResource {
             cancel_note: this.resource.cancel_note,
             status_id: this.resource.status_id,
             status: this.when(this.resource.status, this.resource.status, null),
+            in_person_visit: this.resource.in_person_visit,
+            address_id: this.resource.address_id,
+            address: this.when(this.resource.address, new UserAddressResource(this.resource.address), null),
             starts_at: this.resource.starts_at,
             ends_at: this.resource.ends_at,
             canceled_at: this.resource.canceled_at,

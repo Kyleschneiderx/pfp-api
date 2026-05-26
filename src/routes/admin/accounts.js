@@ -13,6 +13,20 @@ export default ({ accountControllerAdmin, routeResolver, ...container }) => {
 
     router.get('/:user', resolver.resolve('handleGetAccountRoute'));
 
+    router.get('/:user/addresses', resolver.resolve('handleGetAccountAddressesRoute'));
+
+    router.put(
+        '/:user/addresses',
+        resolver.validate(validations.updateAccountAddressesValidation(container)).resolve('handleUpdateAccountAddressesRoute'),
+    );
+
+    router.get('/:user/settings', resolver.resolve('handleGetAccountSettingsRoute'));
+
+    router.put(
+        '/:user/settings',
+        resolver.validate(validations.updateAccountSettingsValidation(container)).resolve('handleUpdateAccountSettingsRoute'),
+    );
+
     router.delete('/:user', resolver.resolve('handleRemoveAccountRoute'));
 
     router.put('/:user', resolver.validate(validations.updateAccountValidation(container)).resolve('handleUpdateAccountRoute'));

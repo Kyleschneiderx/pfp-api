@@ -48,6 +48,66 @@ describe('ScheduleResource', () => {
 
             expect(json.date_start).toBe(null);
             expect(json.date_end).toBe(null);
+            expect(json.distance_km).toBeUndefined();
+        });
+
+        it('includes nearby distance and provider address data when available', () => {
+            const resource = {
+                id: 1,
+                user_id: 2,
+                distance_km: '12.34',
+                user: {
+                    metadata: {
+                        provider_settings: {
+                            in_person_visit: true,
+                        },
+                    },
+                    addresses: [
+                        {
+                            id: 90,
+                            user_id: 2,
+                            line1: '123 Main St',
+                            city: 'Dallas',
+                            state: 'TX',
+                            postal_code: '75001',
+                            country: 'USA',
+                            latitude: '32.7767',
+                            longitude: '-96.7970',
+                        },
+                    ],
+                },
+                user_profile: {
+                    id: 10,
+                    user_id: 2,
+                    name: 'Provider',
+                },
+                description: 'x',
+                timezone: 'UTC',
+                availabilities: [],
+                is_active: true,
+                date_start: null,
+                date_end: null,
+                created_at: '2024-01-01T00:00:00Z',
+                updated_at: '2024-01-02T00:00:00Z',
+            };
+
+            const json = new ScheduleResource(resource).toJSON();
+
+            expect(json.distance_km).toBe(12.34);
+            expect(json.user_profile.toJSON().settings).toEqual({ in_person_visit: true });
+            expect(json.user_profile.toJSON().addresses).toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({
+                        line1: '123 Main St',
+                        city: 'Dallas',
+                        state: 'TX',
+                        postal_code: '75001',
+                        country: 'USA',
+                        latitude: 32.7767,
+                        longitude: -96.797,
+                    }),
+                ]),
+            );
         });
     });
 });

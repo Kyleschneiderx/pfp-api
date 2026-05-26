@@ -2,6 +2,80 @@ import { jest } from '@jest/globals';
 import Helper from '../../../utils/helper.js';
 
 describe('Helper', () => {
+    describe('isPlainObject', () => {
+        it('returns true for plain objects', () => {
+            expect(Helper.isPlainObject({ key: 'value' })).toBe(true);
+        });
+
+        it('returns false for arrays', () => {
+            expect(Helper.isPlainObject([])).toBe(false);
+        });
+
+        it('returns false for null', () => {
+            expect(Helper.isPlainObject(null)).toBe(false);
+        });
+    });
+
+    describe('parseJsonValue', () => {
+        it('parses valid json strings', () => {
+            expect(Helper.parseJsonValue('{"enabled":true}')).toEqual({ enabled: true });
+        });
+
+        it('returns null for invalid json strings', () => {
+            expect(Helper.parseJsonValue('{invalid')).toBeNull();
+        });
+
+        it('returns non-string values as-is', () => {
+            const value = { enabled: true };
+            expect(Helper.parseJsonValue(value)).toBe(value);
+        });
+    });
+
+    describe('normalizeBoolean', () => {
+        it('normalizes boolean-like strings', () => {
+            expect(Helper.normalizeBoolean('1')).toBe(true);
+            expect(Helper.normalizeBoolean('false')).toBe(false);
+            expect(Helper.normalizeBoolean(true)).toBe(true);
+            expect(Helper.normalizeBoolean(false)).toBe(false);
+            expect(Helper.normalizeBoolean(1)).toBe(true);
+            expect(Helper.normalizeBoolean(0)).toBe(false);
+            expect(Helper.normalizeBoolean(' TRUE ')).toBe(true);
+            expect(Helper.normalizeBoolean('0')).toBe(false);
+        });
+
+        it('returns undefined for unsupported values', () => {
+            expect(Helper.normalizeBoolean('maybe')).toBeUndefined();
+            expect(Helper.normalizeBoolean({})).toBeUndefined();
+            expect(Helper.normalizeBoolean(null)).toBeUndefined();
+            expect(Helper.normalizeBoolean(undefined)).toBeUndefined();
+        });
+    });
+
+    describe('normalizeString', () => {
+        it('trims string values', () => {
+            expect(Helper.normalizeString('  Dallas  ')).toBe('Dallas');
+        });
+
+        it('returns empty string for non-string values', () => {
+            expect(Helper.normalizeString(null)).toBe('');
+            expect(Helper.normalizeString(123)).toBe('');
+        });
+    });
+
+    describe('normalizeOptionalString', () => {
+        it('returns null when trimmed value is empty', () => {
+            expect(Helper.normalizeOptionalString('   ')).toBeNull();
+        });
+
+        it('returns trimmed string when content exists', () => {
+            expect(Helper.normalizeOptionalString(' Suite 100 ')).toBe('Suite 100');
+        });
+
+        it('returns null for null input', () => {
+            expect(Helper.normalizeOptionalString(null)).toBeNull();
+        });
+    });
+
     describe('toFixed', () => {
         it('truncates to zero decimal places by default', () => {
             expect(Helper.toFixed(3.14159)).toBe(3);
@@ -146,7 +220,14 @@ describe('Helper.parseSortList', () => {
     it('filters out non-sortable fields and maps to database columns', () => {
         const sortable = { name: 'User', id: 'User' };
         const database = { col: (s) => s };
-        const result = Helper.parseSortList([['name', 'asc'], ['unknown', 'desc']], sortable, database);
+        const result = Helper.parseSortList(
+            [
+                ['name', 'asc'],
+                ['unknown', 'desc'],
+            ],
+            sortable,
+            database,
+        );
         expect(result).toHaveLength(1);
         expect(result[0][0]).toBe('User.name');
         expect(result[0][1]).toBe('asc');

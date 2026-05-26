@@ -260,6 +260,8 @@ export default class MeetingService {
                     benefit_id: visitDiscount?.id,
                     starts_at: data.starts_at,
                     ends_at: dateFns.addMinutes(data.starts_at, duration),
+                    in_person_visit: data.in_person_visit ?? false,
+                    ...(data.in_person_visit && data.address_id && { address_id: data.address_id }),
                 },
                 { transaction: t },
             );
@@ -368,6 +370,7 @@ export default class MeetingService {
                         ['schedule', () => ({ include: [{ association: 'user_profile' }] })],
                         ['user_profile', () => ({ required: true })],
                         'status',
+                        'address',
                     ]),
                     ...builder.allowedSort(['id', 'name', 'starts_at', 'ends_at']),
                     ...builder.allowedPaginate(),

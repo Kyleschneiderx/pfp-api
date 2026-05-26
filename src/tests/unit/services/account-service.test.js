@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { ROLES } from '../../../constants/index.js';
 import * as exceptions from '../../../exceptions/index.js';
 import AccountService from '../../../services/account-service.js';
 
@@ -19,6 +20,7 @@ describe('AccountService', () => {
             LOCK: { UPDATE: 'UPDATE' },
         };
         database = {
+            query: jest.fn(),
             transaction: jest.fn().mockResolvedValue(t),
             models: {
                 Users: {
@@ -27,6 +29,10 @@ describe('AccountService', () => {
                     findOne: jest.fn(),
                     findAll: jest.fn(),
                     findAndCountAll: jest.fn(),
+                },
+                UserAddresses: {
+                    bulkCreate: jest.fn(),
+                    destroy: jest.fn(),
                 },
                 RolePermissions: { findAll: jest.fn() },
                 UserPermissions: { findAll: jest.fn(), findOrCreate: jest.fn() },
@@ -59,7 +65,7 @@ describe('AccountService', () => {
                 photo: { url: 'x' },
                 role_id: 1,
             };
-            const created = { id: 1, email: data.email };
+            const created = { id: 1, email: data.email, reload: jest.fn().mockResolvedValue(undefined) };
             database.models.Users.create.mockResolvedValue(created);
 
             const result = await service.create(data);
@@ -73,6 +79,7 @@ describe('AccountService', () => {
                 }),
                 expect.any(Object),
             );
+            expect(created.reload).toHaveBeenCalled();
             expect(result).toEqual(created);
         });
 
@@ -91,6 +98,7 @@ describe('AccountService', () => {
             const user = {
                 update: jest.fn().mockResolvedValue(undefined),
                 user_profile: { update: jest.fn().mockResolvedValue(undefined) },
+                reload: jest.fn().mockResolvedValue(undefined),
             };
             const data = {
                 email: 'b@c.com',
@@ -110,6 +118,7 @@ describe('AccountService', () => {
                 expect.objectContaining({ name: 'Bob', contact_number: '456' }),
                 expect.any(Object),
             );
+            expect(user.reload).toHaveBeenCalled();
             expect(result).toBe(user);
         });
 
@@ -119,6 +128,151 @@ describe('AccountService', () => {
             const user = { update: jest.fn().mockRejectedValue(new Error('err')), user_profile: { update: jest.fn() } };
 
             await expect(service.update(user, { email: 'x', name: 'y' })).rejects.toThrow(exceptions.InternalServerError);
+        });
+    });
+
+    describe('getAddresses', () => {
+        it('returns provider addresses', async () => {
+            const user = {
+                roles: [{ role_id: ROLES.PROVIDER }],
+                addresses: [{ id: 1, line1: '123 Main St' }],
+                reload: jest.fn().mockResolvedValue(undefined),
+            };
+
+            const result = await service.getAddresses(user);
+
+            expect(user.reload).toHaveBeenCalled();
+            expect(result).toEqual(user.addresses);
+        });
+
+        it('rejects non-provider accounts', async () => {
+            const user = {
+                roles: [{ role_id: ROLES.ADMIN }],
+                reload: jest.fn().mockResolvedValue(undefined),
+            };
+
+            await expect(service.getAddresses(user)).rejects.toThrow(exceptions.BadRequest);
+        });
+    });
+
+    describe('updateAddresses', () => {
+        it('replaces provider addresses and reloads relations', async () => {
+            const user = {
+                id: 42,
+                roles: [{ role_id: ROLES.PROVIDER }],
+                reload: jest.fn().mockResolvedValue(undefined),
+            };
+
+            const result = await service.updateAddresses(user, [
+                {
+                    line1: '123 Main St',
+                    city: 'Dallas',
+                    state: 'TX',
+                    postal_code: '75001',
+                    country: 'USA',
+                    latitude: 32.7767,
+                    longitude: -96.797,
+                },
+            ]);
+
+            expect(database.models.UserAddresses.destroy).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: { user_id: 42 },
+                    force: true,
+                }),
+            );
+            expect(database.models.UserAddresses.bulkCreate).toHaveBeenCalledWith(
+                [
+                    expect.objectContaining({
+                        user_id: 42,
+                        line1: '123 Main St',
+                        city: 'Dallas',
+                        latitude: 32.7767,
+                        longitude: -96.797,
+                    }),
+                ],
+                expect.any(Object),
+            );
+            expect(user.reload).toHaveBeenCalledTimes(2);
+            expect(result).toEqual(user.addresses ?? []);
+        });
+
+        it('nulls derived spatial data when a coordinate is missing', async () => {
+            const user = {
+                id: 42,
+                roles: [{ role_id: ROLES.PROVIDER }],
+                reload: jest.fn().mockResolvedValue(undefined),
+            };
+
+            await service.updateAddresses(user, [
+                {
+                    line1: '123 Main St',
+                    city: 'Dallas',
+                    state: 'TX',
+                    postal_code: '75001',
+                    country: 'USA',
+                    latitude: 32.7767,
+                },
+            ]);
+
+            expect(database.models.UserAddresses.bulkCreate).toHaveBeenCalledWith(
+                [
+                    expect.objectContaining({
+                        user_id: 42,
+                        latitude: null,
+                        longitude: null,
+                    }),
+                ],
+                expect.any(Object),
+            );
+        });
+    });
+
+    describe('getSettings', () => {
+        it('returns normalized provider settings', async () => {
+            const user = {
+                metadata: {
+                    provider_settings: {
+                        in_person_visit: true,
+                    },
+                },
+                roles: [{ role_id: ROLES.PROVIDER }],
+                reload: jest.fn().mockResolvedValue(undefined),
+            };
+
+            const result = await service.getSettings(user);
+
+            expect(result).toEqual({ in_person_visit: true });
+        });
+    });
+
+    describe('updateSettings', () => {
+        it('updates provider settings while preserving metadata', async () => {
+            const user = {
+                metadata: { category_id: [3] },
+                roles: [{ role_id: ROLES.PROVIDER }],
+                reload: jest.fn().mockResolvedValue(undefined),
+                update: jest.fn().mockImplementation(async (payload) => {
+                    user.metadata = payload.metadata;
+                }),
+            };
+
+            const result = await service.updateSettings(user, {
+                in_person_visit: true,
+            });
+
+            expect(user.update).toHaveBeenCalledWith(
+                {
+                    metadata: {
+                        category_id: [3],
+                        provider_settings: {
+                            in_person_visit: true,
+                        },
+                    },
+                },
+                expect.any(Object),
+            );
+            expect(result).toEqual({ in_person_visit: true });
         });
     });
 
@@ -304,7 +458,7 @@ describe('AccountService', () => {
             const existing = { id: 1, is_active: false, save: jest.fn().mockResolvedValue(undefined) };
             database.models.UserPermissions.findOrCreate.mockResolvedValue([existing, false]);
 
-            const result = await service.updatePermission(account, permission, true);
+            await service.updatePermission(account, permission, true);
 
             expect(existing.is_active).toBe(true);
             expect(existing.save).toHaveBeenCalled();

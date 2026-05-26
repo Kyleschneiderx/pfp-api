@@ -28,7 +28,7 @@ export default class MeetingController {
             user_id: req.auth.user_id,
             starts_at: req.query.starts_at ? new Date(req.query.starts_at).toISOString() : undefined,
             ends_at: req.query.ends_at ? new Date(req.query.ends_at).toISOString() : undefined,
-            include: ['schedule', 'user_profile', 'status'],
+            include: ['schedule', 'user_profile', 'status', 'address'],
         });
 
         const { data, ...metadata } = list;

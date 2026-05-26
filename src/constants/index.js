@@ -42,6 +42,12 @@ export const REPORT_DEFAULT_ITEMS = 50;
 
 export const REPORT_DEFAULT_PAGE = 1;
 
+export const NEARBY_PROVIDER_SEARCH_RADIUS_KM = 25;
+
+export const KILOMETERS_PER_LATITUDE_DEGREE = 110.574;
+
+export const KILOMETERS_PER_LONGITUDE_DEGREE = 111.32;
+
 export const ALLOWED_PHOTO_TYPE = ['jpg', 'jpeg', 'png'];
 
 export const ALLOWED_VIDEO_TYPE = ['mp4'];
@@ -351,6 +357,12 @@ export const INVITE_CREDIT_TYPE = {
 export const VISIT_PRODUCT_SETTING_KEY = 'visit_product_id';
 
 export const VISIT_DISCOUNT_SETTING_KEY = 'discount_coupon_id';
+
+export const PROVIDER_SETTINGS_METADATA_KEY = 'provider_settings';
+
+export const PROVIDER_SETTINGS_DEFAULTS = Object.freeze({
+    in_person_visit: false,
+});
 
 export const ROLES = {
     ADMIN: 1,

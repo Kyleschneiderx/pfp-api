@@ -79,6 +79,18 @@ export default (sequelize, DataTypes) => {
                 type: DataTypes.BOOLEAN,
                 defaultValue: false,
             },
+            in_person_visit: {
+                type: DataTypes.BOOLEAN,
+                defaultValue: false,
+            },
+            address_id: {
+                type: DataTypes.INTEGER,
+                references: {
+                    model: 'user_addresses',
+                    key: 'id',
+                },
+                allowNull: true,
+            },
             soap_notes: {
                 type: DataTypes.STRING,
             },
@@ -171,7 +183,7 @@ export default (sequelize, DataTypes) => {
         },
     );
     model.associate = () => {
-        const { Meetings, Users, Schedules, UserProfiles, Statuses, UserPromoCodes } = sequelize.models;
+        const { Meetings, Users, Schedules, UserProfiles, Statuses, UserPromoCodes, UserAddresses } = sequelize.models;
 
         Meetings.belongsTo(Schedules, { as: 'schedule', foreignKey: 'schedule_id' });
 
@@ -190,6 +202,8 @@ export default (sequelize, DataTypes) => {
             foreignKey: 'user_id',
             targetKey: 'user_id',
         });
+
+        Meetings.belongsTo(UserAddresses, { as: 'address', foreignKey: 'address_id' });
     };
 
     return model;

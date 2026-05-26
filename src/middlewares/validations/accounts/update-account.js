@@ -2,7 +2,7 @@ import { body } from 'express-validator';
 import photoValidation from '../common/photo.js';
 import emailValidation from '../common/email.js';
 
-export default ({ accountService, file }) => [
+export default ({ accountService, file, helper }) => [
     emailValidation()
         .exists({ values: 'falsy' })
         .withMessage('Email is required.')
@@ -31,15 +31,13 @@ export default ({ accountService, file }) => [
         .isNumeric()
         .trim(),
     body('role_id').exists({ values: 'falsy' }).withMessage('Role is required.'),
-    body('license').customSanitizer((value) => {
-        try {
-            value = JSON.parse(value);
-        } catch (e) {
-            value = null;
-        }
-
-        return value;
-    }),
+    body('license').customSanitizer((value) => helper.parseJsonValue(value)),
+    body('addresses')
+        .customSanitizer((value) => helper.parseJsonValue(value))
+        .optional()
+        .isArray({ max: 20 })
+        .withMessage('Addresses should be an array with a maximum of 20 items.'),
+    body('settings').customSanitizer((value) => helper.parseJsonValue(value)),
     body('npi').trim(),
     ...photoValidation({ field: 'photo', file: file }),
 ];

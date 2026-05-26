@@ -1,6 +1,6 @@
 import { Sequelize } from 'sequelize';
 import { jest } from '@jest/globals';
-import { ADMIN_ACCOUNT_TYPE_ID, ROLES } from '../../../constants/index.js';
+import { ADMIN_ACCOUNT_TYPE_ID } from '../../../constants/index.js';
 import * as exceptions from '../../../exceptions/index.js';
 import ScheduleService from '../../../services/schedule-service.js';
 
@@ -22,6 +22,7 @@ describe('ScheduleService', () => {
             LOCK: { UPDATE: 'UPDATE' },
         };
         database = {
+            query: jest.fn(),
             transaction: jest.fn().mockResolvedValue(mockTransaction),
             models: {
                 Schedules: {
@@ -31,6 +32,9 @@ describe('ScheduleService', () => {
                     findAll: jest.fn().mockResolvedValue([]),
                     destroy: jest.fn(),
                     count: jest.fn().mockResolvedValue(0),
+                },
+                Users: {
+                    findAll: jest.fn().mockResolvedValue([]),
                 },
             },
         };
@@ -185,7 +189,7 @@ describe('ScheduleService', () => {
             const rows = [{ id: 1 }];
             database.models.Schedules.findAndCountAll.mockResolvedValue({ count: 1, rows });
 
-            await service.getScheduleList({ page: 1, pageItems: 10, auth: { type_id: ROLES.PROVIDER } });
+            await service.getScheduleList({ page: 1, pageItems: 10, auth: { account_type_id: 2 } });
 
             const call = database.models.Schedules.findAndCountAll.mock.calls[0][0];
             expect(call.where[Op.and]).toHaveLength(2);
@@ -206,7 +210,7 @@ describe('ScheduleService', () => {
             await service.getScheduleList({
                 page: 1,
                 pageItems: 10,
-                auth: { type_id: ADMIN_ACCOUNT_TYPE_ID, user_id: 99 },
+                auth: { account_type_id: ADMIN_ACCOUNT_TYPE_ID, user_id: 99 },
             });
 
             const call = database.models.Schedules.findAndCountAll.mock.calls[0][0];
@@ -233,7 +237,7 @@ describe('ScheduleService', () => {
 
             await service.getScheduleList({ page: 1, pageItems: 10, sort: [['description', 'asc']] });
 
-            expect(helper.parseSortList).toHaveBeenCalledWith([['description', 'asc']], { id: undefined }, database);
+            expect(helper.parseSortList).toHaveBeenCalledWith([['description', 'asc']], { id: undefined, updated_at: undefined }, database);
             expect(database.models.Schedules.findAndCountAll).toHaveBeenCalledWith(expect.objectContaining({ order: [['description', 'ASC']] }));
         });
 
@@ -245,6 +249,110 @@ describe('ScheduleService', () => {
 
             const call = database.models.Schedules.findAndCountAll.mock.calls[0][0];
             expect(call.include[1].where).toBeDefined();
+        });
+
+        it('filters nearby schedules, sorts by distance, and enriches provider data', async () => {
+            const createSchedule = ({ id, user_id, distance_km }) => ({
+                id,
+                user_id,
+                distance_km,
+                setDataValue: jest.fn(function (key, value) {
+                    this[key] = value;
+                }),
+            });
+            const schedule = createSchedule({ id: 10, user_id: 10, distance_km: 0 });
+
+            database.models.Schedules.findAndCountAll.mockResolvedValue({ count: 1, rows: [schedule] });
+            database.models.Schedules.findAll.mockResolvedValue([schedule]);
+            database.models.Users.findAll.mockResolvedValue([
+                { id: 10, metadata: { provider_settings: { in_person_visit: true } }, addresses: [{ line1: '123 Main St' }] },
+            ]);
+
+            const result = await service.getScheduleList({
+                page: 1,
+                pageItems: 10,
+                latitude: 32.7767,
+                longitude: -96.797,
+            });
+
+            const call = database.models.Schedules.findAndCountAll.mock.calls[0][0];
+            expect(call.include[0].association).toBe('user');
+            // When location is provided, user where clause should filter for in_person_visit providers
+            expect(call.include[0].where).toBeDefined();
+            expect(result).toEqual({
+                data: [schedule],
+                page: 1,
+                page_items: 10,
+                max_page: 1,
+            });
+            expect(result.data[0].distance_km).toBe(0);
+        });
+
+        it('uses nearby provider matching instead of admin self-filter when coordinates are supplied', async () => {
+            const createSchedule = ({ id, user_id }) => ({
+                id,
+                user_id,
+                setDataValue: jest.fn(function (key, value) {
+                    this[key] = value;
+                }),
+            });
+            const nearbySchedule = createSchedule({ id: 10, user_id: 10 });
+
+            database.models.Schedules.findAndCountAll.mockResolvedValue({ count: 1, rows: [nearbySchedule] });
+            database.models.Schedules.findAll.mockResolvedValue([nearbySchedule]);
+            database.models.Users.findAll.mockResolvedValue([{ id: 10, metadata: {}, addresses: [] }]);
+
+            const result = await service.getScheduleList({
+                page: 1,
+                pageItems: 10,
+                auth: { account_type_id: ADMIN_ACCOUNT_TYPE_ID, user_id: 999 },
+                latitude: 32.7767,
+                longitude: -96.797,
+            });
+
+            expect(database.models.Schedules.findAndCountAll).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: {
+                        [Op.and]: expect.arrayContaining([{ is_active: true }]),
+                    },
+                }),
+            );
+            expect(result).toEqual({
+                data: [nearbySchedule],
+                page: 1,
+                page_items: 10,
+                max_page: 1,
+            });
+        });
+
+        it('paginates nearby schedules after sorting by distance', async () => {
+            const createSchedule = ({ id, user_id }) => ({
+                id,
+                user_id,
+                setDataValue: jest.fn(function (key, value) {
+                    this[key] = value;
+                }),
+            });
+            const fartherSchedule = createSchedule({ id: 20, user_id: 20 });
+            const nearerSchedule = createSchedule({ id: 10, user_id: 10 });
+
+            database.models.Schedules.findAndCountAll.mockResolvedValue({ count: 2, rows: [nearerSchedule, fartherSchedule] });
+            database.models.Schedules.findAll.mockResolvedValue([nearerSchedule, fartherSchedule]);
+            database.models.Users.findAll.mockResolvedValue([
+                { id: 10, metadata: {}, addresses: [] },
+                { id: 20, metadata: {}, addresses: [] },
+            ]);
+
+            const result = await service.getScheduleList({
+                page: 1,
+                pageItems: 10,
+                latitude: 32.7767,
+                longitude: -96.797,
+            });
+
+            expect(result.data).toHaveLength(2);
+            expect(result.data[0].id).toBe(10);
+            expect(result.data[1].id).toBe(20);
         });
     });
 

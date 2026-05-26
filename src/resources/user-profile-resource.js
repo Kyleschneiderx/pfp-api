@@ -1,9 +1,10 @@
 import Helper from '../utils/helper.js';
 import BaseResource from './base-resource.js';
+import UserAddressResource from './user-address-resource.js';
 
 export default class UserProfileResource extends BaseResource {
     toJSON() {
-        this.resource.photo = Helper.generatePublicAssetUrl(this.resource.photo);
+        const photo = Helper.generatePublicAssetUrl(this.resource.photo);
 
         return {
             id: this.resource.id,
@@ -14,7 +15,9 @@ export default class UserProfileResource extends BaseResource {
             description: this.resource.description,
             npi: this.resource.npi,
             license: this.resource.license,
-            photo: this.resource.photo,
+            photo: photo,
+            addresses: this.when(Array.isArray(this.resource.addresses), UserAddressResource.collection(this.resource.addresses)),
+            settings: this.when(this.resource.settings !== undefined, this.resource.settings),
             is_pregnant: this.resource.is_pregnant,
             trimester: this.resource.trimester,
             given_birth_last_six_months: this.resource.given_birth_last_six_months,
