@@ -100,6 +100,33 @@ export default class AccountController {
         return res.json({ data: UserAddressResource.collection(addresses) });
     }
 
+
+    async handleCreateAccountAddressRoute({ req, res, user }) {
+        const address = await this.accountService.createAddress(user, req.body);
+
+        await user.reload({ include: [{ association: 'roles' }] });
+        this.logUpdateAudit(req.auth.user_id, user);
+
+        return res.status(201).json(new UserAddressResource(address));
+    }
+
+    async handleUpdateAccountAddressRoute({ req, res, user, address }) {
+        const updated = await this.accountService.updateAddress(user, address, req.body);
+
+        await user.reload({ include: [{ association: 'roles' }] });
+        this.logUpdateAudit(req.auth.user_id, user);
+
+        return res.json(new UserAddressResource(updated));
+    }
+
+    async handleDeleteAccountAddressRoute({ req, res, user, address }) {
+        await this.accountService.deleteAddress(user, address);
+
+        await user.reload({ include: [{ association: 'roles' }] });
+        this.logUpdateAudit(req.auth.user_id, user);
+
+        return res.json({ msg: 'Address removed.' });
+    }
     async handleGetAccountSettingsRoute({ res, user }) {
         const settings = await this.accountService.getSettings(user);
 

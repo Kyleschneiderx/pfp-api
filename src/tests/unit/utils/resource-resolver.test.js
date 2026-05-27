@@ -26,6 +26,7 @@ describe('ResourceResolver', () => {
                 Notifications: { findByPk: jest.fn(), findOne: jest.fn() },
                 BladderDiaryEntries: { findByPk: jest.fn(), findOne: jest.fn() },
                 BowelDiaryEntries: { findByPk: jest.fn(), findOne: jest.fn() },
+                UserAddresses: { findByPk: jest.fn(), findOne: jest.fn() },
             },
         };
         resourceResolver = new ResourceResolver({ logger: mockLogger, database: mockDatabase });
@@ -362,6 +363,25 @@ describe('ResourceResolver', () => {
             const result = await resourceResolver.bowelDiary(req);
 
             expect(result).toEqual(['bowelDiary', mockEntry]);
+        });
+    });
+
+    describe('address', () => {
+        it('returns null when address field is not in request', async () => {
+            const req = { params: {}, body: {} };
+            const result = await resourceResolver.address(req);
+            expect(result).toBeNull();
+        });
+
+        it('resolves address resource with paranoid false', async () => {
+            const mockAddress = { id: 1, line1: '123 Main St', user_id: 1 };
+            mockDatabase.models.UserAddresses.findByPk.mockResolvedValue(mockAddress);
+
+            const req = { params: { address: 1 }, body: {} };
+            const result = await resourceResolver.address(req);
+
+            expect(mockDatabase.models.UserAddresses.findByPk).toHaveBeenCalledWith(1, { paranoid: false });
+            expect(result).toEqual(['address', mockAddress]);
         });
     });
 });

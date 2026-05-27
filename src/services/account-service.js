@@ -190,6 +190,54 @@ export default class AccountService {
         }
     }
 
+    async createAddress(user, addressData) {
+        await user.reload({ include: ACCOUNT_RELATIONS });
+
+        if (!this.helper.hasRole(user, ROLES.PROVIDER)) {
+            throw new exceptions.BadRequest('Provider account required.');
+        }
+
+        const address = await this.database.models.UserAddresses.create({
+            user_id: user.id,
+            ...addressData,
+        });
+
+        await user.reload({ include: ACCOUNT_RELATIONS });
+
+        return address;
+    }
+
+    async updateAddress(user, address, addressData) {
+        await user.reload({ include: ACCOUNT_RELATIONS });
+
+        if (!this.helper.hasRole(user, ROLES.PROVIDER)) {
+            throw new exceptions.BadRequest('Provider account required.');
+        }
+
+        if (address.user_id !== user.id) {
+            throw new exceptions.NotFound('Address not found.');
+        }
+
+        await address.update(addressData);
+
+        await user.reload({ include: ACCOUNT_RELATIONS });
+
+        return address;
+    }
+
+    async deleteAddress(user, address) {
+        await user.reload({ include: ACCOUNT_RELATIONS });
+
+        if (!this.helper.hasRole(user, ROLES.PROVIDER)) {
+            throw new exceptions.BadRequest('Provider account required.');
+        }
+
+        if (address.user_id !== user.id) {
+            throw new exceptions.NotFound('Address not found.');
+        }
+
+        await address.destroy();
+    }
     async getSettings(user) {
         await user.reload({ include: ACCOUNT_RELATIONS });
 
