@@ -160,7 +160,6 @@ export default class AccountService {
                 where: {
                     user_id: user.id,
                 },
-                force: true,
                 transaction: t,
             });
 
@@ -215,7 +214,7 @@ export default class AccountService {
                     metadata: {
                         ...user.metadata,
                         [PROVIDER_SETTINGS_METADATA_KEY]: {
-                            ...(user.metadata[PROVIDER_SETTINGS_METADATA_KEY] ?? PROVIDER_SETTINGS_DEFAULTS),
+                            ...(user.metadata?.[PROVIDER_SETTINGS_METADATA_KEY] ?? PROVIDER_SETTINGS_DEFAULTS),
                             ...settings,
                         },
                     },

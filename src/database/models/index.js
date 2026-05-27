@@ -67,3 +67,4 @@ export { default as CustomForms } from './custom-form.js';
 export { default as UserFormAnswers } from './user-form-answers.js';
 export { default as PfPlanDailyForms } from './pf-plan-daily-forms.js';
 export { default as UserAddresses } from './user-addresses.js';
+export { default as CalendarConnections } from './calendar-connections.js';

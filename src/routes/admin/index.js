@@ -25,6 +25,7 @@ import promoCodes from './promo-codes.js';
 import miscellaneous from './miscellaneous.js';
 import customForms from './custom-forms.js';
 import userFormAnswers from './user-form-answers.js';
+import calendarConnections from './calendar-connections.js';
 
 export default (container) => {
     const router = express.Router();
@@ -92,6 +93,7 @@ export default (container) => {
 
     router.use('/custom-forms', customForms(container));
     router.use('/user-form-answers', userFormAnswers(container));
+    router.use('/calendar-connections', calendarConnections(container));
 
     return router;
 };
