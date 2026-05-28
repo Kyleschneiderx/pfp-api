@@ -1,11 +1,15 @@
+import { Op } from 'sequelize';
+import * as dateFnsTz from 'date-fns-tz';
 import * as exceptions from '../exceptions/index.js';
+import { APP_OPEN_URL, CANCELED_STATUS_ID, DEEPLINK_URL_OPTIONS } from '../constants/index.js';
 
 export default class CalendarConnectionService {
-    constructor({ logger, database, keyManager, googleCalendar }) {
+    constructor({ logger, database, keyManager, googleCalendar, helper }) {
         this.database = database;
         this.logger = logger;
         this.keyManager = keyManager;
         this.googleCalendar = googleCalendar;
+        this.helper = helper;
     }
 
     /**
@@ -298,6 +302,405 @@ export default class CalendarConnectionService {
             }
             this.logger.error('Failed to create calendar event', error);
             throw new exceptions.InternalServerError('Failed to create calendar event', error);
+        }
+    }
+
+    /**
+     * Sync a provider's meetings to their Google Calendar.
+     * Finds all non-canceled meetings linked to the provider's schedules
+     * and creates/updates Google Calendar events.
+     *
+     * @param {number} userId - Provider user id
+     * @returns {Promise<object>} Sync results
+     * @throws {InternalServerError} If sync fails
+     * @throws {NotFound} If no connected calendar found
+     * @throws {Unauthorized} If calendar connection expired
+     */
+    async syncMeetingsToGoogleCalendar(userId) {
+        try {
+            const connection = await this.database.models.CalendarConnections.findOne({
+                where: { user_id: userId, provider: 'google', connected: true },
+            });
+
+            if (!connection) {
+                throw new exceptions.NotFound('No connected Google Calendar found');
+            }
+
+            const accessToken = await this._getValidAccessToken(connection);
+
+            // Find all schedules for this provider
+            const schedules = await this.database.models.Schedules.findAll({
+                attributes: ['id', 'description', 'timezone'],
+                where: { user_id: userId },
+            });
+
+            if (!schedules.length) {
+                return { synced: 0, updated: 0, errors: 0, total: 0, details: [] };
+            }
+
+            const scheduleIds = schedules.map((s) => s.id);
+            const scheduleMap = {};
+            schedules.forEach((s) => {
+                scheduleMap[s.id] = s;
+            });
+
+            // Find all non-canceled meetings for these schedules
+            const meetings = await this.database.models.Meetings.findAll({
+                attributes: { exclude: ['transcription'] },
+                where: {
+                    schedule_id: { [Op.in]: scheduleIds },
+                    status_id: { [Op.ne]: CANCELED_STATUS_ID },
+                },
+                include: [
+                    {
+                        association: 'schedule',
+                        attributes: ['id', 'description', 'timezone'],
+                    },
+                    {
+                        association: 'user',
+                        attributes: ['id', 'email'],
+                        include: [{ association: 'user_profile', attributes: ['name'] }],
+                    },
+                ],
+            });
+
+            const details = [];
+            let synced = 0;
+            let updated = 0;
+            let errors = 0;
+
+            for (const meeting of meetings) {
+                const detail = {
+                    meeting_id: meeting.id,
+                    meeting_slug: meeting.slug,
+                    starts_at: meeting.starts_at,
+                    ends_at: meeting.ends_at,
+                    status: null,
+                    error: null,
+                };
+
+                try {
+                    const eventData = this._buildEventData(meeting);
+
+                    if (meeting.google_event_id) {
+                        // Update existing event
+                        await this.googleCalendar.updateCalendarEvent(accessToken, meeting.google_event_id, eventData);
+                        await meeting.update(
+                            {
+                                google_event_synced_at: new Date(),
+                            },
+                            { individualHooks: false },
+                        );
+                        detail.status = 'updated';
+                        updated++;
+                    } else {
+                        // Create new event
+                        const createdEvent = await this.googleCalendar.createCalendarEvent(accessToken, eventData);
+                        await meeting.update(
+                            {
+                                google_event_id: createdEvent.id,
+                                google_event_synced_at: new Date(),
+                            },
+                            { individualHooks: false },
+                        );
+                        detail.status = 'synced';
+                        detail.event_id = createdEvent.id;
+                        synced++;
+                    }
+                } catch (error) {
+                    detail.status = 'error';
+                    detail.error = error.message;
+                    errors++;
+                    this.logger.error(`Failed to sync meeting ${meeting.id} to Google Calendar`, error);
+                }
+
+                details.push(detail);
+            }
+
+            return {
+                synced,
+                updated,
+                errors,
+                total: meetings.length,
+                details,
+            };
+        } catch (error) {
+            if (error instanceof exceptions.NotFound || error instanceof exceptions.Unauthorized) {
+                throw error;
+            }
+            this.logger.error('Failed to sync meetings to Google Calendar', error);
+            throw new exceptions.InternalServerError('Failed to sync meetings to Google Calendar', error);
+        }
+    }
+
+    /**
+     * Build Google Calendar event data from a meeting record.
+     *
+     * @param {object} meeting - Meeting model instance
+     * @returns {object} Event data for Google Calendar API
+     */
+    _buildEventData(meeting) {
+        const patientName = meeting.user?.user_profile?.name || 'Patient';
+        const scheduleDescription =
+            meeting.schedule?.description ||
+            'Scheduled consultation to discuss current concerns, symptoms, medical history, and recommended care plan.';
+        const summary = `Pelvic Floor Pro Visit with ${patientName}`;
+        const tz = meeting.schedule?.timezone || 'UTC';
+
+        // Convert UTC database times to the schedule's timezone
+        const start = dateFnsTz.formatInTimeZone(new Date(meeting.starts_at), tz, "yyyy-MM-dd'T'HH:mm:ss.SSSXXX");
+        const end = dateFnsTz.formatInTimeZone(new Date(meeting.ends_at), tz, "yyyy-MM-dd'T'HH:mm:ss.SSSXXX");
+
+        return {
+            summary,
+            description: scheduleDescription,
+            start: {
+                dateTime: start,
+                timeZone: tz,
+            },
+            end: {
+                dateTime: end,
+                timeZone: tz,
+            },
+        };
+    }
+
+    /**
+     * Delete a Google Calendar event and clear the reference on a meeting.
+     *
+     * @param {number} meetingId - Meeting ID to un-sync
+     * @returns {Promise<object>} Deletion result
+     * @throws {InternalServerError} If deletion fails
+     */
+    async deleteCalendarEvent(meetingId) {
+        try {
+            const meeting = await this.database.models.Meetings.findOne({
+                where: { id: meetingId },
+                attributes: ['id', 'schedule_id', 'google_event_id', 'google_event_synced_at'],
+            });
+
+            if (!meeting) {
+                return { deleted: false, reason: 'meeting_not_found' };
+            }
+
+            if (!meeting.google_event_id) {
+                return { deleted: false, reason: 'no_event_linked' };
+            }
+
+            // Find the provider schedule to determine which user (provider) owns this meeting
+            const schedule = await this.database.models.Schedules.findOne({
+                where: { id: meeting.schedule_id },
+                attributes: ['user_id'],
+            });
+
+            if (!schedule) {
+                return { deleted: false, reason: 'schedule_not_found' };
+            }
+
+            const connection = await this.database.models.CalendarConnections.findOne({
+                where: { user_id: schedule.user_id, provider: 'google', connected: true },
+            });
+
+            if (!connection) {
+                return { deleted: false, reason: 'no_connected_calendar' };
+            }
+
+            const accessToken = await this._getValidAccessToken(connection);
+
+            await this.googleCalendar.deleteCalendarEvent(accessToken, meeting.google_event_id);
+
+            await meeting.update(
+                {
+                    google_event_id: null,
+                    google_event_synced_at: null,
+                },
+                { individualHooks: false },
+            );
+
+            return { deleted: true, meeting_id: meeting.id, event_id: meeting.google_event_id };
+        } catch (error) {
+            this.logger.error('Failed to delete calendar event', error);
+            throw new exceptions.InternalServerError('Failed to delete calendar event', error);
+        }
+    }
+
+    /**
+     * Un-sync (remove) all Google Calendar events for meetings linked to the provider's schedules.
+     * This is the reverse of syncMeetingsToGoogleCalendar.
+     *
+     * @param {number} userId - Provider user id
+     * @returns {Promise<object>} Unsync results
+     * @throws {InternalServerError} If unsync fails
+     */
+    async unsyncMeetingsToGoogleCalendar(userId) {
+        try {
+            const connection = await this.database.models.CalendarConnections.findOne({
+                where: { user_id: userId, provider: 'google', connected: true },
+            });
+
+            if (!connection) {
+                throw new exceptions.NotFound('No connected Google Calendar found');
+            }
+
+            const accessToken = await this._getValidAccessToken(connection);
+
+            // Find all schedules for this provider
+            const schedules = await this.database.models.Schedules.findAll({
+                attributes: ['id'],
+                where: { user_id: userId },
+            });
+
+            if (!schedules.length) {
+                return { unsynced: 0, errors: 0, total: 0, details: [] };
+            }
+
+            const scheduleIds = schedules.map((s) => s.id);
+
+            // Find all meetings that have a google_event_id linked to the provider's schedules
+            const meetings = await this.database.models.Meetings.findAll({
+                attributes: ['id', 'slug', 'google_event_id', 'starts_at'],
+                where: {
+                    schedule_id: { [Op.in]: scheduleIds },
+                    google_event_id: { [Op.ne]: null },
+                },
+            });
+
+            const details = [];
+            let unsynced = 0;
+            let errors = 0;
+
+            for (const meeting of meetings) {
+                const detail = {
+                    meeting_id: meeting.id,
+                    meeting_slug: meeting.slug,
+                    event_id: meeting.google_event_id,
+                    status: null,
+                    error: null,
+                };
+
+                try {
+                    await this.googleCalendar.deleteCalendarEvent(accessToken, meeting.google_event_id);
+
+                    await meeting.update(
+                        {
+                            google_event_id: null,
+                            google_event_synced_at: null,
+                        },
+                        { individualHooks: false },
+                    );
+
+                    detail.status = 'unsynced';
+                    unsynced++;
+                } catch (error) {
+                    detail.status = 'error';
+                    detail.error = error.message;
+                    errors++;
+                    this.logger.error(`Failed to unsync meeting ${meeting.id} from Google Calendar`, error);
+                }
+
+                details.push(detail);
+            }
+
+            return {
+                unsynced,
+                errors,
+                total: meetings.length,
+                details,
+            };
+        } catch (error) {
+            if (error instanceof exceptions.NotFound || error instanceof exceptions.Unauthorized) {
+                throw error;
+            }
+            this.logger.error('Failed to un-sync meetings from Google Calendar', error);
+            throw new exceptions.InternalServerError('Failed to un-sync meetings from Google Calendar', error);
+        }
+    }
+
+    /**
+     * Sync a single meeting to the provider's Google Calendar.
+     * Checks provider_settings.calendar_enabled before creating the event.
+     *
+     * @param {number} meetingId - Meeting ID to sync
+     * @returns {Promise<object>} Sync result
+     */
+    async syncSingleMeetingToCalendar(meetingId) {
+        try {
+            const meeting = await this.database.models.Meetings.findOne({
+                attributes: { exclude: ['transcription'] },
+                where: { id: meetingId },
+                include: [
+                    {
+                        association: 'schedule',
+                        attributes: ['id', 'user_id', 'description', 'timezone'],
+                    },
+                    {
+                        association: 'user',
+                        attributes: ['id', 'email'],
+                        include: [{ association: 'user_profile', attributes: ['name'] }],
+                    },
+                ],
+            });
+
+            if (!meeting) {
+                return { synced: false, reason: 'meeting_not_found' };
+            }
+
+            if (meeting.google_event_id) {
+                return { synced: false, reason: 'already_synced' };
+            }
+
+            // Find the provider (schedule owner)
+            const schedule = meeting.schedule;
+            if (!schedule) {
+                return { synced: false, reason: 'schedule_not_found' };
+            }
+
+            const provider = await this.database.models.Users.findOne({
+                attributes: ['id', 'metadata'],
+                where: { id: schedule.user_id },
+            });
+
+            if (!provider) {
+                return { synced: false, reason: 'provider_not_found' };
+            }
+
+            // Check provider_settings.calendar_enabled
+            const providerSettings = provider.metadata?.provider_settings;
+            if (!providerSettings?.calendar_enabled) {
+                return { synced: false, reason: 'calendar_disabled' };
+            }
+
+            // Check if provider has a connected Google Calendar
+            const connection = await this.database.models.CalendarConnections.findOne({
+                where: { user_id: provider.id, provider: 'google', connected: true },
+            });
+
+            if (!connection) {
+                return { synced: false, reason: 'no_connected_calendar' };
+            }
+
+            const accessToken = await this._getValidAccessToken(connection);
+
+            const eventData = this._buildEventData(meeting);
+
+            const createdEvent = await this.googleCalendar.createCalendarEvent(accessToken, eventData);
+
+            await meeting.update(
+                {
+                    google_event_id: createdEvent.id,
+                    google_event_synced_at: new Date(),
+                },
+                { individualHooks: false },
+            );
+
+            return {
+                synced: true,
+                event_id: createdEvent.id,
+                html_link: createdEvent.htmlLink,
+            };
+        } catch (error) {
+            this.logger.error(`Failed to sync meeting ${meetingId} to Google Calendar`, error);
+            return { synced: false, reason: 'error', error: error.message };
         }
     }
 }

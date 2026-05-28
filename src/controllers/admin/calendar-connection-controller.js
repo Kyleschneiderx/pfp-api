@@ -33,8 +33,6 @@ export default class CalendarConnectionController {
 
             await this.calendarConnectionService.handleGoogleCallback(userId, code);
 
-            console.log(123);
-
             const webUrl = process.env.WEB_URL || process.env.APP_URL || '';
 
             return res.redirect(`${webUrl}/profile?calendar_connected=true`);
@@ -51,6 +49,28 @@ export default class CalendarConnectionController {
             await this.calendarConnectionService.disconnectCalendar(userId, 'google');
 
             return res.json({ msg: 'Calendar disconnected successfully.' });
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async handleSyncMeetingsRoute({ req, res, next }) {
+        try {
+            const userId = req.auth.user_id;
+            const result = await this.calendarConnectionService.syncMeetingsToGoogleCalendar(userId);
+
+            return res.json(result);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async handleUnsyncMeetingsRoute({ req, res, next }) {
+        try {
+            const userId = req.auth.user_id;
+            const result = await this.calendarConnectionService.unsyncMeetingsToGoogleCalendar(userId);
+
+            return res.json(result);
         } catch (error) {
             next(error);
         }

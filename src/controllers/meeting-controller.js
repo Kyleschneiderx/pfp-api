@@ -20,6 +20,11 @@ export default class MeetingController {
             resource_type: meeting.constructor.getTableName(),
         });
 
+        // Fire-and-forget: sync meeting to provider calendar if enabled
+        this.calendarConnectionService.syncSingleMeetingToCalendar(meeting.id).catch((error) => {
+            this.loggerService.logger.error(`Background calendar sync failed for meeting ${meeting.id}`, error);
+        });
+
         return res.status(201).json(new MeetingResource(meeting));
     }
 

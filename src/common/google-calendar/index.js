@@ -20,7 +20,11 @@ class GoogleCalendarClient {
      * @returns {google.auth.OAuth2} OAuth2 client
      */
     getOAuth2Client() {
-        return new this.google.auth.OAuth2(process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET, process.env.GOOGLE_CALENDAR_REDIRECT_URI);
+        return new this.google.auth.OAuth2(
+            process.env.GOOGLE_CALENDAR_CLIENT_ID,
+            process.env.GOOGLE_CALENDAR_CLIENT_SECRET,
+            process.env.GOOGLE_CALENDAR_REDIRECT_URI,
+        );
     }
 
     /**
@@ -95,14 +99,8 @@ class GoogleCalendarClient {
         const event = {
             summary: eventData.summary,
             description: eventData.description,
-            start: {
-                dateTime: eventData.start.toISOString(),
-                timeZone: eventData.timeZone || 'UTC',
-            },
-            end: {
-                dateTime: eventData.end.toISOString(),
-                timeZone: eventData.timeZone || 'UTC',
-            },
+            start: eventData.start,
+            end: eventData.end,
             ...(eventData.location && { location: eventData.location }),
         };
 
@@ -112,6 +110,54 @@ class GoogleCalendarClient {
         });
 
         return data;
+    }
+
+    /**
+     * Update a calendar event
+     * @param {string} accessToken - Access token
+     * @param {string} eventId - Event ID to update
+     * @param {object} eventData - Event data
+     * @returns {Promise<object>} Updated event
+     */
+    async updateCalendarEvent(accessToken, eventId, eventData) {
+        const oauth2Client = this.getOAuth2Client();
+        oauth2Client.setCredentials({ access_token: accessToken });
+
+        const calendar = this.google.calendar({ auth: oauth2Client, version: 'v3' });
+
+        const event = {
+            summary: eventData.summary,
+            description: eventData.description,
+            start: eventData.start,
+            end: eventData.end,
+            ...(eventData.location && { location: eventData.location }),
+        };
+
+        const { data } = await calendar.events.update({
+            calendarId: 'primary',
+            eventId: eventId,
+            requestBody: event,
+        });
+
+        return data;
+    }
+
+    /**
+     * Delete a calendar event
+     * @param {string} accessToken - Access token
+     * @param {string} eventId - Event ID to delete
+     * @returns {Promise<void>}
+     */
+    async deleteCalendarEvent(accessToken, eventId) {
+        const oauth2Client = this.getOAuth2Client();
+        oauth2Client.setCredentials({ access_token: accessToken });
+
+        const calendar = this.google.calendar({ auth: oauth2Client, version: 'v3' });
+
+        await calendar.events.delete({
+            calendarId: 'primary',
+            eventId: eventId,
+        });
     }
 }
 
