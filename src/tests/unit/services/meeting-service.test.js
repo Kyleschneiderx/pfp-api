@@ -364,3 +364,296 @@ describe('MeetingService — _parseTranscribeOutput', () => {
         });
     });
 });
+
+describe('MeetingService — createChimeSession patient check-in', () => {
+    let logger;
+    let database;
+    let chime;
+    let service;
+
+    const prevAppEnv = process.env.APP_ENV;
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        process.env.APP_ENV = 'testing';
+
+        logger = { error: jest.fn() };
+        database = { models: {} };
+        chime = { send: jest.fn() };
+        service = new MeetingService({
+            logger,
+            database,
+            helper: {},
+            keyManager: {},
+            twilio: {},
+            chime,
+            chimePipelines: {},
+            awsStorage: {},
+            openai: {},
+            stripe: {},
+            openAiChat: {},
+            queryBuilder: {},
+        });
+    });
+
+    afterEach(() => {
+        process.env.APP_ENV = prevAppEnv;
+    });
+
+    it('sets has_patient_entered to true when creating a Chime session within the meeting time window', async () => {
+        const now = Date.now();
+        const meeting = {
+            id: 1,
+            slug: 'meet-slug',
+            chime_meeting_id: null,
+            user_id: 42,
+            starts_at: new Date(now - 1800000),  // started 30 min ago
+            ends_at: new Date(now + 1800000),    // ends in 30 min
+            has_patient_entered: false,
+            save: jest.fn().mockResolvedValue(undefined),
+        };
+        const chimeMeetingResponse = { Meeting: { MeetingId: 'chime-123', MeetingArn: 'arn:...' } };
+
+        chime.send
+            .mockResolvedValueOnce(chimeMeetingResponse)
+            .mockResolvedValueOnce({ Attendee: { AttendeeId: 'att-1' } });
+
+        await service.createChimeSession(meeting, 42);
+
+        expect(meeting.has_patient_entered).toBe(true);
+        expect(meeting.save).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not set has_patient_entered when creating a Chime session before the meeting starts', async () => {
+        const now = Date.now();
+        const meeting = {
+            id: 1,
+            slug: 'meet-slug',
+            chime_meeting_id: null,
+            user_id: 42,
+            starts_at: new Date(now + 3600000),  // starts in 1 hour
+            ends_at: new Date(now + 4500000),    // ends in 1.25 hours
+            has_patient_entered: false,
+            save: jest.fn().mockResolvedValue(undefined),
+        };
+        const chimeMeetingResponse = { Meeting: { MeetingId: 'chime-123', MeetingArn: 'arn:...' } };
+
+        chime.send
+            .mockResolvedValueOnce(chimeMeetingResponse)
+            .mockResolvedValueOnce({ Attendee: { AttendeeId: 'att-1' } });
+
+        await service.createChimeSession(meeting, 42);
+
+        expect(meeting.has_patient_entered).toBe(false);
+        expect(meeting.save).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not set has_patient_entered when creating a Chime session after the meeting ends', async () => {
+        const now = Date.now();
+        const meeting = {
+            id: 1,
+            slug: 'meet-slug',
+            chime_meeting_id: null,
+            user_id: 42,
+            starts_at: new Date(now - 4500000),  // started 1.25 hours ago
+            ends_at: new Date(now - 3600000),    // ended 1 hour ago
+            has_patient_entered: false,
+            save: jest.fn().mockResolvedValue(undefined),
+        };
+        const chimeMeetingResponse = { Meeting: { MeetingId: 'chime-123', MeetingArn: 'arn:...' } };
+
+        chime.send
+            .mockResolvedValueOnce(chimeMeetingResponse)
+            .mockResolvedValueOnce({ Attendee: { AttendeeId: 'att-1' } });
+
+        await service.createChimeSession(meeting, 42);
+
+        expect(meeting.has_patient_entered).toBe(false);
+        expect(meeting.save).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not call save again when has_patient_entered is already true', async () => {
+        const now = Date.now();
+        const meeting = {
+            id: 1,
+            slug: 'meet-slug',
+            chime_meeting_id: null,
+            user_id: 42,
+            starts_at: new Date(now - 1800000),
+            ends_at: new Date(now + 1800000),
+            has_patient_entered: true,
+            save: jest.fn().mockResolvedValue(undefined),
+        };
+        const chimeMeetingResponse = { Meeting: { MeetingId: 'chime-123', MeetingArn: 'arn:...' } };
+
+        chime.send
+            .mockResolvedValueOnce(chimeMeetingResponse)
+            .mockResolvedValueOnce({ Attendee: { AttendeeId: 'att-1' } });
+
+        await service.createChimeSession(meeting, 42);
+
+        expect(meeting.has_patient_entered).toBe(true);
+        expect(meeting.save).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not call save when meeting already has a chime_meeting_id and patient already entered', async () => {
+        const now = Date.now();
+        const chimeMeetingResponse = { Meeting: { MeetingId: 'existing-chime', MeetingArn: 'arn:...' } };
+
+        const meeting = {
+            id: 1,
+            slug: 'meet-slug',
+            chime_meeting_id: 'existing-chime',
+            user_id: 42,
+            starts_at: new Date(now - 1800000),
+            ends_at: new Date(now + 1800000),
+            has_patient_entered: true,
+            save: jest.fn().mockResolvedValue(undefined),
+        };
+
+        chime.send
+            .mockResolvedValueOnce(chimeMeetingResponse)
+            .mockResolvedValueOnce({ Attendee: { AttendeeId: 'att-1' } });
+
+        await service.createChimeSession(meeting, 42);
+
+        expect(meeting.has_patient_entered).toBe(true);
+        expect(meeting.save).not.toHaveBeenCalled();
+    });
+});
+
+describe('MeetingService — completeMeeting patient check-in gate', () => {
+    let logger;
+    let database;
+    let stripe;
+    let keyManager;
+    let service;
+
+    const prevAppEnv = process.env.APP_ENV;
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        process.env.APP_ENV = 'testing';
+
+        logger = { error: jest.fn() };
+        database = {
+            models: {
+                Users: { findOne: jest.fn() },
+            },
+        };
+        stripe = {
+            prices: { retrieve: jest.fn() },
+            paymentIntents: { create: jest.fn() },
+        };
+        keyManager = {
+            getActiveKey: jest.fn().mockReturnValue({ key: 'test-key', keyId: 'kid-1' }),
+            encrypt: jest.fn().mockReturnValue({
+                ciphertext: 'encrypted-soap',
+                iv: 'iv-1',
+                tag: 'tag-1',
+            }),
+        };
+        service = new MeetingService({
+            logger,
+            database,
+            helper: {},
+            keyManager,
+            twilio: {},
+            chime: {},
+            chimePipelines: {},
+            awsStorage: {},
+            openai: {},
+            stripe,
+            openAiChat: {},
+            queryBuilder: {},
+        });
+    });
+
+    afterEach(() => {
+        process.env.APP_ENV = prevAppEnv;
+    });
+
+    function createMeeting(overrides = {}) {
+        const benefit = overrides.benefit || null;
+        return {
+            id: 1,
+            slug: 'meet-slug',
+            user_id: 42,
+            stripe_price_id: 'price-123',
+            benefit_id: null,
+            amount: 0,
+            amount_paid: 0,
+            amount_refunded: 0,
+            transaction_id: null,
+            soap_notes: '',
+            completed_at: null,
+            status_id: 6,
+            has_patient_entered: false,
+            encrypt_meta: {},
+            dataValues: {},
+            benefit: benefit,
+            reload: jest.fn().mockResolvedValue(undefined),
+            save: jest.fn().mockResolvedValue(undefined),
+            ...overrides,
+        };
+    }
+
+    it('throws UnprocessableEntity when patient has not checked in', async () => {
+        const meeting = createMeeting({ has_patient_entered: false });
+        const price = { unit_amount: 10000, currency: 'usd', metadata: { duration: '60' } };
+        const user = { id: 42, stripe_id: 'cus-123', default_card_id: 'pm-123' };
+
+        database.models.Users.findOne.mockResolvedValue(user);
+        stripe.prices.retrieve.mockResolvedValue(price);
+
+        const soapNotes = { subjective: 'S', objective: 'O', assessment: 'A', progress: 'P' };
+
+        await expect(service.completeMeeting(meeting, { soap_notes: soapNotes })).rejects.toThrow(
+            'Patient must check in before the visit can be completed and charged.',
+        );
+    });
+
+    it('completes the meeting and charges when patient has checked in', async () => {
+        const meeting = createMeeting({ has_patient_entered: true });
+        const price = { unit_amount: 10000, currency: 'usd', metadata: { duration: '60' } };
+        const user = { id: 42, stripe_id: 'cus-123', default_card_id: 'pm-123' };
+
+        database.models.Users.findOne.mockResolvedValue(user);
+        stripe.prices.retrieve.mockResolvedValue(price);
+        stripe.paymentIntents.create.mockResolvedValue({ id: 'pi-123' });
+
+        const soapNotes = { subjective: 'S', objective: 'O', assessment: 'A', progress: 'P' };
+
+        const result = await service.completeMeeting(meeting, { soap_notes: soapNotes });
+
+        expect(result.has_patient_entered).toBe(true);
+        expect(stripe.paymentIntents.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                amount: 10000,
+                confirm: true,
+                off_session: true,
+            }),
+        );
+        expect(meeting.transaction_id).toBe('pi-123');
+        expect(meeting.status_id).toBe(8);
+    });
+
+    it('does not charge when patient has checked in but amount is 0', async () => {
+        const meeting = createMeeting({
+            has_patient_entered: true,
+            benefit: { percent_off: 100 },
+        });
+        const price = { unit_amount: 10000, currency: 'usd', metadata: { duration: '60' } };
+        const user = { id: 42, stripe_id: 'cus-123', default_card_id: 'pm-123' };
+
+        database.models.Users.findOne.mockResolvedValue(user);
+        stripe.prices.retrieve.mockResolvedValue(price);
+
+        const soapNotes = { subjective: 'S', objective: 'O', assessment: 'A', progress: 'P' };
+
+        await service.completeMeeting(meeting, { soap_notes: soapNotes });
+
+        expect(stripe.paymentIntents.create).not.toHaveBeenCalled();
+        expect(meeting.amount_paid).toBe(0);
+    });
+});

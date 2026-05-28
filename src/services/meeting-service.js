@@ -556,6 +556,10 @@ export default class MeetingService {
     async completeMeeting(meeting, data) {
         try {
             await meeting.reload({ include: [{ association: 'benefit' }] });
+            if (!meeting.has_patient_entered) {
+                throw new exceptions.UnprocessableEntity('Patient must check in before the visit can be completed and charged.');
+            }
+
 
             const [user, price] = await Promise.all([
                 this.database.models.Users.findOne({ where: { id: meeting.user_id } }),
@@ -1127,6 +1131,15 @@ export default class MeetingService {
      */
     async createChimeSession(meeting, userId) {
         try {
+            const now = new Date();
+            const meetingStartsAt = new Date(meeting.starts_at);
+            const meetingEndsAt = new Date(meeting.ends_at);
+
+            if (!meeting.has_patient_entered && now >= meetingStartsAt && now <= meetingEndsAt) {
+                meeting.has_patient_entered = true;
+                await meeting.save();
+            }
+
             const { chimeMeeting } = await this._ensureChimeMeeting(meeting);
 
             const attendeeResponse = await this.chime.send(

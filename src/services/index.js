@@ -29,3 +29,4 @@ export { default as UserToolsService } from './user-tools-service.js';
 export { default as UserFormAnswersService } from './user-form-answers-service.js';
 export { default as CustomFormService } from './custom-form-service.js';
 export { default as MailingListService } from './mailing-list-service.js';
+export { default as CalendarConnectionService } from './calendar-connection-service.js';

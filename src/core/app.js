@@ -7,6 +7,7 @@ import compression from 'compression';
 import errorHandler from '../middlewares/error-handler.js';
 import apiRoute from '../routes/api.js';
 import webhookRoute from '../routes/webhook.js';
+import callbacksRoute from '../routes/callbacks.js';
 import opengraphRoute from '../routes/opengraph.js';
 
 export default ({ serviceContainer }) => {
@@ -63,10 +64,9 @@ export default ({ serviceContainer }) => {
 
     app.use('/webhook', webhookRoute(serviceContainer));
 
-    app.use(
-        '/opengraph',
-        opengraphRoute(serviceContainer),
-    );
+    app.use('/callbacks', callbacksRoute(serviceContainer));
+
+    app.use('/opengraph', opengraphRoute(serviceContainer));
 
     app.use('/api', apiRoute(serviceContainer));
 

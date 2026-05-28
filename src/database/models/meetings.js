@@ -97,6 +97,14 @@ export default (sequelize, DataTypes) => {
             cancel_note: {
                 type: DataTypes.TEXT,
             },
+            google_event_id: {
+                type: DataTypes.STRING(255),
+                allowNull: true,
+            },
+            google_event_synced_at: {
+                type: DataTypes.DATE,
+                allowNull: true,
+            },
             status_id: {
                 type: DataTypes.INTEGER,
                 references: {

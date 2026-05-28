@@ -22,3 +22,4 @@ export { default as MiscellaneousController } from './miscellaneous-controller.j
 export { default as ScheduleController } from './schedule-controller.js';
 export { default as UserToolsController } from './user-tools-controller.js';
 export { default as CustomFormController } from './custom-form-controller.js';
+export { default as CalendarConnectionController } from './calendar-connection-controller.js';

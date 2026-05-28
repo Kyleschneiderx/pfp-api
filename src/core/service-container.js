@@ -21,6 +21,7 @@ import sendgrid from '../common/sendgrid/index.js';
 import chime from '../common/aws-chime/index.js';
 import chimePipelines from '../common/aws-chime-pipelines/index.js';
 import awsLambda from '../common/aws-lambda/index.js';
+import googleCalendar from '../common/google-calendar/index.js';
 import { setSendgridMarketingListSyncDelegate } from '../utils/sendgrid-user-sync-bridge.js';
 import { USER_ACCOUNT_TYPE_ID } from '../constants/index.js';
 
@@ -84,6 +85,7 @@ export default async () => {
         chime: chime,
         chimePipelines: chimePipelines,
         awsLambda: awsLambda,
+        googleCalendar: googleCalendar,
     };
 
     Object.assign(serviceContainer, {
@@ -311,6 +313,13 @@ export default async () => {
             helper: serviceContainer.helper,
             customFilter: serviceContainer.customFilter,
         }),
+        calendarConnectionService: new services.CalendarConnectionService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            keyManager: serviceContainer.keyManager,
+            googleCalendar: serviceContainer.googleCalendar,
+            helper: serviceContainer.helper,
+        }),
     });
 
     Object.assign(serviceContainer, {
@@ -418,6 +427,7 @@ export default async () => {
             meetingService: serviceContainer.meetingService,
             loggerService: serviceContainer.loggerService,
             inviteService: serviceContainer.inviteService,
+            calendarConnectionService: serviceContainer.calendarConnectionService,
         }),
         promoCodeControllerAdmin: new controllers.admin.PromoCodeController({
             logger: serviceContainer.logger,
@@ -457,6 +467,9 @@ export default async () => {
         customFormControllerAdmin: new controllers.admin.CustomFormController({
             customFormService: serviceContainer.customFormService,
             loggerService: serviceContainer.loggerService,
+        }),
+        calendarConnectionControllerAdmin: new controllers.admin.CalendarConnectionController({
+            calendarConnectionService: serviceContainer.calendarConnectionService,
         }),
     });
 
@@ -608,6 +621,7 @@ export default async () => {
             meetingService: serviceContainer.meetingService,
             loggerService: serviceContainer.loggerService,
             inviteService: serviceContainer.inviteService,
+            calendarConnectionService: serviceContainer.calendarConnectionService,
         }),
         socketMeetingController: new controllers.socket.MeetingController({
             logger: serviceContainer.logger,

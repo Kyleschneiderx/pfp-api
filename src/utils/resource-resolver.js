@@ -190,4 +190,14 @@ export default class ResourceResolver {
 
         return ['customForm', resource];
     }
+
+    async address(req) {
+        const fieldValue = this._extractFieldValue(req, 'address');
+
+        if (!fieldValue) return null;
+
+        const resource = await this._findResource(this.database.models.UserAddresses, fieldValue, { paranoid: false });
+
+        return ['address', resource];
+    }
 }

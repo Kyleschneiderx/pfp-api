@@ -76,6 +76,11 @@ export const DEEPLINK_URL_OPTIONS = {
         c: 'setup_account',
         af_force_deeplink: true,
     },
+    open_app: {
+        pid: 'app',
+        c: 'open_app',
+        af_force_deeplink: true,
+    },
 };
 
 export const APP_OPEN_URL = `${process.env.MOBILE_URL}/open`;

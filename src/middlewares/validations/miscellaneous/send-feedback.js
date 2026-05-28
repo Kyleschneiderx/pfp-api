@@ -12,7 +12,6 @@ export default () => [
     body('rating')
         .if(body('rating_reason').exists({ value: 'falsy' }))
         .if(oneOf([body('rating').not().exists({ value: 'falsy' }), body('rating_reasons').exists({ value: 'falsy' })]))
-        // .custom((value) => console.log(123))
         .exists({ value: 'falsy' })
         .withMessage('Rating is required.')
         .isNumeric()
