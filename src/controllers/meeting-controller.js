@@ -2,10 +2,11 @@ import { SYSTEM_AUDITS } from '../constants/index.js';
 import MeetingResource from '../resources/meeting-resource.js';
 
 export default class MeetingController {
-    constructor({ meetingService, loggerService, inviteService }) {
+    constructor({ meetingService, loggerService, inviteService, calendarConnectionService }) {
         this.meetingService = meetingService;
         this.loggerService = loggerService;
         this.inviteService = inviteService;
+        this.calendarConnectionService = calendarConnectionService;
     }
 
     async handleCreateMeetingRoute({ req, res }) {
@@ -60,6 +61,15 @@ export default class MeetingController {
             resource_id: meeting.id,
             resource_type: meeting.constructor.getTableName(),
         });
+
+        // Remove linked Google Calendar event if present
+        if (meeting.google_event_id) {
+            try {
+                await this.calendarConnectionService.deleteCalendarEvent(meeting.id);
+            } catch (error) {
+                this.loggerService.logger.error('Failed to delete Google Calendar event for canceled meeting', error);
+            }
+        }
 
         return res.json({ msg: 'Successfully canceled meeting.' });
     }

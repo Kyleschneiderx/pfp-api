@@ -318,6 +318,7 @@ export default async () => {
             database: serviceContainer.database,
             keyManager: serviceContainer.keyManager,
             googleCalendar: serviceContainer.googleCalendar,
+            helper: serviceContainer.helper,
         }),
     });
 
@@ -426,6 +427,7 @@ export default async () => {
             meetingService: serviceContainer.meetingService,
             loggerService: serviceContainer.loggerService,
             inviteService: serviceContainer.inviteService,
+            calendarConnectionService: serviceContainer.calendarConnectionService,
         }),
         promoCodeControllerAdmin: new controllers.admin.PromoCodeController({
             logger: serviceContainer.logger,
@@ -619,6 +621,7 @@ export default async () => {
             meetingService: serviceContainer.meetingService,
             loggerService: serviceContainer.loggerService,
             inviteService: serviceContainer.inviteService,
+            calendarConnectionService: serviceContainer.calendarConnectionService,
         }),
         socketMeetingController: new controllers.socket.MeetingController({
             logger: serviceContainer.logger,
