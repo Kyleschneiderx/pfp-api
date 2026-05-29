@@ -1,4 +1,13 @@
 import 'dotenv/config';
+import { config as loadEnv } from 'dotenv';
+import path from 'node:path';
+
+// Load the environment-specific file (e.g. .env.testing) with override,
+// mirroring the behaviour the old CommonJS .sequelizerc provided.
+loadEnv({
+    path: path.resolve(process.cwd(), `.env${process.env.APP_ENV ? `.${process.env.APP_ENV}` : ''}`),
+    override: true,
+});
 
 export default {
     settings: {
