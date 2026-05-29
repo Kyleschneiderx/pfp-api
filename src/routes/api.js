@@ -20,6 +20,7 @@ import routeV1ChatGroup from './v1/chat-groups.js';
 import routeV1Schedules from './v1/schedules.js';
 import routeV1Meetings from './v1/meetings.js';
 import routeV1Payments from './v1/payments.js';
+import routeV1ProviderConnect from './v1/provider-connect.js';
 import routeV1PromoCodes from './v1/promo-codes.js';
 import routeV1Events from './v1/events.js';
 import routeV1BladderDiary from './v1/bladder-diary.js';
@@ -45,6 +46,8 @@ export default (container) => {
     const verifyUser = middlewares.verifyUser(container);
 
     const verifyAdmin = middlewares.verifyAdmin();
+
+    const verifyProvider = middlewares.verifyProvider();
 
     const verifyPremiumUser = middlewares.verifyPremiumUser();
 
@@ -286,6 +289,8 @@ export default (container) => {
             ...container,
         }),
     );
+
+    router.use('/v1/provider/connect', verifyProvider, routeV1ProviderConnect(container));
 
     router.use('/v1/promo-codes', routeV1PromoCodes(container));
 

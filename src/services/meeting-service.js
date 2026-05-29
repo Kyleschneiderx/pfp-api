@@ -17,7 +17,14 @@ import {
 } from '@aws-sdk/client-chime-sdk-media-pipelines';
 import { InvokeCommand } from '@aws-sdk/client-lambda';
 import * as exceptions from '../exceptions/index.js';
-import { CANCELED_STATUS_ID, COMPLETE_STATUS_ID, INCOMPLETE_STATUS_ID, MEETING_AUDIO_PATH, UPCOMING_STATUS_ID } from '../constants/index.js';
+import {
+    CANCELED_STATUS_ID,
+    COMPLETE_STATUS_ID,
+    INCOMPLETE_STATUS_ID,
+    MEETING_AUDIO_PATH,
+    PLATFORM_FEE_PERCENT,
+    UPCOMING_STATUS_ID,
+} from '../constants/index.js';
 
 export default class MeetingService {
     constructor({
@@ -197,12 +204,17 @@ export default class MeetingService {
                 this.database.models.Schedules.findOne({
                     attributes: { exclude: ['deleted_at'] },
                     where: { id: data.schedule_id },
+                    include: [{ association: 'user' }],
                 }),
                 this.database.models.Users.findOne({
                     where: { id: data.user_id },
                     include: [{ association: 'user_profile' }],
                 }),
             ]);
+
+            if (!schedule.user?.stripe_account_id || !schedule.user?.stripe_payouts_enabled) {
+                throw new exceptions.UnprocessableEntity('This provider is not yet able to accept paid visits.');
+            }
 
             let visitDiscount = null;
             if (data.voucher_id) {
@@ -251,6 +263,7 @@ export default class MeetingService {
             const meeting = await this.database.models.Meetings.create(
                 {
                     user_id: data.user_id,
+                    provider_id: schedule.user_id,
                     schedule_id: schedule.id,
                     slug: uuid(),
                     duration: duration,
@@ -555,11 +568,12 @@ export default class MeetingService {
      */
     async completeMeeting(meeting, data) {
         try {
-            await meeting.reload({ include: [{ association: 'benefit' }] });
+            await meeting.reload({ include: [{ association: 'benefit' }, { association: 'schedule', include: [{ association: 'user' }] }] });
             if (!meeting.has_patient_entered) {
                 throw new exceptions.UnprocessableEntity('Patient must check in before the visit can be completed and charged.');
             }
 
+            const provider = meeting.schedule?.user;
 
             const [user, price] = await Promise.all([
                 this.database.models.Users.findOne({ where: { id: meeting.user_id } }),
@@ -593,7 +607,14 @@ export default class MeetingService {
             meeting.amount = price.unit_amount;
             meeting.amount_paid = amountToPay;
             meeting.amount_refunded = 0;
+            meeting.platform_fee_amount = 0;
             if (amountToPay > 0) {
+                if (!provider?.stripe_account_id || !provider?.stripe_payouts_enabled) {
+                    throw new exceptions.UnprocessableEntity('Provider has not completed payment onboarding and cannot be paid for this visit.');
+                }
+
+                const platformFeeAmount = Math.round(amountToPay * (PLATFORM_FEE_PERCENT / 100));
+
                 const paymentIntent = await this.stripe.paymentIntents.create({
                     customer: user.stripe_id,
                     payment_method: user.default_card_id,
@@ -602,8 +623,17 @@ export default class MeetingService {
                     off_session: true,
                     amount: amountToPay,
                     currency: price.currency,
+                    application_fee_amount: platformFeeAmount,
+                    transfer_data: {
+                        destination: provider.stripe_account_id,
+                    },
+                    metadata: {
+                        meeting_id: String(meeting.id),
+                        provider_id: String(provider.id),
+                    },
                 });
                 meeting.transaction_id = paymentIntent.id;
+                meeting.platform_fee_amount = platformFeeAmount;
             }
 
             await meeting.save();
@@ -621,6 +651,45 @@ export default class MeetingService {
             this.logger.error(error.message, error);
 
             throw new exceptions.InternalServerError('Failed to complete meeting', error);
+        }
+    }
+
+    /**
+     * Refund a completed visit's payment.
+     *
+     * Because the visit was paid via a Stripe Connect destination charge (70% to the
+     * provider, 30% platform fee), the refund reverses the transfer to the provider and
+     * refunds the platform's application fee proportionally to the refunded amount. The
+     * meeting's `amount_paid`/`amount_refunded` columns are reconciled by the
+     * `charge.refunded` webhook (single source of truth), not here.
+     *
+     * @param {Meetings} meeting Meetings model instance
+     * @param {object} [options]
+     * @param {number} [options.amount] Optional partial refund amount in cents; full refund when omitted
+     * @returns {Promise<object>} The Stripe refund object
+     * @throws {UnprocessableEntity} If the visit has no charge to refund
+     * @throws {InternalServerError} If the refund fails
+     */
+    async refundVisit(meeting, options = {}) {
+        try {
+            if (!meeting.transaction_id) {
+                throw new exceptions.UnprocessableEntity('This visit has no payment to refund.');
+            }
+
+            const refund = await this.stripe.refunds.create({
+                payment_intent: meeting.transaction_id,
+                reverse_transfer: true,
+                refund_application_fee: true,
+                ...(options.amount && { amount: options.amount }),
+            });
+
+            return refund;
+        } catch (error) {
+            if (error?.isCustom) throw error;
+
+            this.logger.error('Failed to refund visit.', error);
+
+            throw new exceptions.InternalServerError('Failed to refund visit', error);
         }
     }
 

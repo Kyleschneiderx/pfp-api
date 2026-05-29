@@ -261,6 +261,12 @@ export default async () => {
             helper: serviceContainer.helper,
             stripe: serviceContainer.stripe,
         }),
+        providerConnectService: new services.ProviderConnectService({
+            logger: serviceContainer.logger,
+            database: serviceContainer.database,
+            helper: serviceContainer.helper,
+            stripe: serviceContainer.stripe,
+        }),
         accountService: new services.AccountService({
             logger: serviceContainer.logger,
             database: serviceContainer.database,
@@ -633,6 +639,9 @@ export default async () => {
             logger: serviceContainer.logger,
             userService: serviceContainer.userService,
             paymentService: serviceContainer.paymentService,
+        }),
+        providerConnectController: new controllers.ProviderConnectController({
+            providerConnectService: serviceContainer.providerConnectService,
         }),
         promoCodeController: new controllers.PromoCodeController({
             logger: serviceContainer.logger,

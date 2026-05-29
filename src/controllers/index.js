@@ -18,6 +18,7 @@ export { default as ChatGroupController } from './chat-group-controller.js';
 export { default as ScheduleController } from './schedule-controller.js';
 export { default as MeetingController } from './meeting-controller.js';
 export { default as PaymentController } from './payment-controller.js';
+export { default as ProviderConnectController } from './provider-connect-controller.js';
 export { default as PromoCodeController } from './promo-code-controller.js';
 export { default as EventController } from './event-controller.js';
 export { default as UserToolsController } from './user-tools-controller.js';

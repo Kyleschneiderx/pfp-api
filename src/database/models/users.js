@@ -90,6 +90,23 @@ export default (sequelize, DataTypes) => {
             default_card_id: {
                 type: DataTypes.STRING(100),
             },
+            stripe_account_id: {
+                type: DataTypes.STRING(100),
+            },
+            stripe_charges_enabled: {
+                type: DataTypes.BOOLEAN,
+                defaultValue: false,
+            },
+            stripe_payouts_enabled: {
+                type: DataTypes.BOOLEAN,
+                defaultValue: false,
+            },
+            stripe_requirements: {
+                type: DataTypes.JSON,
+            },
+            stripe_onboarded_at: {
+                type: DataTypes.DATE,
+            },
             klaviyo_id: {
                 type: DataTypes.STRING(100),
             },

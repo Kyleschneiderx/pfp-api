@@ -18,6 +18,8 @@ export default ({ meetingControllerAdmin, routeResolver }) => {
 
     router.put('/:meeting/complete', resolver.resolve('handleCompleteMeetingRoute'));
 
+    router.put('/:meeting/refund', resolver.resolve('handleRefundMeetingRoute'));
+
     router.put('/:meeting/draft', resolver.resolve('handleDraftMeetingRoute'));
 
     router.post('/:meeting/transcribe', resolver.resolve('handleTranscribeMeetingRoute'));

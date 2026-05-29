@@ -44,6 +44,21 @@ export const mockStripe = {
         retrieve: jest.fn(),
         list: jest.fn(),
     },
+    accounts: {
+        create: jest.fn(),
+        retrieve: jest.fn(),
+        createLoginLink: jest.fn(),
+    },
+    accountLinks: {
+        create: jest.fn(),
+    },
+    transfers: {
+        create: jest.fn(),
+        createReversal: jest.fn(),
+    },
+    refunds: {
+        create: jest.fn(),
+    },
     webhooks: {
         constructEvent: jest.fn(),
     },

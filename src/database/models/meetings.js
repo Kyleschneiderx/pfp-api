@@ -14,6 +14,13 @@ export default (sequelize, DataTypes) => {
                     key: 'id',
                 },
             },
+            provider_id: {
+                type: DataTypes.INTEGER,
+                references: {
+                    model: 'users',
+                    key: 'id',
+                },
+            },
             schedule_id: {
                 type: DataTypes.INTEGER,
                 references: {
@@ -55,6 +62,10 @@ export default (sequelize, DataTypes) => {
                 defaultValue: 0,
             },
             amount_refunded: {
+                type: DataTypes.DECIMAL(10, 2),
+                defaultValue: 0,
+            },
+            platform_fee_amount: {
                 type: DataTypes.DECIMAL(10, 2),
                 defaultValue: 0,
             },
@@ -198,6 +209,8 @@ export default (sequelize, DataTypes) => {
         Meetings.belongsTo(Statuses, { as: 'status', foreignKey: 'status_id' });
 
         Meetings.belongsTo(Users, { as: 'user', foreignKey: 'user_id' });
+
+        Meetings.belongsTo(Users, { as: 'provider', foreignKey: 'provider_id' });
 
         Meetings.belongsTo(UserPromoCodes, { as: 'benefit', foreignKey: 'benefit_id' });
 

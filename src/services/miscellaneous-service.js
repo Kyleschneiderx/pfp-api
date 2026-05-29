@@ -1168,7 +1168,7 @@ export default class MiscellaneousService {
                 { transaction: t },
             );
 
-            const allowedEvents = ['charge.succeeded', 'charge.refunded'];
+            const allowedEvents = ['charge.succeeded', 'charge.refunded', 'account.updated'];
 
             if (!allowedEvents.includes(event.type)) {
                 await t.commit();
@@ -1178,6 +1178,31 @@ export default class MiscellaneousService {
             const {
                 data: { object },
             } = event;
+
+            // Connect account lifecycle events carry the connected account (not a customer/charge),
+            // so reconcile the provider's cached onboarding status and return early.
+            if (event.type === 'account.updated') {
+                const connectedAccount = object;
+
+                const provider = await this.database.models.Users.findOne({
+                    where: { stripe_account_id: connectedAccount.id },
+                });
+
+                if (provider) {
+                    provider.stripe_charges_enabled = Boolean(connectedAccount.charges_enabled);
+                    provider.stripe_payouts_enabled = Boolean(connectedAccount.payouts_enabled);
+                    provider.stripe_requirements = connectedAccount.requirements ?? null;
+
+                    if (connectedAccount.details_submitted && !provider.stripe_onboarded_at) {
+                        provider.stripe_onboarded_at = new Date();
+                    }
+
+                    await provider.save({ transaction: t });
+                }
+
+                await t.commit();
+                return { msg: 'Successfully processed webhook.' };
+            }
 
             const charge = object;
 

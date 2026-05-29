@@ -217,6 +217,7 @@ export const SYSTEM_AUDITS = {
     CANCEL_MEETING: 46,
     COMPLETE_MEETING: 47,
     DRAFT_MEETING: 48,
+    REFUND_MEETING: 77,
     CREATE_ADMIN: 49,
     UPDATE_ADMIN: 50,
     REMOVE_ADMIN: 51,
@@ -374,6 +375,9 @@ export const ROLES = {
     USER: 2,
     PROVIDER: 3,
 };
+
+// Platform's percentage cut of each visit payment; the provider receives the remainder via Stripe Connect.
+export const PLATFORM_FEE_PERCENT = 30;
 
 export const INVITE_VISIT_DISCOUNT = 50;
 

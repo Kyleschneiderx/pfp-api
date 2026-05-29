@@ -97,6 +97,17 @@ export default class MeetingController {
         return res.json(new MeetingResource(meeting));
     }
 
+    async handleRefundMeetingRoute({ req, res, meeting }) {
+        const refund = await this.meetingService.refundVisit(meeting, { amount: req.body.amount });
+
+        this.loggerService.logSystemAudit(req.auth.user_id, SYSTEM_AUDITS.REFUND_MEETING, {
+            resource_id: meeting.id,
+            resource_type: meeting.constructor.getTableName(),
+        });
+
+        return res.json({ msg: 'Successfully refunded visit.', refund_id: refund.id, amount: refund.amount, status: refund.status });
+    }
+
     async handleDraftMeetingRoute({ req, res, meeting }) {
         meeting = await this.meetingService.draftMeeting(meeting, { soap_notes: req.body.soap_notes });
 

@@ -20,6 +20,7 @@ export { default as ChatService } from './chat-service.js';
 export { default as ScheduleService } from './schedule-service.js';
 export { default as MeetingService } from './meeting-service.js';
 export { default as PaymentService } from './payment-service.js';
+export { default as ProviderConnectService } from './provider-connect-service.js';
 export { default as InviteService } from './invite-service.js';
 export { default as AccountService } from './account-service.js';
 export { default as PracticeService } from './practice-service.js';

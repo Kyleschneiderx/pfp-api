@@ -6,4 +6,5 @@ export { default as verifyAuth } from './verify-auth.js';
 export { verifyAuthSocket } from './verify-auth.js';
 export { default as verifyAdmin } from './verify-admin.js';
 export { default as verifyUser } from './verify-user.js';
+export { default as verifyProvider } from './verify-provider.js';
 export { default as verifyPremiumUser } from './verify-premium-user.js';
